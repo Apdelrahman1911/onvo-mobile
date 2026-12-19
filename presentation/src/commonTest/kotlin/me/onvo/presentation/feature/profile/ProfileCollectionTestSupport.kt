@@ -1,7 +1,5 @@
 package me.onvo.presentation.feature.profile
 
-import me.onvo.domain.repository.FollowState
-import me.onvo.domain.repository.FollowerAction
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -15,10 +13,15 @@ import me.onvo.core.error.AppError
 import me.onvo.core.result.AppResult
 import me.onvo.domain.common.PageCursor
 import me.onvo.domain.common.PagedResult
-import me.onvo.domain.feature.feed.*
+import me.onvo.domain.feature.feed.Post
+import me.onvo.domain.feature.feed.PostCategory
+import me.onvo.domain.feature.feed.PostContent
+import me.onvo.domain.feature.feed.PostEngagement
+import me.onvo.domain.feature.feed.ViewerActions
 import me.onvo.domain.feature.profile.CurrentUser
 import me.onvo.domain.feature.profile.User
 import me.onvo.domain.repository.FeedRepository
+import me.onvo.domain.repository.FollowerAction
 import me.onvo.domain.repository.SocialLinkInput
 import me.onvo.domain.repository.UserRepository
 
@@ -43,10 +46,19 @@ internal class DeferredCollectionReply<T> {
     }
 }
 
-internal data class PeopleRequest(val userId: String, val following: Boolean, val cursor: PageCursor, val reply: DeferredCollectionReply<User>)
-internal class PeopleRepositoryFake : UserRepository {
+internal data class PeopleRequest(
+    val userId: String,
+    val following: Boolean,
+    val cursor: PageCursor,
+    val reply: DeferredCollectionReply<User>,
+)
+internal class PeopleRepositoryFake(
+    currentUserId: String? = null,
+) : UserRepository {
     val requests = mutableListOf<PeopleRequest>()
-    override val currentUser: Flow<CurrentUser?> = flowOf(null)
+    val managedFollowers = mutableListOf<Pair<String, FollowerAction>>()
+    var manageFollowerResult: AppResult<Unit, AppError> = AppResult.Success(Unit)
+    override val currentUser: Flow<CurrentUser?> = flowOf(currentUserId?.let { currentUser(it) })
     private suspend fun request(id: String, following: Boolean, cursor: PageCursor): AppResult<PagedResult<User>, AppError> {
         val response = DeferredCollectionReply<User>()
         requests += PeopleRequest(id, following, cursor, response)
@@ -57,11 +69,20 @@ internal class PeopleRepositoryFake : UserRepository {
     override suspend fun fetchCurrentUser() = error("Unexpected current-user request")
     override suspend fun fetchUser(id: String?, username: String?) = error("Unexpected profile request")
     override suspend fun fetchFollowRequests(cursor: PageCursor) = error("Unexpected follow requests")
-    override suspend fun manageFollower(userId: String, action: FollowerAction) = error("Unexpected review")
+    override suspend fun manageFollower(userId: String, action: FollowerAction): AppResult<Unit, AppError> {
+        managedFollowers += userId to action
+        return manageFollowerResult
+    }
 
     override suspend fun follow(userId: String) = error("Unexpected mutation")
     override suspend fun unfollow(userId: String) = error("Unexpected mutation")
-    override suspend fun updateProfile(fullName: String?, nickname: String?, bio: String?, socialLinks: List<SocialLinkInput>?, avatarUrl: String?) = error("Unexpected mutation")
+    override suspend fun updateProfile(
+        fullName: String?,
+        nickname: String?,
+        bio: String?,
+        socialLinks: List<SocialLinkInput>?,
+        avatarUrl: String?,
+    ) = error("Unexpected mutation")
     override suspend fun checkUsernameAvailable(username: String) = error("Unexpected mutation")
     override suspend fun updateUsername(username: String) = error("Unexpected mutation")
     override suspend fun updateEmail(email: String) = error("Unexpected mutation")

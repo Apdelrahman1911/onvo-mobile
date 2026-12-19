@@ -1,0 +1,83 @@
+import com.android.build.api.dsl.ApplicationExtension
+import org.gradle.api.JavaVersion
+import org.gradle.api.Plugin
+import org.gradle.api.Project
+import org.gradle.kotlin.dsl.configure
+import java.util.Properties
+
+/**
+ * For `:composeApp` — the Android application entry point. Note: this is intentionally
+ * a separate plugin from `onvo.kmp.android.library` because `:composeApp` uses
+ * `com.android.application` (app), not the library plugin.
+ */
+class OnvoAndroidApplicationConventionPlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            with(pluginManager) {
+                apply("com.android.application")
+                apply("onvo.detekt")
+            }
+
+            // Read version from gradle.properties (single source of truth — DECISIONS.md A.8)
+            val rootProps = Properties().apply {
+                load(rootProject.file("gradle.properties").inputStream())
+            }
+            val onvoVersionName = rootProps.getProperty("onvo.versionName") ?: "0.0.0"
+            val onvoVersionCode = rootProps.getProperty("onvo.versionCode")?.toInt() ?: 1
+
+            extensions.configure<ApplicationExtension> {
+                namespace = "me.onvo.onvo"
+                compileSdk = libs.findVersion("android-compileSdk").get().requiredVersion.toInt()
+
+                defaultConfig {
+                    applicationId = "me.onvo.onvo"
+                    minSdk = libs.findVersion("android-minSdk").get().requiredVersion.toInt()
+                    targetSdk = libs.findVersion("android-targetSdk").get().requiredVersion.toInt()
+                    versionCode = onvoVersionCode
+                    versionName = onvoVersionName
+                    buildConfigField("boolean", "LOCAL_DEVELOPMENT", "false")
+                }
+
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+
+                buildTypes {
+                    getByName("debug") {
+                        applicationIdSuffix = ".kmp.dev"
+                        versionNameSuffix = "-dev"
+                        resValue("string", "app_name", "ONVO Kotlin Dev")
+                        buildConfigField("boolean", "LOCAL_DEVELOPMENT", "true")
+                    }
+                    getByName("release") {
+                        isMinifyEnabled = false
+                        proguardFiles(
+                            getDefaultProguardFile("proguard-android-optimize.txt"),
+                            "proguard-rules.pro",
+                        )
+                    }
+                    create("performance") {
+                        // Update the existing local app with production-style optimization;
+                        // never share the Play package or its signing configuration.
+                        initWith(getByName("release"))
+                        applicationIdSuffix = ".kmp.dev"
+                        versionNameSuffix = "-dev-performance"
+                        signingConfig = signingConfigs.getByName("debug")
+                        isDebuggable = false
+                        isMinifyEnabled = true
+                        isShrinkResources = true
+                        matchingFallbacks += "release"
+                        resValue("string", "app_name", "ONVO Kotlin Dev")
+                        buildConfigField("boolean", "LOCAL_DEVELOPMENT", "true")
+                    }
+                }
+
+                packaging {
+                    resources.excludes.add("META-INF/{AL2.0,LGPL2.1}")
+                    resources.excludes.add("META-INF/versions/9/previous-compilation-data.bin")
+                }
+            }
+        }
+    }
+}

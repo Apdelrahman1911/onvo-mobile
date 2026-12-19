@@ -1,0 +1,11 @@
+// iOS build configuration for the ONVO Compose Multiplatform app.
+//
+// SIMULATOR runs need nothing here — leave TEAM_ID empty and just pick an
+// iPhone simulator in Android Studio / Xcode and Run.
+//
+// PHYSICAL DEVICE runs require code signing: set TEAM_ID to your Apple
+// Developer Team ID (Xcode ▸ Settings ▸ Accounts, or the 10-char team id),
+// or simply select your team in Xcode ▸ target "iosApp" ▸ Signing & Capabilities
+// (Xcode will write it back). BUNDLE_ID matches the Android applicationId.
+TEAM_ID=
+BUNDLE_ID=me.onvo.onvo

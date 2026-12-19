@@ -1,0 +1,42 @@
+# ── Gradle / Kotlin build outputs ─────────────────────────────────────────────
+.gradle/
+.kotlin/
+build/
+**/build/
+gradle.properties.local
+*.hprof
+
+# ── Machine-local config ──────────────────────────────────────────────────────
+local.properties
+
+# ── Android ───────────────────────────────────────────────────────────────────
+*.apk
+*.aab
+*.keystore
+captures/
+.cxx/
+# Firebase config is injected via CI secret, not committed
+**/google-services.json
+**/GoogleService-Info.plist
+
+# ── iOS / Xcode ───────────────────────────────────────────────────────────────
+iosApp/Pods/
+**/xcuserdata/
+**/*.xcworkspace/xcuserdata/
+DerivedData/
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# Local phone verification artifacts and compiler logs
+artifacts/
+*.log

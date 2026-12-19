@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  LOCAL-DEVELOPMENT overlay (M27). Debug and the explicitly configured performance build reuse
+  this policy, allowing HTTP only for the Android emulator host loopback (10.0.2.2) and
+  localhost/127.0.0.1. USB reverse makes the local API on :10100 available on a physical phone.
+  It is NOT part of the `release` build type, so production transport security
+  (HTTPS-only, cleartext fully disabled) is unaffected.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,39 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+max_line_length = 140
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+ij_kotlin_imports_layout = *
+ij_kotlin_packages_to_use_import_on_demand = unset
+ktlint_standard_filename = disabled
+ktlint_standard_function-naming = disabled
+# Constant catalogs (EndpointPaths, StorageKeys, …) use PascalCase const vals by design.
+ktlint_standard_property-naming = disabled
+ktlint_function_signature_body_expression_wrapping = default
+ktlint_standard_no-wildcard-imports = disabled
+
+# Never lint generated code (Compose Resources accessors/collectors live under build/).
+[**/build/**]
+ktlint = disabled
+
+[**/generated/**]
+ktlint = disabled
+
+[*.{xml,html}]
+indent_size = 2
+
+[*.{json,yml,yaml,toml}]
+indent_size = 2
+
+[*.md]
+max_line_length = off
+trim_trailing_whitespace = false

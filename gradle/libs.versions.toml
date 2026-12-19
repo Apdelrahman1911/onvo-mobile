@@ -1,0 +1,230 @@
+[versions]
+# Build foundation
+kotlin = "2.3.21"
+agp = "9.1.1"
+gradle = "9.4.1"
+java = "17"
+android-minSdk = "24"
+android-compileSdk = "36"
+android-targetSdk = "36"
+
+# Compose Multiplatform
+composeMultiplatform = "1.11.0"
+
+# AndroidX / KMP
+lifecycle = "2.10.0"
+# Navigation 3: navigation3-ui via JetBrains CMP fork (has iOS variants); navigation3-runtime is
+# Google's KMP artifact (resolved transitively). lifecycle-viewmodel-navigation3 via the JetBrains
+# fork at 2.10.0 — version-aligned with `lifecycle` above (no pre-release bump). See NAV3_MIGRATION.md.
+navigation3 = "1.1.1"
+lifecycleVmNavigation3 = "2.10.0"
+room = "2.8.4"
+sqlite = "2.6.2"
+activityCompose = "1.10.1"
+androidxBrowser = "1.8.0"
+androidxSecurityCrypto = "1.1.0-alpha06"
+
+# Networking
+ktor = "3.5.0"
+
+# Serialization
+kotlinxSerialization = "1.9.0"
+
+# Coroutines + Flow
+kotlinxCoroutines = "1.10.2"
+
+# Immutable collections
+kotlinxCollectionsImmutable = "0.5.0-beta01"
+
+# Date/Time
+kotlinxDatetime = "0.8.0"
+
+# DI
+koin = "4.1.1"
+
+# Logging
+kermit = "2.0.8"
+
+# Image loading
+coil = "3.4.0"
+qrose = "1.0.1"   # Compose-Multiplatform QR encoder (rememberQrCodePainter), pure-common
+
+# Settings (KV storage)
+multiplatformSettings = "1.3.0"
+
+# WebView
+composeWebview = "2.0.3"
+
+# Media player
+mediamp = "0.1.0-alpha"
+media3 = "1.5.1"
+
+# Firebase (Android only; iOS uses CocoaPods)
+firebaseBom = "33.7.0"
+googleServices = "4.4.2"
+firebaseCrashlyticsPlugin = "3.0.2"
+
+# Ads
+playServicesAds = "23.6.0"
+
+
+# Testing
+turbine = "1.2.1"
+mockative = "2.2.2"
+mockk = "1.13.13"
+
+# Lint / Format
+ktlint = "1.5.0"
+ktlintGradle = "12.1.2"
+detekt = "1.23.7"
+
+# KSP (for Room + Mockative) — independent of Kotlin since 2.3.0
+ksp = "2.3.7"
+
+[libraries]
+# Kotlin standard
+kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", version.ref = "kotlin" }
+kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+
+# Coroutines
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
+
+# Serialization
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
+# Immutable collections
+kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinxCollectionsImmutable" }
+
+# Date/Time
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDatetime" }
+
+# Lifecycle / ViewModel KMP
+lifecycle-viewmodel = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+lifecycle-viewmodel-savedstate = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+# Entry-scoped ViewModel decorator (rememberViewModelStoreNavEntryDecorator) — JetBrains CMP fork
+# (the Google `androidx.lifecycle` coord is Android/JVM-only; the JetBrains group carries iOS variants).
+lifecycle-viewmodel-navigation3 = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycleVmNavigation3" }
+
+# Navigation 3 (Compose Multiplatform). navigation3-ui = JetBrains CMP fork (NavDisplay; iOS variants
+# present). navigation3-runtime = Google's KMP artifact (NavKey/NavEntry/entryProvider) pulled in
+# transitively by navigation3-ui; declared explicitly for direct entryProvider/decorator imports.
+navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
+navigation3-ui = { group = "org.jetbrains.androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
+
+# Compose activity (Android only)
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+# AndroidX (Android-only :platform deps)
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityCompose" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "androidxBrowser" }
+androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "androidxSecurityCrypto" }
+
+# Room KMP
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqlite" }
+
+# Ktor
+ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
+ktor-client-logging = { group = "io.ktor", name = "ktor-client-logging", version.ref = "ktor" }
+ktor-client-auth = { group = "io.ktor", name = "ktor-client-auth", version.ref = "ktor" }
+ktor-serialization-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
+ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", version.ref = "ktor" }
+ktor-client-cio = { group = "io.ktor", name = "ktor-client-cio", version.ref = "ktor" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+
+# Koin
+koin-bom = { group = "io.insert-koin", name = "koin-bom", version.ref = "koin" }
+koin-core = { group = "io.insert-koin", name = "koin-core" }
+koin-compose = { group = "io.insert-koin", name = "koin-compose" }
+koin-compose-viewmodel = { group = "io.insert-koin", name = "koin-compose-viewmodel" }
+koin-compose-viewmodel-navigation = { group = "io.insert-koin", name = "koin-compose-viewmodel-navigation" }
+koin-android = { group = "io.insert-koin", name = "koin-android" }
+koin-test = { group = "io.insert-koin", name = "koin-test" }
+
+# Logging
+kermit = { group = "co.touchlab", name = "kermit", version.ref = "kermit" }
+
+# Image loading
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+
+# QR code (Compose Multiplatform)
+qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
+coil-network-ktor = { group = "io.coil-kt.coil3", name = "coil-network-ktor3", version.ref = "coil" }
+
+# Settings
+multiplatform-settings = { group = "com.russhwolf", name = "multiplatform-settings", version.ref = "multiplatformSettings" }
+multiplatform-settings-no-arg = { group = "com.russhwolf", name = "multiplatform-settings-no-arg", version.ref = "multiplatformSettings" }
+multiplatform-settings-coroutines = { group = "com.russhwolf", name = "multiplatform-settings-coroutines", version.ref = "multiplatformSettings" }
+multiplatform-settings-test = { group = "com.russhwolf", name = "multiplatform-settings-test", version.ref = "multiplatformSettings" }
+
+# WebView
+compose-webview = { group = "io.github.kevinnzou", name = "compose-webview-multiplatform", version.ref = "composeWebview" }
+
+# Media player
+mediamp-api = { group = "org.openani.mediamp", name = "mediamp-api", version.ref = "mediamp" }
+mediamp-compose = { group = "org.openani.mediamp", name = "mediamp-compose", version.ref = "mediamp" }
+# Media3 / ExoPlayer (Android audio playback)
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
+media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+
+# Firebase (Android only)
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+
+# AdMob (Android only — iOS via CocoaPods)
+play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
+
+
+# Testing
+turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+mockative = { group = "io.mockative", name = "mockative", version.ref = "mockative" }
+mockative-processor = { group = "io.mockative", name = "mockative-processor", version.ref = "mockative" }
+mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
+
+# Plugin classpaths (referenced by convention plugins)
+kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-serialization-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-serialization", version.ref = "kotlin" }
+android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
+compose-gradlePlugin = { group = "org.jetbrains.compose", name = "compose-gradle-plugin", version.ref = "composeMultiplatform" }
+compose-compiler-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
+ksp-gradlePlugin = { group = "com.google.devtools.ksp", name = "com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
+detekt-gradlePlugin = { group = "io.gitlab.arturbosch.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
+detekt-formatting = { group = "io.gitlab.arturbosch.detekt", name = "detekt-formatting", version.ref = "detekt" }
+ktlint-gradlePlugin = { group = "org.jlleitschuh.gradle", name = "ktlint-gradle", version.ref = "ktlintGradle" }
+room-gradlePlugin = { group = "androidx.room", name = "room-gradle-plugin", version.ref = "room" }
+
+[plugins]
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kotlinComposeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidLibrary = { id = "com.android.library", version.ref = "agp" }
+
+composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room", version.ref = "room" }
+
+googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebaseCrashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }
+
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
+
+# Convention plugins (defined in build-logic)
+onvo-kmp = { id = "onvo.kmp" }
+onvo-kmp-android-library = { id = "onvo.kmp.android.library" }
+onvo-kmp-compose-android-library = { id = "onvo.kmp.compose.android.library" }
+onvo-android-application = { id = "onvo.android.application" }
+onvo-detekt = { id = "onvo.detekt" }

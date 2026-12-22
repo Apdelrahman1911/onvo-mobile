@@ -160,6 +160,8 @@ class UI:
         client_error = _client_error_type()
 
         def _try_insert(target_node: dict) -> bool:
+            if not target_node.get("id"):
+                return False
             try:
                 self.cmd("text.insert", snapshot_id=self.snapshot_id, id=target_node["id"], text=value, replace=True)
                 return True

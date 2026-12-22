@@ -165,32 +165,42 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 3) -> None:
 
 
 def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
-    """Find (identifier_field, password_field) on both SwiftUI and Compose auth screens."""
-    id_field = find_label_key(nodes, "identifier_field", "en")
-    pw_field = find_label_key(nodes, "password_field", "en")
-    if id_field and pw_field:
-        return id_field, pw_field
-
-    # Fallback by role (text_field / secure_text_field / edit_text) ordered by y
+    """Find (identifier_field, password_field) on SwiftUI, Compose iOS, and Compose Android."""
     text_roles = {"textfield", "text_field", "securetextfield", "secure_text_field", "edittext", "input", "textbox"}
-    fields = [
-        n
-        for n in nodes
-        if is_visible(n) and (node_role(n) in text_roles or "field" in node_role(n))
-    ]
-    fields.sort(key=lambda n: (n.get("bounds") or {}).get("y", 10**9))
-    if not id_field and len(fields) >= 1:
-        id_field = fields[0]
-    if not pw_field and len(fields) >= 2:
-        pw_field = fields[1]
+
+    def _is_editable(n: dict) -> bool:
+        props = n.get("properties") or {}
+        if props.get("editable") or props.get("password"):
+            return True
+        role = node_role(n)
+        return role in text_roles or "field" in role
+
+    editable_nodes = [n for n in nodes if is_visible(n) and _is_editable(n)]
+    editable_nodes.sort(key=lambda n: (n.get("bounds") or {}).get("y", 10**9))
+
+    # Password field: prefer explicit properties.password == True (works even when text is redacted!)
+    pw_field = next((n for n in editable_nodes if (n.get("properties") or {}).get("password")), None)
     if not pw_field:
-        # Android Compose password BasicTextField may expose the sibling "Show password" eye button
+        pw_field = find_label_key(editable_nodes or nodes, "password_field", "en")
+
+    # Identifier field: prefer editable node matching identifier label, else first non-password editable node
+    id_field = find_label_key(editable_nodes, "identifier_field", "en") if editable_nodes else None
+    if not id_field:
+        non_pw = [n for n in editable_nodes if not (n.get("properties") or {}).get("password")]
+        if non_pw:
+            id_field = non_pw[0]
+    if not id_field:
+        id_field = find_label_key(nodes, "identifier_field", "en")
+
+    if not pw_field and len(editable_nodes) >= 2:
+        pw_field = editable_nodes[1]
+
+    if not pw_field:
+        # Last-resort virtual bounds target to the left of the "Show password" eye button (no eye id!).
         eye = find_by_candidates(nodes, ("show password", "hide password"))
         if eye and isinstance(eye.get("bounds"), dict):
             eb = eye["bounds"]
-            # Synthesize a virtual bounds target in the center of the password pill to the left of the eye icon
             pw_field = {
-                "id": eye["id"],
                 "bounds": {
                     "x": max(32, int(eb["x"] - 160)),
                     "y": int(eb["y"]),

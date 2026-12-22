@@ -127,7 +127,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Install pinned public CLI tools (age, oras)
-      if: inputs.apple-inputs-ref != '' && inputs.age-identity != ''
+      if: inputs.age-identity != ''
       shell: bash
       run: bash scripts/ci/apple-linux/install-tools.sh "$RUNNER_TEMP/apple-tools" age oras
 

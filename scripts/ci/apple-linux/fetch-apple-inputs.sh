@@ -20,6 +20,17 @@
 set -euo pipefail
 umask 077
 
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+if [[ -f "$root/ci/apple-linux/inputs.lock" ]]; then
+  # Load non-secret encrypted store ref & SHA-256 pins as defaults (env/secrets override if set).
+  while IFS='=' read -r k v; do
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    if [[ -z "${!k:-}" ]]; then
+      export "$k=$v"
+    fi
+  done < "$root/ci/apple-linux/inputs.lock"
+fi
+
 dest=${1:?usage: fetch-apple-inputs.sh DEST [sdk] [toolchain] [simulator-resources]}
 shift
 

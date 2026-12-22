@@ -27,16 +27,18 @@
 
 Configure **either Mode A (recommended) or Mode B**:
 
-#### Mode A — Encrypted Private GHCR Store (Recommended)
+#### Mode A — Encrypted Private GHCR Store (Active & Verified)
+
+Non-secret encrypted store metadata (`APPLE_INPUTS_REF` and SHA-256 digests) is pinned in `ci/apple-linux/inputs.lock` (`ghcr.io/apdelrahman1911/onvo-apple-inputs-vault`, Xcode 26.6, verified HTTP 401 anonymous-denied), so only the decryption identity and package-read token live in GitHub Actions Secrets:
 
 | Secret Name | Required | Format / Description |
 |---|---|---|
-| `APPLE_INPUTS_REF` | Yes (Mode A) | Private GHCR OCI digest reference, e.g. `ghcr.io/<owner>/<private-pkg>@sha256:<64-hex>`. |
-| `APPLE_INPUTS_AGE_IDENTITY` | Yes (Mode A) | `age` private identity (`AGE-SECRET-KEY-1...`) that decrypts `apple-inputs.zip.age`. |
-| `APPLE_INPUTS_GHCR_TOKEN` | Optional | Fine-grained PAT / token with `read:packages` if outside `GITHUB_TOKEN` scope (defaults to `github.token`). |
-| `APPLE_INPUTS_CIPHERTEXT_SHA256` | Optional | Expected SHA-256 hex digest of `apple-inputs.zip.age`. |
-| `APPLE_INPUTS_SDK_SHA256` | Optional | Expected SHA-256 hex digest of `xcode-sdk-input.tar.zst`. |
-| `APPLE_INPUTS_PACKAGE_SHA256` | Optional | Expected SHA-256 hex digest of `XcodeSystemResources.pkg`. |
+| `APPLE_INPUTS_AGE_IDENTITY` | Yes (Mode A) | `age` v1.4.0 private identity (`AGE-SECRET-KEY-PQ-1...` / `AGE-SECRET-KEY-1...`) matching `ci/apple-linux/age-recipient.txt`. Configured on `ONVO-me/onvo-mobile` & `Apdelrahman1911/onvo-mobile`. |
+| `APPLE_INPUTS_GHCR_TOKEN` | Yes (cross-owner) | PAT with `read:packages` for pulling `ghcr.io/apdelrahman1911/onvo-apple-inputs-vault` from org/mirror repos (defaults to `github.token` when unset). Configured on `ONVO-me/onvo-mobile` & `Apdelrahman1911/onvo-mobile`. |
+| `APPLE_INPUTS_REF` | Optional override | Overrides `ci/apple-linux/inputs.lock` (`ghcr.io/<owner>/<private-pkg>@sha256:<64-hex>`). |
+| `APPLE_INPUTS_CIPHERTEXT_SHA256` | Optional override | Overrides `ci/apple-linux/inputs.lock` expected SHA-256 of `apple-inputs.zip.age`. |
+| `APPLE_INPUTS_SDK_SHA256` | Optional override | Overrides `ci/apple-linux/inputs.lock` expected SHA-256 of `xcode-sdk-input.tar.zst`. |
+| `APPLE_INPUTS_PACKAGE_SHA256` | Optional override | Overrides `ci/apple-linux/inputs.lock` expected SHA-256 of `XcodeSystemResources.pkg`. |
 
 #### Mode B — Direct Private HTTPS URLs
 

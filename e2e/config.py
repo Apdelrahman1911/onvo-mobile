@@ -38,7 +38,7 @@ LABELS = {
         "settings": ("settings", "menu", "more"),
         "dms": ("messages", "direct messages", "dm"),
         "premium": ("onvo plus", "plus", "premium"),
-        "compose": ("new post", "compose", "post"),
+        "compose": ("compose", "new post"),
         "cancel": ("cancel", "إلغاء"),
         "appearance": (
             "appearance & language",

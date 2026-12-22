@@ -9,8 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -223,7 +225,25 @@ private fun SignedInShell(
     val mentionNavigator: (String) -> Unit =
         remember(topLevel) { { username -> topLevel.add(Profile(username = username)) } }
     val currentUserHandle = status?.user?.username?.takeIf { it.isNotBlank() } ?: status?.user?.id ?: userId
-    val showVerifyBanner = status?.user?.let { !it.emailVerified && !verifyDismissed } == true
+    val isSettingsOrModal = isModalRoute(currentRoute) ||
+        currentRoute is Settings ||
+        currentRoute is SettingsEditProfile ||
+        currentRoute is SettingsAccount ||
+        currentRoute is SettingsAppearance ||
+        currentRoute is SettingsUsername ||
+        currentRoute is SettingsEmail ||
+        currentRoute is SettingsPhone ||
+        currentRoute is SettingsSafety ||
+        currentRoute is SettingsBlockedWords ||
+        currentRoute is SettingsBlockedAccounts ||
+        currentRoute is SettingsInbox ||
+        currentRoute is SettingsNotifications ||
+        currentRoute is SettingsQuietHours ||
+        currentRoute is SettingsAutoArchive ||
+        currentRoute is SettingsSessions ||
+        currentRoute is SettingsOgLinkCard ||
+        currentRoute is SettingsChangePassword
+    val showVerifyBanner = status?.user?.let { !it.emailVerified && !verifyDismissed } == true && !isSettingsOrModal
 
     CompositionLocalProvider(
         LocalHomeTabReselect provides homeReselectTicks,
@@ -246,7 +266,16 @@ private fun SignedInShell(
             }
 
             AdaptiveScaffold(
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(
+                            if (showVerifyBanner) {
+                                Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 containerColor = OnvoColor.systemBackground,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {

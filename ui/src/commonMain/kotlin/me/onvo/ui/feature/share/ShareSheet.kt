@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -504,24 +505,22 @@ private fun CardLivePreview(
             animationSpec = tween(durationMillis = 200),
             label = "share_card_preview",
         ) { currentTemplate ->
-            val cachedBitmap = if (currentTemplate == template) renderedCard?.bitmap else null
-            if (cachedBitmap != null) {
-                Image(
-                    bitmap = cachedBitmap,
-                    contentDescription = tr(currentTemplate.titleKey),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(
-                    modifier = Modifier.graphicsLayer {
+            // Render the live WYSIWYG Compose ShareCardView scaled to 0.5x (mirroring Swift
+            // ShareSheet.swift's `cardView.frame(...).scaleEffect(0.5)` and TemplateThumbItem),
+            // keeping the offscreen bitmap strictly for PNG export.
+            Box(
+                modifier = Modifier
+                    .requiredSize(
+                        width = ShareCardCanvasSize.width,
+                        height = ShareCardCanvasSize.height,
+                    )
+                    .graphicsLayer {
                         scaleX = PREVIEW_SCALE
                         scaleY = PREVIEW_SCALE
                     },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ShareCardView(template = currentTemplate, data = data)
-                }
+                contentAlignment = Alignment.Center,
+            ) {
+                ShareCardView(template = currentTemplate, data = data)
             }
         }
     }

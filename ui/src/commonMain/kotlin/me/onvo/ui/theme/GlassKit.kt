@@ -65,7 +65,7 @@ fun Modifier.onvoGlass(
                 GlassVariant.Clear ->
                     if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.36f) else Color(0xFFFFFFFF).copy(alpha = 0.44f)
                 GlassVariant.Regular ->
-                    if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.72f) else Color(0xFFF5F5F7).copy(alpha = 0.80f)
+                    if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.76f) else Color.White.copy(alpha = 0.92f)
                 is GlassVariant.Tinted ->
                     variant.color.copy(alpha = if (isDark) 0.88f else 0.92f)
             }
@@ -84,15 +84,22 @@ fun Modifier.onvoGlass(
         val rimBrush =
             Brush.linearGradient(
                 colors =
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.35f else 0.70f),
-                        Color.White.copy(alpha = 0.05f),
-                    ),
+                    if (isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.35f),
+                            Color.White.copy(alpha = 0.06f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.90f),
+                            Color.Black.copy(alpha = 0.08f),
+                        )
+                    },
                 start = Offset.Zero,
                 end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
             )
 
-        val shadowColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f)
+        val shadowColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.08f)
 
         var mod =
             this

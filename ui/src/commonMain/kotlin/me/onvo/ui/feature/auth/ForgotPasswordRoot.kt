@@ -421,7 +421,7 @@ private fun GroupedFormSection(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(OnvoRadius.md))
+                    .clip(RoundedCornerShape(26.dp))
                     .background(OnvoColor.secondarySystemGroupedBackground),
             content = content,
         )

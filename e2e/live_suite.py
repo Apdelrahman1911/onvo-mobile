@@ -105,21 +105,16 @@ def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
 
 
 def _swipe(ui, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 350) -> None:
-    try:
-        ui.cmd("pointer.swipe", x1=x1, y1=y1, x2=x2, y2=y2, duration_ms=duration_ms)
-    except Exception:
+    # ui-test-actions v5.7.2 uses x, y, end_x, end_y, duration_ms for pointer.drag / pointer.swipe
+    for cmd_name in ("pointer.drag", "pointer.swipe"):
         try:
-            ui.cmd(
-                "pointer.drag",
-                start_x=x1,
-                start_y=y1,
-                end_x=x2,
-                end_y=y2,
-                duration_ms=duration_ms,
-            )
-        except Exception as exc:
-            ui.diag.append(f"swipe_skip={type(exc).__name__}")
-    time.sleep(0.8)
+            ui.cmd(cmd_name, x=x1, y=y1, end_x=x2, end_y=y2, duration_ms=duration_ms)
+            time.sleep(0.8)
+            return
+        except Exception:
+            continue
+    ui.diag.append("swipe_skip=unsupported")
+    time.sleep(0.4)
 
 
 def _pull_to_refresh(ui) -> None:
@@ -392,26 +387,48 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         if forgot_btn:
             ui.click_node(forgot_btn)
             time.sleep(settle)
+            # iOS may show a delayed ATT prompt right after navigating; drain it before capturing & closing.
+            _dismiss_ios_alerts(ui, max_rounds=4)
             ui.capture(evidence, screenshots, "03-auth-forgot-password")
-            close_btn = find_label_key(ui.nodes(), "back", "en") or find_label_key(ui.last_nodes, "cancel", "en")
-            if close_btn:
+            for _ in range(3):
+                _dismiss_ios_alerts(ui, max_rounds=2)
+                close_btn = find_label_key(ui.nodes(), "back", "en") or find_label_key(ui.last_nodes, "cancel", "en")
+                if not close_btn:
+                    break
                 ui.click_node(close_btn)
                 time.sleep(settle)
+                if find_label_key(ui.nodes(), "sign_in_submit", "en") or find_label_key(ui.last_nodes, "sign_up_switch", "en"):
+                    break
             else:
                 _dismiss_overlay_or_back(ui, "en")
 
-        # 1b. Sign-up mode toggle
+        _dismiss_ios_alerts(ui, max_rounds=3)
+
+        # 1b. Sign-up mode toggle (scroll to bottom on compact viewports so return switch is visible)
         signup_btn = find_label_key(ui.nodes(), "sign_up_switch", "en")
         if signup_btn:
             ui.click_node(signup_btn)
             time.sleep(settle)
             ui.capture(evidence, screenshots, "04-auth-signup-mode")
             signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
+            if not signin_switch:
+                vp = ui.last_snapshot.get("viewport") or {}
+                vw = int(vp.get("width") or 402)
+                vh = int(vp.get("height") or 874)
+                _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=320)
+                signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
             if signin_switch:
                 ui.click_node(signin_switch)
                 time.sleep(settle)
+            # Scroll back up on compact Android viewports so login fields & Sign in are visible
+            if not find_label_key(ui.nodes(), "sign_in_submit", "en"):
+                vp = ui.last_snapshot.get("viewport") or {}
+                vw = int(vp.get("width") or 402)
+                vh = int(vp.get("height") or 874)
+                _swipe(ui, vw // 2, int(vh * 0.30), vw // 2, int(vh * 0.78), duration_ms=320)
 
         # 1c. Invalid credentials error UI
+        _dismiss_ios_alerts(ui, max_rounds=3)
         id_field, pw_field = _find_input_fields(ui.nodes())
         if not id_field or not pw_field:
             _dump_labels(ui, "auth-missing-fields", limit=40)
@@ -434,7 +451,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
         # 1d. Live primary account sign-in (DemoMode OFF!)
         id_field, _ = _find_input_fields(ui.nodes())
-        if id_field:
+        if id_field and identifier.lower() not in " ".join(node_texts(id_field)).lower():
             ui.set_text(id_field, identifier)
         _, pw_field = _find_input_fields(ui.nodes())
         if pw_field:
@@ -645,15 +662,25 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 ui.capture(evidence, screenshots, "24-inbox-sent")
 
     # Open DM Conversations list (top-trailing paperplane button on Inbox)
-    dm_btn = find_label_key(ui.nodes(), "dms", "en")
-    if not dm_btn:
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
-        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.08))
-        time.sleep(1.5)
-    else:
+    inbox_nodes = ui.nodes()
+    vp = ui.last_snapshot.get("viewport") or {}
+    vw = int(vp.get("width") or 402)
+    vh = int(vp.get("height") or 874)
+    top_right_dm = [
+        n
+        for n in inbox_nodes
+        if is_visible(n)
+        and (n.get("bounds") or {}).get("y", 999) < vh * 0.28
+        and (n.get("bounds") or {}).get("x", 0) > vw * 0.70
+        and any(k in " ".join(node_texts(n)).lower() for k in ("messages", "direct", "paperplane", "inbox"))
+    ]
+    dm_btn = top_right_dm[0] if top_right_dm else find_label_key(inbox_nodes, "dms", "en")
+    if dm_btn and (dm_btn.get("bounds") or {}).get("x", 0) > vw * 0.55:
         ui.click_node(dm_btn)
+        time.sleep(1.6)
+    else:
+        # Tap top-trailing paperplane circle cleanly
+        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.16))
         time.sleep(1.6)
     ui.capture(evidence, screenshots, "25-dm-conversations")
 
@@ -729,13 +756,19 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "34-settings-account")
             _dismiss_overlay_or_back(ui, "en", max_steps=1)
 
-        # 8b. Safety & Privacy -> Blocked Words
+        # 8b. Safety & Privacy -> scroll down to Blocked Words
         safety_row = find_label_key(ui.nodes(), "settings_safety", "en")
         if safety_row:
             ui.click_node(safety_row)
             time.sleep(1.3)
             ui.capture(evidence, screenshots, "35-settings-safety")
             bw_row = find_label_key(ui.nodes(), "blocked_words", "en")
+            if not bw_row:
+                vp = ui.last_snapshot.get("viewport") or {}
+                vw = int(vp.get("width") or 402)
+                vh = int(vp.get("height") or 874)
+                _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
+                bw_row = find_label_key(ui.nodes(), "blocked_words", "en")
             if bw_row:
                 ui.click_node(bw_row)
                 time.sleep(1.3)
@@ -743,15 +776,22 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 _dismiss_overlay_or_back(ui, "en", max_steps=1)
             _dismiss_overlay_or_back(ui, "en", max_steps=1)
 
-        # 8c. onvo Plus paywall (verifies StoreKit 2 graceful handling with 0 crashes)
+        # 8c. Scroll down Settings -> onvo Plus paywall (verifies StoreKit 2 graceful handling with 0 crashes)
         plus_row = find_label_key(ui.nodes(), "premium", "en")
+        if not plus_row:
+            vp = ui.last_snapshot.get("viewport") or {}
+            vw = int(vp.get("width") or 402)
+            vh = int(vp.get("height") or 874)
+            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
+            plus_row = find_label_key(ui.nodes(), "premium", "en")
         if plus_row:
             ui.click_node(plus_row)
             time.sleep(1.8)
             ui.capture(evidence, screenshots, "37-onvo-plus-paywall")
             _dismiss_overlay_or_back(ui, "en", max_steps=1)
 
-        _dismiss_overlay_or_back(ui, "en")
+        # Fully dismiss Settings sheet back to tab shell before Light/RTL sweeps!
+        _dismiss_overlay_or_back(ui, "en", max_steps=5)
 
     # 8d. Light Mode Sweep across key screens
     if _set_appearance(ui, theme="light", current_lang="en"):

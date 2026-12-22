@@ -181,22 +181,22 @@ fun AuthRoot(
                             .widthIn(max = 440.dp)
                             .fillMaxWidth()
                             .padding(horizontal = OnvoSpacing.xl)
-                            .padding(top = 4.dp, bottom = OnvoSpacing.lg)
+                            .padding(top = 8.dp, bottom = OnvoSpacing.xl)
                             .animateContentSize(
                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                             ),
-                    verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(OnvoSpacing.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AuthHeader(mode = state.mode)
 
                     GlassContainer(
                         modifier = Modifier.fillMaxWidth(),
-                        spacing = 12.dp,
+                        spacing = 14.dp,
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             AuthProviders(
@@ -288,7 +288,7 @@ fun AuthRoot(
                 Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(horizontal = OnvoSpacing.lg, vertical = 8.dp),
+                    .padding(horizontal = OnvoSpacing.lg),
         )
 
         AnimatedVisibility(
@@ -309,8 +309,8 @@ private fun AuthHeader(mode: AuthMode) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = OnvoSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+                .padding(top = OnvoSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         OnvoWordmark(
@@ -351,7 +351,7 @@ private fun AuthHelpMenu(
         Box(
             modifier =
                 Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .pressScale(interactionSource)
                     .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
                     .clip(CircleShape)

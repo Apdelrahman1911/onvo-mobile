@@ -201,6 +201,9 @@ class UserRepositoryImpl(
                 applyOpaqueCursor(cursor)
             }
         val raw = res.bodyAsText()
+        if (type == "requests" && res.status.value == 404) {
+            return AppResult.success(PagedResult.empty())
+        }
         res.toAppErrorOrNull(raw)?.let { return AppResult.failure(it) }
         val envelope = json.decodeFromString<Envelope<List<FollowerListItemV3Dto>>>(raw)
         val users =

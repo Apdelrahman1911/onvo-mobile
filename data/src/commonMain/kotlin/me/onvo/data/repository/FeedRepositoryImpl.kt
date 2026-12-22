@@ -218,23 +218,57 @@ class FeedRepositoryImpl(
         res.toAppErrorOrNull(raw)?.let { return AppResult.failure(it) }
         // `GET /v3/posts/:id` returns `{ data: MessageDto[] }`: the inbound question (parent==null),
         // the author's answer (the feed entry, parent==question), then replies (parent==answer).
-        val posts = decodeMessageList(raw).mapNotNull { it.toPost() }
+        val dtos = decodeMessageList(raw)
+        val posts = dtos.mapNotNull { it.toPost() }
         if (posts.isEmpty()) {
             return AppResult.failure(
                 AppError.Unknown(cause = RuntimeException("thread for $postIdForRoute returned no parseable posts")),
             )
         }
-        // Only a server-marked canonical root can represent the thread. FK deletion may leave
-        // comments parentless, and a named inbox question must never be promoted to the root.
-        val root = posts.firstOrNull { it.isRoot }
+        // Match Swift `ThreadAdapter.thread(from:)` resolution:
+        // 1) Explicit `is_root == true` always wins.
+        // 2) Legacy heuristic (`counts.views != null || question != null`).
+        // 3) When live prod omits `is_root` and `counts.views` on every row, resolve the canonical
+        //    answer (child of top-level anonymous ask, known answer id, or top-level authored post).
+        val explicitRoot =
+            dtos.firstOrNull { it.isRoot == true }?.id?.let { id -> posts.firstOrNull { it.id == id } }
+        val heuristicRoot = posts.firstOrNull { it.isRoot }
+        val allUnspecified = dtos.all { it.isRoot == null }
+        val fallbackRoot =
+            if (explicitRoot == null && heuristicRoot == null && allUnspecified) {
+                val known =
+                    rootId.takeIf { it.isNotBlank() && it != postIdForRoute }?.let { knownId ->
+                        posts.firstOrNull { it.id == knownId && !it.isAnonymous }
+                    }
+                val anonAsk = posts.firstOrNull { it.isAnonymous && it.replyToId == null }
+                val publishedAnswer =
+                    anonAsk?.let { ask ->
+                        posts.firstOrNull { it.replyToId == ask.id && !it.isAnonymous }
+                    }
+                val topLevelAuthored = posts.firstOrNull { it.replyToId == null && !it.isAnonymous }
+                known ?: publishedAnswer ?: topLevelAuthored ?: posts.firstOrNull()
+            } else {
+                null
+            }
+        val rawRoot = explicitRoot ?: heuristicRoot ?: fallbackRoot
             ?: return AppResult.failure(AppError.Network.ClientError(404, "Thread root unavailable"))
-        val question = root.question?.let { q -> posts.firstOrNull { it.id == q.id } ?: q }
+        val root = rawRoot.copy(isRoot = true)
+        val question =
+            posts.firstOrNull {
+                it.id == root.replyToId && it.replyToId == null && it.id != root.id
+            }?.copy(isRoot = false)
+                ?: root.question?.let { q -> posts.firstOrNull { it.id == q.id }?.copy(isRoot = false) ?: q }
         AppResult.success(
             PostThread(
                 root = root.copy(question = question),
                 // Keep all comment rows and their exact parent links. Presentation groups this flat
                 // collection; parentless surviving comments must not become canonical post roots.
-                replies = posts.filter { it.id != root.id && it.id != question?.id && !it.isRoot }.distinctBy { it.id }.toPersistentList(),
+                replies =
+                    posts
+                        .filter { it.id != root.id && it.id != question?.id && it.id != explicitRoot?.id }
+                        .map { it.copy(isRoot = false) }
+                        .distinctBy { it.id }
+                        .toPersistentList(),
                 hasMoreReplies = false,
                 previous = persistentListOf(),
             ),
@@ -420,7 +454,11 @@ class FeedRepositoryImpl(
         val page =
             json.decodeFromString<Envelope<MessagePageV3Dto>>(raw).data
                 ?: return AppResult.success(PagedResult.empty())
-        val posts = page.items.mapNotNull { it.toPost() }
+        // Live v3 listings (`feed/home`, `posts`, `users/:id/posts`, `posts/category/:slug`,
+        // `posts/bookmarks`) omit `is_root` and `counts.views`; match Swift `ThreadAdapter.cards`
+        // (`row.isRoot != false`). Only `posts/comments` lists non-root comments by default.
+        val defaultIsRoot = path != "posts/comments"
+        val posts = page.items.mapNotNull { it.toPost(defaultIsRoot = defaultIsRoot) }
         AppResult.success(
             PagedResult(
                 items = posts.toPersistentList(),
@@ -591,7 +629,7 @@ internal data class CreatePostV3Dto(
 // ─── v3 mappers ─────────────────────────────────────────────────────────────────────────────────
 
 @OptIn(kotlin.time.ExperimentalTime::class)
-internal fun MessageDtoV3.toPost(): Post? {
+internal fun MessageDtoV3.toPost(defaultIsRoot: Boolean = false): Post? {
     val a = author
     val ts =
         createdAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
@@ -634,7 +672,7 @@ internal fun MessageDtoV3.toPost(): Post? {
         flagged = flagged,
         flaggedReason = flaggedReason,
         visibility = parseVisibility(visibility),
-        isRoot = postId != null && (isRoot ?: (counts.views != null || question != null)),
+        isRoot = postId != null && (isRoot ?: (defaultIsRoot || counts.views != null || question != null)),
         question = question?.toPost()?.copy(isRoot = false),
         repostedBy = repostedBy?.let { Reposter(it.id.orEmpty(), it.username.orEmpty(), it.avatarUrl, it.isVerified) },
         repostedAt = repostedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },

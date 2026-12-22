@@ -813,7 +813,7 @@ private fun GlassTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = OnvoFont.subheadline,
+                            style = OnvoFont.subheadline.copy(fontSize = 14.sp),
                             color = OnvoColor.placeholderText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

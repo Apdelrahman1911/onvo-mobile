@@ -351,9 +351,9 @@ private fun CategoryTile(
                 .clip(shape)
                 .background(OnvoColor.brand.copy(alpha = 0.09f), shape)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = OnvoSpacing.md, vertical = OnvoSpacing.sm),
+                .padding(horizontal = 10.dp, vertical = OnvoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = category.toIcon(),
@@ -363,7 +363,7 @@ private fun CategoryTile(
         )
         Text(
             text = tr("topic.${category.slug}"),
-            style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
+            style = OnvoFont.subheadline.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
             color = OnvoColor.label,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

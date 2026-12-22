@@ -40,10 +40,27 @@ class FakeClient:
                 self.screen = "profile"
             elif nid == "post_101":
                 self.screen = "thread"
-            elif nid == "btn_back":
-                self.screen = "timeline" if self.screen == "thread" else "profile"
-            elif nid == "btn_done":
+            elif nid == "btn_dms":
+                self.screen = "dms"
+            elif nid == "btn_more":
+                self.screen = "profile_menu"
+            elif nid == "btn_compose":
+                self.screen = "compose"
+            elif nid == "btn_cancel":
                 self.screen = "timeline"
+            elif nid == "btn_premium":
+                self.screen = "premium"
+            elif nid == "btn_back":
+                if self.screen == "thread":
+                    self.screen = "timeline"
+                elif self.screen == "dms":
+                    self.screen = "inbox"
+                elif self.screen == "premium":
+                    self.screen = "settings"
+                else:
+                    self.screen = "profile"
+            elif nid == "btn_done":
+                self.screen = "profile" if self.screen == "settings" else "timeline"
             elif nid == "btn_settings":
                 self.screen = "settings"
             elif nid == "btn_appearance":
@@ -102,6 +119,12 @@ class FakeClient:
                     "role": "button",
                     "bounds": {"x": 16, "y": 220, "width": 370, "height": 120},
                 },
+                {
+                    "id": "btn_compose",
+                    "label": "Compose",
+                    "role": "button",
+                    "bounds": {"x": 324, "y": 710, "width": 58, "height": 58},
+                },
                 *self._tabs(),
             ]
         if self.screen == "discover":
@@ -112,7 +135,13 @@ class FakeClient:
         if self.screen == "inbox":
             return [
                 {"id": "q1", "label": "Inbox", "role": "static_text", "bounds": {"x": 16, "y": 120, "width": 200, "height": 40}},
+                {"id": "btn_dms", "label": "Messages", "role": "button", "bounds": {"x": 350, "y": 54, "width": 34, "height": 34}},
                 *self._tabs(),
+            ]
+        if self.screen == "dms":
+            return [
+                {"id": "btn_back", "label": "Back", "role": "button", "bounds": {"x": 16, "y": 60, "width": 44, "height": 44}},
+                {"id": "dm1", "label": "Noah Carter", "role": "static_text", "bounds": {"x": 16, "y": 140, "width": 300, "height": 52}},
             ]
         if self.screen == "notifications":
             return [
@@ -122,8 +151,12 @@ class FakeClient:
         if self.screen == "profile":
             return [
                 {"id": "p1", "label": "Maya Adeyemi", "role": "static_text", "bounds": {"x": 16, "y": 140, "width": 200, "height": 40}},
-                {"id": "btn_settings", "label": "Settings" if self.lang == "en" else "الإعدادات", "role": "button", "bounds": {"x": 340, "y": 60, "width": 44, "height": 44}},
+                {"id": "btn_more", "label": "More", "role": "button", "bounds": {"x": 340, "y": 60, "width": 44, "height": 44}},
                 *self._tabs(),
+            ]
+        if self.screen == "profile_menu":
+            return [
+                {"id": "btn_settings", "label": "Settings" if self.lang == "en" else "الإعدادات", "role": "button", "bounds": {"x": 200, "y": 160, "width": 180, "height": 44}},
             ]
         if self.screen == "thread":
             return [
@@ -132,8 +165,19 @@ class FakeClient:
             ]
         if self.screen == "settings":
             return [
-                {"id": "btn_back", "label": "Back" if self.lang == "en" else "رجوع", "role": "button", "bounds": {"x": 16, "y": 60, "width": 44, "height": 44}},
+                {"id": "btn_done", "label": "Done" if self.lang == "en" else "تم", "role": "button", "bounds": {"x": 330, "y": 60, "width": 56, "height": 44}},
                 {"id": "btn_appearance", "label": "Appearance & language", "role": "button", "bounds": {"x": 16, "y": 220, "width": 370, "height": 52}},
+                {"id": "btn_premium", "label": "onvo Plus", "role": "button", "bounds": {"x": 16, "y": 520, "width": 370, "height": 52}},
+            ]
+        if self.screen == "premium":
+            return [
+                {"id": "btn_back", "label": "Back", "role": "button", "bounds": {"x": 16, "y": 60, "width": 44, "height": 44}},
+                {"id": "plus_title", "label": "ONVO Plus", "role": "static_text", "bounds": {"x": 80, "y": 180, "width": 240, "height": 40}},
+            ]
+        if self.screen == "compose":
+            return [
+                {"id": "btn_cancel", "label": "Cancel", "role": "button", "bounds": {"x": 16, "y": 60, "width": 64, "height": 44}},
+                {"id": "compose_title", "label": "New post", "role": "static_text", "bounds": {"x": 140, "y": 60, "width": 120, "height": 44}},
             ]
         if self.screen == "appearance":
             return [
@@ -214,6 +258,10 @@ class E2EHarnessTests(unittest.TestCase):
                 "06-tab-profile",
                 "07-thread-detail",
                 "08-arabic-rtl",
+                "09-dms",
+                "10-settings",
+                "11-premium",
+                "12-compose",
             }
             self.assertEqual(evidence.screens, expected_shots)
 
@@ -223,7 +271,7 @@ class E2EHarnessTests(unittest.TestCase):
             self.assertEqual(root.attrib["failures"], "0")
             self.assertEqual(root.attrib["skipped"], "0")
             manifest = evidence.manifest("abc123")
-            self.assertEqual(len(json.loads(json.dumps(manifest))["screenshots"]), 8)
+            self.assertEqual(len(json.loads(json.dumps(manifest))["screenshots"]), 12)
 
 
 if __name__ == "__main__":

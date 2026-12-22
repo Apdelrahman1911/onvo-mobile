@@ -11,9 +11,16 @@ CASES = (
     "demo-or-session-entry",
     "tabs-navigation",
     "open-thread",
+    "ios-secondary-flows",
     "arabic-rtl",
 )
-OPTIONAL_CASES = {"demo-or-session-entry", "tabs-navigation", "open-thread", "arabic-rtl"}
+OPTIONAL_CASES = {
+    "demo-or-session-entry",
+    "tabs-navigation",
+    "open-thread",
+    "ios-secondary-flows",
+    "arabic-rtl",
+}
 STATUSES = {"pass", "fail", "skipped", "unreached"}
 
 

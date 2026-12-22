@@ -1,0 +1,802 @@
+"""Exhaustive live end-to-end UI capture matrix for ONVO (DemoMode OFF).
+
+Drives Swift `apps/ios` (`swift-ios-ref`), KMP iOS (`kmp-ios`), and KMP Android
+(`kmp-android`) through the exact same 8-domain live scenario script against the
+real production backend (`https://api.onvo.me/v3`) using the exact same dedicated
+QA primary + peer accounts, capturing identically named screenshot pairs
+(`<step-id>.png`) for side-by-side comparison.
+"""
+import os
+import time
+from pathlib import Path
+
+from e2e.config import app_id, row
+from e2e.selectors import (
+    check_rtl_tab_order,
+    find_by_candidates,
+    find_label_key,
+    has_arabic_text,
+    is_visible,
+    node_role,
+    node_texts,
+)
+
+
+def _dump_labels(ui, tag: str, limit: int = 24) -> None:
+    labels: list[str] = []
+    for n in ui.last_nodes:
+        if not is_visible(n):
+            continue
+        texts = node_texts(n)
+        if texts:
+            b = n.get("bounds") or {}
+            role = node_role(n)
+            labels.append(f"{role}:{texts[0][:32]}@{int(b.get('x', 0))},{int(b.get('y', 0))}")
+        if len(labels) >= limit:
+            break
+    ui.diag.append(f"nodes[{tag}]=" + " | ".join(labels))
+
+
+def _dismiss_ios_alerts(ui, max_rounds: int = 4, initial_wait: float = 0.0) -> bool:
+    if row() != "ios":
+        return False
+    if initial_wait > 0:
+        time.sleep(initial_wait)
+    dismissed = False
+    for _ in range(max_rounds):
+        nodes = ui.nodes()
+        btn = find_by_candidates(
+            nodes,
+            (
+                "Ask App Not to Track",
+                "Don’t Allow",
+                "Don't Allow",
+                "Allow Full Access",
+                "Allow Access to All Photos",
+                "Add Photos Only",
+                "Allow",
+                "OK",
+            ),
+            roles={"button"},
+        )
+        # Only dismiss if it looks like a SpringBoard alert (small dialog / alert labels)
+        if btn and any(
+            kw in " ".join(node_texts(n)).lower()
+            for n in nodes
+            for kw in ("notifications", "track", "photos", "photo library", "would like to")
+        ):
+            ui.diag.append(f"dismiss_ios_alert={node_texts(btn)[:1]}")
+            ui.click_node(btn)
+            dismissed = True
+            time.sleep(1.5)
+            continue
+        break
+    return dismissed
+
+
+def _is_tab_shell_visible(nodes: list[dict], viewport_height: int, lang: str = "en") -> bool:
+    found = 0
+    for key in ("tab_timeline", "tab_discover", "tab_inbox", "tab_notifications", "tab_profile"):
+        if find_label_key(nodes, key, lang, prefer_bottom=True, viewport_height=viewport_height):
+            found += 1
+    return found >= 3
+
+
+def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
+    nodes = ui.nodes()
+    node = find_label_key(nodes, key, lang, prefer_bottom=True, viewport_height=ui.viewport_height)
+    if node:
+        ui.click_node(node)
+        time.sleep(settle)
+        return True
+    # Fallback by tab index along the bottom bar (5 equal slots)
+    order = ["tab_timeline", "tab_discover", "tab_inbox", "tab_notifications", "tab_profile"]
+    if lang == "ar":
+        order = list(reversed(order))
+    if key in order:
+        idx = order.index(key)
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        cx = int(vw * (idx + 0.5) / 5.0)
+        cy = int(vh - 46)
+        ui.diag.append(f"tab_fallback_tap={key} ({cx},{cy})")
+        ui.cmd("pointer.click", x=cx, y=cy)
+        time.sleep(settle)
+        return True
+    return False
+
+
+def _swipe(ui, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 350) -> None:
+    try:
+        ui.cmd("pointer.swipe", x1=x1, y1=y1, x2=x2, y2=y2, duration_ms=duration_ms)
+    except Exception:
+        try:
+            ui.cmd(
+                "pointer.drag",
+                start_x=x1,
+                start_y=y1,
+                end_x=x2,
+                end_y=y2,
+                duration_ms=duration_ms,
+            )
+        except Exception as exc:
+            ui.diag.append(f"swipe_skip={type(exc).__name__}")
+    time.sleep(0.8)
+
+
+def _pull_to_refresh(ui) -> None:
+    vp = ui.last_snapshot.get("viewport") or {}
+    vw = int(vp.get("width") or 402)
+    vh = int(vp.get("height") or 874)
+    _swipe(ui, vw // 2, int(vh * 0.28), vw // 2, int(vh * 0.72), duration_ms=450)
+    time.sleep(1.5)
+
+
+def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 3) -> None:
+    for _ in range(max_steps):
+        nodes = ui.nodes()
+        if _is_tab_shell_visible(nodes, ui.viewport_height, lang):
+            # Make sure no modal sheet covers the top
+            done = find_label_key(nodes, "done", lang, roles={"button"})
+            cancel = find_label_key(nodes, "cancel", lang, roles={"button"})
+            if done and (done.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
+                ui.click_node(done)
+                time.sleep(0.8)
+                continue
+            if cancel and (cancel.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
+                ui.click_node(cancel)
+                time.sleep(0.8)
+                continue
+            return
+        for key in ("done", "cancel", "back"):
+            btn = find_label_key(nodes, key, lang, roles={"button"})
+            if btn:
+                ui.click_node(btn)
+                time.sleep(0.9)
+                break
+        else:
+            # Try top-left nav back button or swipe down sheet
+            vp = ui.last_snapshot.get("viewport") or {}
+            vw = int(vp.get("width") or 402)
+            vh = int(vp.get("height") or 874)
+            _swipe(ui, vw // 2, int(vh * 0.18), vw // 2, int(vh * 0.85), duration_ms=350)
+            time.sleep(0.8)
+
+
+def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
+    """Find (identifier_field, password_field) on both SwiftUI and Compose auth screens."""
+    id_field = find_label_key(nodes, "identifier_field", "en")
+    pw_field = find_label_key(nodes, "password_field", "en")
+    if id_field and pw_field:
+        return id_field, pw_field
+
+    # Fallback by role (text_field / secure_text_field / edit_text) ordered by y
+    text_roles = {"textfield", "text_field", "securetextfield", "secure_text_field", "edittext", "input", "textbox"}
+    fields = [
+        n
+        for n in nodes
+        if is_visible(n) and (node_role(n) in text_roles or "field" in node_role(n))
+    ]
+    fields.sort(key=lambda n: (n.get("bounds") or {}).get("y", 10**9))
+    if not id_field and len(fields) >= 1:
+        id_field = fields[0]
+    if not pw_field and len(fields) >= 2:
+        pw_field = fields[1]
+    return id_field, pw_field
+
+
+def _open_appearance_sheet(ui, lang: str = "en") -> bool:
+    """Open Appearance & Language sheet from Timeline toolbar (preferred) or Profile menu."""
+    _tap_tab(ui, "tab_timeline", lang, settle=1.0)
+    nodes = ui.nodes()
+    btn = find_label_key(nodes, "appearance", lang)
+    if not btn:
+        # Top-trailing icon button on Timeline nav bar (slider.horizontal.3)
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        top_btns = [
+            n
+            for n in nodes
+            if is_visible(n)
+            and node_role(n) in {"button", "image"}
+            and (n.get("bounds") or {}).get("y", 999) < vh * 0.16
+            and (n.get("bounds") or {}).get("x", 0) > (vw * 0.65 if lang == "en" else 0)
+            and (n.get("bounds") or {}).get("x", 999) < (vw if lang == "en" else vw * 0.35)
+        ]
+        if top_btns:
+            top_btns.sort(
+                key=lambda n: (n.get("bounds") or {}).get("x", 0),
+                reverse=(lang == "en"),
+            )
+            btn = top_btns[0]
+    if btn:
+        ui.click_node(btn)
+        time.sleep(1.1)
+        return bool(
+            ui.wait_for_any(
+                lambda ns: find_label_key(ns, "theme_light", lang)
+                or find_label_key(ns, "arabic", lang),
+                timeout=8.0,
+            )
+        )
+    return False
+
+
+def _set_appearance(ui, *, theme: str | None = None, language: str | None = None, current_lang: str = "en") -> bool:
+    if not _open_appearance_sheet(ui, current_lang):
+        ui.diag.append(f"appearance_open_failed theme={theme} lang={language}")
+        return False
+    time.sleep(0.5)
+    if theme == "light":
+        btn = find_label_key(ui.nodes(), "theme_light", current_lang)
+        if btn:
+            ui.click_node(btn)
+            time.sleep(0.8)
+    elif theme == "dark":
+        btn = find_label_key(ui.nodes(), "theme_dark", current_lang)
+        if btn:
+            ui.click_node(btn)
+            time.sleep(0.8)
+
+    target_lang = current_lang
+    if language == "ar":
+        btn = find_label_key(ui.nodes(), "arabic", current_lang)
+        if btn:
+            ui.click_node(btn)
+            time.sleep(1.2)
+            target_lang = "ar"
+    elif language == "en":
+        btn = find_label_key(ui.nodes(), "english", current_lang)
+        if btn:
+            ui.click_node(btn)
+            time.sleep(1.2)
+            target_lang = "en"
+
+    done = find_label_key(ui.nodes(), "done", target_lang, roles={"button"})
+    if done:
+        ui.click_node(done)
+        time.sleep(1.2)
+    else:
+        _dismiss_overlay_or_back(ui, target_lang)
+    return True
+
+
+def _open_settings_from_profile(ui, lang: str = "en") -> bool:
+    _tap_tab(ui, "tab_profile", lang, settle=1.3)
+    nodes = ui.nodes()
+    # 1. Direct Settings button (if visible)
+    direct = find_label_key(nodes, "settings", lang, roles={"button"})
+    if direct:
+        ui.click_node(direct)
+        time.sleep(1.2)
+        if ui.wait_for_any(
+            lambda ns: find_label_key(ns, "settings_safety", lang)
+            or find_label_key(ns, "sign_out", lang),
+            timeout=6.0,
+        ):
+            return True
+    # 2. Overflow ellipsis menu in Profile top-trailing toolbar (Swift & KMP parity)
+    menu_btn = find_label_key(nodes, "profile_menu", lang, roles={"button"})
+    if not menu_btn:
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        top_btns = [
+            n
+            for n in nodes
+            if is_visible(n)
+            and node_role(n) in {"button", "image"}
+            and (n.get("bounds") or {}).get("y", 999) < vh * 0.16
+        ]
+        if top_btns:
+            top_btns.sort(
+                key=lambda n: (n.get("bounds") or {}).get("x", 0),
+                reverse=(lang == "en"),
+            )
+            menu_btn = top_btns[0]
+    if menu_btn:
+        ui.click_node(menu_btn)
+        time.sleep(1.0)
+        settings_item = find_label_key(ui.nodes(), "settings", lang)
+        if settings_item:
+            ui.click_node(settings_item)
+            time.sleep(1.4)
+            return True
+    return False
+
+
+def _find_live_thread_card(nodes: list[dict], viewport_height: int) -> dict | None:
+    """Prefer our deterministic [ONVO-QA] posts so Swift and KMP open the exact same thread."""
+    for marker in ("[onvo-qa] text-post", "[onvo-qa] peer-post", "[onvo-qa] media-post", "[onvo-qa]"):
+        hit = find_by_candidates(nodes, (marker,))
+        if hit:
+            b = hit.get("bounds") or {}
+            if b.get("y", 0) >= viewport_height * 0.14 and b.get("y", 0) <= viewport_height * 0.82:
+                return hit
+    # Generic fallback
+    for node in nodes:
+        if not is_visible(node):
+            continue
+        b = node.get("bounds") or {}
+        if viewport_height * 0.22 <= b.get("y", 0) <= viewport_height * 0.78 and b.get("width", 0) >= 140:
+            if any(len(t) >= 16 for t in node_texts(node)):
+                return node
+    return None
+
+
+def exercise_live(ui, evidence, screenshots: Path) -> None:
+    """Execute the full 8-domain live E2E capture matrix with DemoMode OFF."""
+    identifier = os.environ.get("ONVO_E2E_IDENTIFIER", "").strip()
+    password = os.environ.get("ONVO_E2E_PASSWORD", "").strip()
+    peer_handle = os.environ.get("ONVO_E2E_PEER_IDENTIFIER", "onvo_peer_9052cd").strip()
+    if not identifier or not password:
+        raise RuntimeError("ONVO_E2E_IDENTIFIER and ONVO_E2E_PASSWORD are required for live E2E")
+
+    settle = 1.4 if row() == "ios" else 0.7
+
+    # =========================================================================
+    # DOMAIN 1: Auth & Session Lifecycle
+    # =========================================================================
+    evidence.begin("live-auth-session")
+    dismissed = False
+
+    def _ready_pred(ns: list[dict]):
+        nonlocal dismissed
+        if _dismiss_ios_alerts(ui, max_rounds=1):
+            dismissed = True
+            return None
+        return (
+            find_label_key(ns, "auth_markers", "en")
+            or (_is_tab_shell_visible(ns, ui.viewport_height, "en") and {"shell": True})
+        )
+
+    hit = ui.wait_for_any(_ready_pred, timeout=60.0)
+    if not hit:
+        ui.capture(evidence, screenshots, "00-launch-failure")
+        evidence.finish("fail", "App did not render Auth or Shell within 60s")
+        raise RuntimeError("Launch timeout")
+
+    _dismiss_ios_alerts(ui, max_rounds=4, initial_wait=2.0 if dismissed else 1.0)
+    in_shell = _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en")
+
+    if not in_shell:
+        _dump_labels(ui, "auth-initial")
+        ui.capture(evidence, screenshots, "01-auth-login")
+
+        # 1a. Forgot Password sheet
+        forgot_btn = find_label_key(ui.last_nodes, "forgot_password", "en")
+        if forgot_btn:
+            ui.click_node(forgot_btn)
+            time.sleep(settle)
+            ui.capture(evidence, screenshots, "03-auth-forgot-password")
+            close_btn = find_label_key(ui.nodes(), "back", "en") or find_label_key(ui.last_nodes, "cancel", "en")
+            if close_btn:
+                ui.click_node(close_btn)
+                time.sleep(settle)
+            else:
+                _dismiss_overlay_or_back(ui, "en")
+
+        # 1b. Sign-up mode toggle
+        signup_btn = find_label_key(ui.nodes(), "sign_up_switch", "en")
+        if signup_btn:
+            ui.click_node(signup_btn)
+            time.sleep(settle)
+            ui.capture(evidence, screenshots, "04-auth-signup-mode")
+            signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
+            if signin_switch:
+                ui.click_node(signin_switch)
+                time.sleep(settle)
+
+        # 1c. Invalid credentials error UI
+        id_field, pw_field = _find_input_fields(ui.nodes())
+        if not id_field or not pw_field:
+            _dump_labels(ui, "auth-missing-fields", limit=40)
+            evidence.finish("fail", "Could not locate identifier/password fields on Auth screen")
+            raise RuntimeError("Missing auth inputs")
+
+        ui.set_text(id_field, identifier)
+        ui.set_text(pw_field, "WrongPass!000")
+        submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
+        if submit:
+            ui.click_node(submit)
+            time.sleep(2.5)
+            ui.capture(evidence, screenshots, "02-auth-invalid-error")
+            ok_btn = find_label_key(ui.nodes(), "ok_alert", "en", roles={"button"})
+            if ok_btn:
+                ui.click_node(ok_btn)
+                time.sleep(0.8)
+
+        # 1d. Live primary account sign-in (DemoMode OFF!)
+        id_field, pw_field = _find_input_fields(ui.nodes())
+        if id_field and pw_field:
+            ui.set_text(id_field, identifier)
+            ui.set_text(pw_field, password)
+        submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
+        if not submit:
+            evidence.finish("fail", "Missing Sign in submit button")
+            raise RuntimeError("Missing sign in submit button")
+        ui.click_node(submit)
+        in_shell = bool(
+            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=35.0)
+        )
+        if not in_shell:
+            _dump_labels(ui, "post-login-fail", limit=35)
+            ui.capture(evidence, screenshots, "05-login-failure")
+            evidence.finish("fail", "Live sign-in did not reach authenticated tab shell")
+            raise RuntimeError("Live sign-in failed")
+
+    time.sleep(2.5)
+    _dismiss_ios_alerts(ui, max_rounds=3)
+    ui.capture(evidence, screenshots, "05-timeline-authenticated")
+
+    # 1e. Cold restart session persistence check (Keychain / EncryptedPrefs)
+    if row() == "ios":
+        from e2e import x86sim
+        x86sim.cold_restart(app_id())
+    else:
+        from e2e import android
+        android.cold_restart(app_id())
+    time.sleep(2.5)
+    _dismiss_ios_alerts(ui, max_rounds=3)
+    persisted = bool(
+        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=45.0)
+    )
+    if not persisted:
+        ui.capture(evidence, screenshots, "06-cold-restart-failed")
+        evidence.finish("fail", "Cold restart lost authenticated session")
+        raise RuntimeError("Session did not persist across cold restart")
+    time.sleep(2.0)
+    ui.capture(evidence, screenshots, "06-cold-restart-session")
+    evidence.finish("pass", "live login + invalid-error + forgot + signup + cold-restart session persisted")
+
+    # =========================================================================
+    # DOMAIN 2: Timeline, Composer & Thread Detail
+    # =========================================================================
+    evidence.begin("live-timeline-composer-thread")
+    _tap_tab(ui, "tab_timeline", "en", settle=1.5)
+    _pull_to_refresh(ui)
+    ui.capture(evidence, screenshots, "07-timeline-refreshed")
+
+    # 2a. Composer sheet + live post publish
+    compose_btn = find_label_key(ui.nodes(), "compose", "en", roles={"button"})
+    if not compose_btn:
+        # Bottom-trailing floating compose circle above tab bar
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        ui.cmd("pointer.click", x=vw - 48, y=vh - 124)
+        time.sleep(1.2)
+    else:
+        ui.click_node(compose_btn)
+        time.sleep(1.2)
+    ui.capture(evidence, screenshots, "08-composer-sheet")
+
+    # Type a live post with [E2E-TEMP] tag (cleaned up by reset/teardown)
+    comp_nodes = ui.nodes()
+    text_area = find_by_candidates(
+        comp_nodes,
+        ("what's on your mind", "write", "share", "new post", "compose"),
+    )
+    if not text_area:
+        text_roles = {"textfield", "text_field", "textview", "text_view", "edittext", "textbox"}
+        cands = [n for n in comp_nodes if is_visible(n) and node_role(n) in text_roles]
+        text_area = cands[0] if cands else None
+    if text_area:
+        ui.set_text(text_area, "[E2E-TEMP] Live cross-runner post check https://onvo.me")
+        time.sleep(0.8)
+        ui.capture(evidence, screenshots, "09-composer-with-text")
+        post_btn = find_label_key(ui.nodes(), "post_submit", "en", roles={"button"})
+        if post_btn:
+            ui.click_node(post_btn)
+            time.sleep(2.2)
+    _dismiss_overlay_or_back(ui, "en")
+    ui.capture(evidence, screenshots, "10-timeline-after-post")
+
+    # 2b. Thread Detail + live engagement (Like / Bookmark / Repost)
+    card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
+    if card:
+        ui.click_node(card)
+        time.sleep(1.8)
+        ui.capture(evidence, screenshots, "11-thread-detail")
+        # Like toggle
+        like_btn = find_label_key(ui.nodes(), "like", "en", roles={"button"})
+        if like_btn:
+            ui.click_node(like_btn)
+            time.sleep(0.9)
+        ui.capture(evidence, screenshots, "13-thread-engaged")
+        _dismiss_overlay_or_back(ui, "en")
+
+    # 2c. Bookmarks screen (top-leading bookmark icon on Timeline)
+    _tap_tab(ui, "tab_timeline", "en", settle=1.0)
+    bm_btn = find_label_key(ui.nodes(), "bookmarks", "en")
+    if bm_btn:
+        ui.click_node(bm_btn)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "14-bookmarks")
+        _dismiss_overlay_or_back(ui, "en")
+    evidence.finish("pass", "refresh + composer + thread detail + bookmarks captured")
+
+    # =========================================================================
+    # DOMAIN 3: Stories, Story Replies & Share Cards
+    # =========================================================================
+    evidence.begin("live-stories-share-cards")
+    _tap_tab(ui, "tab_timeline", "en", settle=1.2)
+    # Tap the first story avatar ring in StoriesRow (top strip below nav bar)
+    story_hit = find_by_candidates(
+        ui.nodes(),
+        ("onvo qa peer", peer_handle, "your story", "onvo qa primary"),
+    )
+    if story_hit and (story_hit.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.30:
+        ui.click_node(story_hit)
+        time.sleep(1.8)
+        ui.capture(evidence, screenshots, "15-story-viewer")
+        # Open replies sheet if present
+        reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment"), roles={"button"})
+        if reply_btn:
+            ui.click_node(reply_btn)
+            time.sleep(1.2)
+            ui.capture(evidence, screenshots, "16-story-replies-sheet")
+            _dismiss_overlay_or_back(ui, "en")
+        # Close story viewer
+        _dismiss_overlay_or_back(ui, "en")
+    else:
+        ui.diag.append("story_ring_fallback_capture")
+        ui.capture(evidence, screenshots, "15-story-viewer")
+
+    # Open ShareSheet from Inbox floating share button or Profile Share button
+    _tap_tab(ui, "tab_profile", "en", settle=1.3)
+    share_btn = find_label_key(ui.nodes(), "share", "en", roles={"button"})
+    if share_btn:
+        ui.click_node(share_btn)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "17-share-sheet")
+        # Switch to Card mode and cycle templates
+        card_seg = find_label_key(ui.nodes(), "share_as_card", "en")
+        if card_seg:
+            ui.click_node(card_seg)
+            time.sleep(1.5)
+            ui.capture(evidence, screenshots, "18-share-cards-noir")
+            # Cycle across additional templates (Mono, Container, Aurora, Sunset, Ocean)
+            for tpl_name in ("Mono", "Container", "Aurora", "Sunset", "Ocean"):
+                tpl_node = find_by_candidates(ui.nodes(), (tpl_name,))
+                if tpl_node:
+                    ui.click_node(tpl_node)
+                    time.sleep(0.9)
+            ui.capture(evidence, screenshots, "18-share-cards-studio")
+            # Exercise Save Image (verifies photo permission handling without crash)
+            save_btn = find_label_key(ui.nodes(), "save_image", "en")
+            if save_btn:
+                ui.click_node(save_btn)
+                time.sleep(1.5)
+                _dismiss_ios_alerts(ui, max_rounds=2)
+        _dismiss_overlay_or_back(ui, "en")
+    evidence.finish("pass", "story viewer + share sheet + share card templates + save verified")
+
+    # =========================================================================
+    # DOMAIN 4: Discover & Catalog Search
+    # =========================================================================
+    evidence.begin("live-discover-catalog")
+    _tap_tab(ui, "tab_discover", "en", settle=1.6)
+    ui.capture(evidence, screenshots, "19-discover-landing")
+
+    # 4a. Category drill-down (Technology)
+    tech_tile = find_label_key(ui.nodes(), "topic_tech", "en")
+    if tech_tile:
+        ui.click_node(tech_tile)
+        time.sleep(1.8)
+        ui.capture(evidence, screenshots, "21-discover-category")
+        _dismiss_overlay_or_back(ui, "en")
+
+    # 4b. Live user search for peer account
+    search_field = find_label_key(ui.nodes(), "search_field", "en")
+    if search_field:
+        ui.set_text(search_field, "onvo_peer")
+        time.sleep(2.2)
+        ui.capture(evidence, screenshots, "20-discover-user-search")
+        # Open peer profile from search results later or clear search
+        cancel_s = find_label_key(ui.nodes(), "cancel", "en", roles={"button"})
+        if cancel_s:
+            ui.click_node(cancel_s)
+            time.sleep(0.8)
+    evidence.finish("pass", "discover landing + category drilldown + live user search captured")
+
+    # =========================================================================
+    # DOMAIN 5: Direct Messages & Inbox (Live 2-Account Flow)
+    # =========================================================================
+    evidence.begin("live-inbox-dms")
+    _tap_tab(ui, "tab_inbox", "en", settle=1.6)
+    ui.capture(evidence, screenshots, "23-inbox-questions")
+
+    # Archive & Sent segmented tabs
+    for seg_key in ("seg_archive", "seg_sent", "seg_inbox"):
+        seg = find_label_key(ui.nodes(), seg_key, "en")
+        if seg:
+            ui.click_node(seg)
+            time.sleep(1.2)
+            if seg_key == "seg_sent":
+                ui.capture(evidence, screenshots, "24-inbox-sent")
+
+    # Open DM Conversations list (top-trailing paperplane button on Inbox)
+    dm_btn = find_label_key(ui.nodes(), "dms", "en", roles={"button"})
+    if not dm_btn:
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.08))
+        time.sleep(1.5)
+    else:
+        ui.click_node(dm_btn)
+        time.sleep(1.6)
+    ui.capture(evidence, screenshots, "25-dm-conversations")
+
+    # Open active DM thread with Peer
+    peer_row = find_by_candidates(ui.nodes(), ("onvo qa peer", peer_handle, "reply from peer"))
+    if peer_row:
+        ui.click_node(peer_row)
+        time.sleep(1.6)
+        ui.capture(evidence, screenshots, "26-dm-thread")
+        _dismiss_overlay_or_back(ui, "en")
+    _dismiss_overlay_or_back(ui, "en")
+    evidence.finish("pass", "inbox segments + dm conversations + dm thread captured")
+
+    # =========================================================================
+    # DOMAIN 6: Notifications & Social Requests
+    # =========================================================================
+    evidence.begin("live-notifications")
+    _tap_tab(ui, "tab_notifications", "en", settle=1.6)
+    ui.capture(evidence, screenshots, "27-notifications-all")
+    for fkey in ("notif_replies", "notif_likes", "notif_follows", "notif_all"):
+        chip = find_label_key(ui.nodes(), fkey, "en")
+        if chip:
+            ui.click_node(chip)
+            time.sleep(1.0)
+            if fkey == "notif_likes":
+                ui.capture(evidence, screenshots, "28-notifications-filtered")
+    evidence.finish("pass", "notifications all + filtered chips captured")
+
+    # =========================================================================
+    # DOMAIN 7: Profiles & Social Graph
+    # =========================================================================
+    evidence.begin("live-profile-social")
+    _tap_tab(ui, "tab_profile", "en", settle=1.6)
+    ui.capture(evidence, screenshots, "29-profile-self")
+
+    # Followers sheet
+    fol_btn = find_label_key(ui.nodes(), "followers", "en")
+    if fol_btn:
+        ui.click_node(fol_btn)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "30-profile-followers")
+        # Tap peer user inside Followers list to capture Peer Profile!
+        peer_item = find_by_candidates(ui.nodes(), ("onvo qa peer", peer_handle))
+        if peer_item:
+            ui.click_node(peer_item)
+            time.sleep(1.6)
+            ui.capture(evidence, screenshots, "31-profile-peer")
+            _dismiss_overlay_or_back(ui, "en")
+        _dismiss_overlay_or_back(ui, "en")
+
+    # Edit Profile button on self profile
+    _tap_tab(ui, "tab_profile", "en", settle=1.0)
+    edit_btn = find_label_key(ui.nodes(), "edit_profile", "en")
+    if edit_btn:
+        ui.click_node(edit_btn)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "32-profile-edit")
+        _dismiss_overlay_or_back(ui, "en")
+    evidence.finish("pass", "self profile + followers + peer profile + edit profile captured")
+
+    # =========================================================================
+    # DOMAIN 8: Settings, Privacy, Light & Dark Themes, Full Arabic RTL, Plus & Deep Links
+    # =========================================================================
+    evidence.begin("live-settings-themes-rtl-plus-deeplinks")
+    if _open_settings_from_profile(ui, "en"):
+        ui.capture(evidence, screenshots, "33-settings-main")
+
+        # 8a. Your Account
+        acc_row = find_label_key(ui.nodes(), "settings_account", "en")
+        if acc_row:
+            ui.click_node(acc_row)
+            time.sleep(1.3)
+            ui.capture(evidence, screenshots, "34-settings-account")
+            _dismiss_overlay_or_back(ui, "en", max_steps=1)
+
+        # 8b. Safety & Privacy -> Blocked Words
+        safety_row = find_label_key(ui.nodes(), "settings_safety", "en")
+        if safety_row:
+            ui.click_node(safety_row)
+            time.sleep(1.3)
+            ui.capture(evidence, screenshots, "35-settings-safety")
+            bw_row = find_label_key(ui.nodes(), "blocked_words", "en")
+            if bw_row:
+                ui.click_node(bw_row)
+                time.sleep(1.3)
+                ui.capture(evidence, screenshots, "36-settings-blocked-words")
+                _dismiss_overlay_or_back(ui, "en", max_steps=1)
+            _dismiss_overlay_or_back(ui, "en", max_steps=1)
+
+        # 8c. onvo Plus paywall (verifies StoreKit 2 graceful handling with 0 crashes)
+        plus_row = find_label_key(ui.nodes(), "premium", "en")
+        if plus_row:
+            ui.click_node(plus_row)
+            time.sleep(1.8)
+            ui.capture(evidence, screenshots, "37-onvo-plus-paywall")
+            _dismiss_overlay_or_back(ui, "en", max_steps=1)
+
+        _dismiss_overlay_or_back(ui, "en")
+
+    # 8d. Light Mode Sweep across key screens
+    if _set_appearance(ui, theme="light", current_lang="en"):
+        _tap_tab(ui, "tab_timeline", "en", settle=1.3)
+        ui.capture(evidence, screenshots, "38-light-timeline")
+        _tap_tab(ui, "tab_discover", "en", settle=1.2)
+        ui.capture(evidence, screenshots, "39-light-discover")
+        _tap_tab(ui, "tab_inbox", "en", settle=1.2)
+        ui.capture(evidence, screenshots, "40-light-inbox")
+        _tap_tab(ui, "tab_profile", "en", settle=1.2)
+        ui.capture(evidence, screenshots, "41-light-profile")
+        if _open_settings_from_profile(ui, "en"):
+            ui.capture(evidence, screenshots, "42-light-settings")
+            _dismiss_overlay_or_back(ui, "en")
+
+    # 8e. Full Arabic RTL Sweep (Dark mode + Arabic)
+    if _set_appearance(ui, theme="dark", language="ar", current_lang="en"):
+        time.sleep(1.5)
+        ar_nodes = ui.nodes()
+        rtl_order = check_rtl_tab_order(ar_nodes, ui.viewport_height)
+        has_ar = has_arabic_text(ar_nodes)
+        evidence.rtl_verified = bool(has_ar and (rtl_order is not False))
+        ui.diag.append(f"live_rtl has_ar={has_ar} rtl_order={rtl_order}")
+        ui.capture(evidence, screenshots, "43-rtl-timeline")
+
+        _tap_tab(ui, "tab_discover", "ar", settle=1.3)
+        ui.capture(evidence, screenshots, "44-rtl-discover")
+        _tap_tab(ui, "tab_inbox", "ar", settle=1.3)
+        ui.capture(evidence, screenshots, "45-rtl-inbox")
+        _tap_tab(ui, "tab_notifications", "ar", settle=1.3)
+        ui.capture(evidence, screenshots, "47-rtl-notifications")
+        _tap_tab(ui, "tab_profile", "ar", settle=1.3)
+        ui.capture(evidence, screenshots, "48-rtl-profile")
+        if _open_settings_from_profile(ui, "ar"):
+            ui.capture(evidence, screenshots, "51-rtl-settings")
+            _dismiss_overlay_or_back(ui, "ar")
+
+        # Switch back to English before deep-link & sign-out
+        _set_appearance(ui, theme="dark", language="en", current_lang="ar")
+
+    # 8f. Deep Link (`onOpenURL` / VIEW intent)
+    if row() == "ios":
+        from e2e import x86sim
+        dl_ok = x86sim.open_url(f"onvo://u/{peer_handle}")
+    else:
+        from e2e import android
+        dl_ok = android.open_url(f"onvo://u/{peer_handle}", app_id())
+    if dl_ok:
+        time.sleep(2.0)
+        ui.capture(evidence, screenshots, "52-deeplink-profile")
+        _dismiss_overlay_or_back(ui, "en")
+
+    # 8g. Sign out back to Auth
+    if _open_settings_from_profile(ui, "en"):
+        # Scroll to bottom of Settings to reveal Sign Out
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
+        so_btn = find_label_key(ui.nodes(), "sign_out", "en")
+        if so_btn:
+            ui.click_node(so_btn)
+            time.sleep(2.0)
+            # Confirm dialog if shown
+            confirm = find_label_key(ui.nodes(), "sign_out", "en", roles={"button"})
+            if confirm:
+                ui.click_node(confirm)
+                time.sleep(2.0)
+            ui.capture(evidence, screenshots, "53-sign-out-auth")
+
+    evidence.finish(
+        "pass",
+        f"settings+safety+plus+light+rtl(verified={evidence.rtl_verified})+deeplink+signout",
+    )

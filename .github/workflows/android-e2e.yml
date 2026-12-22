@@ -16,6 +16,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      e2e_mode:
+        description: E2E mode (live or smoke)
+        required: false
+        default: live
+      skip_seed_reset:
+        description: Skip pre-run live QA reset (if already reset externally)
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -77,8 +86,11 @@ jobs:
     timeout-minutes: 90
     env:
       ONVO_ROW: android
+      ONVO_RUNNER_ROLE: kmp-android
       ONVO_DEVICE: emulator-5554
       ONVO_APP: me.onvo.onvo.kmp.dev
+      ONVO_E2E_MODE: ${{ inputs.e2e_mode || (secrets.ONVO_E2E_IDENTIFIER != '' && 'live' || 'smoke') }}
+      ONVO_E2E_DEMO: ${{ (inputs.e2e_mode == 'smoke' || secrets.ONVO_E2E_IDENTIFIER == '') && '1' || '0' }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout repository
@@ -131,6 +143,17 @@ jobs:
           test -f "$apk"
           echo "ONVO_APP_BUNDLE=$(realpath "$apk")" >> "$GITHUB_ENV"
 
+      - name: Reset deterministic live QA baseline state
+        if: env.ONVO_E2E_MODE == 'live' && inputs.skip_seed_reset != 'true'
+        env:
+          ONVO_E2E_IDENTIFIER: ${{ secrets.ONVO_E2E_IDENTIFIER }}
+          ONVO_E2E_PASSWORD: ${{ secrets.ONVO_E2E_PASSWORD }}
+          ONVO_E2E_PEER_IDENTIFIER: ${{ secrets.ONVO_E2E_PEER_IDENTIFIER }}
+          ONVO_E2E_PEER_PASSWORD: ${{ secrets.ONVO_E2E_PEER_PASSWORD }}
+        run: |
+          python3 -m e2e.seed_live reset
+          python3 -m e2e.seed_live seed
+
       - name: Prepare E2E session and install debug APK
         id: prepare
         run: python3 -m e2e.prepare
@@ -140,6 +163,8 @@ jobs:
         env:
           ONVO_E2E_IDENTIFIER: ${{ secrets.ONVO_E2E_IDENTIFIER }}
           ONVO_E2E_PASSWORD: ${{ secrets.ONVO_E2E_PASSWORD }}
+          ONVO_E2E_PEER_IDENTIFIER: ${{ secrets.ONVO_E2E_PEER_IDENTIFIER }}
+          ONVO_E2E_PEER_PASSWORD: ${{ secrets.ONVO_E2E_PEER_PASSWORD }}
         run: python3 -m e2e.start_client
 
       - name: Run ui-test-actions session (android / local)
@@ -176,6 +201,7 @@ jobs:
           name: android-e2e-screenshots
           path: |
             ${{ env.ONVO_WORK }}/evidence.json
+            ${{ env.ONVO_WORK }}/diagnostic.txt
             ${{ env.ONVO_WORK }}/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14

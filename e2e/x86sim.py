@@ -1,6 +1,7 @@
 """Harness-side x86sim helpers for iOS E2E on ubuntu-24.04."""
 import json
 import subprocess
+import time
 
 from e2e.config import device_id
 
@@ -62,6 +63,24 @@ def launch(
         subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=True)
     except (OSError, subprocess.SubprocessError):
         raise X86SimError("x86sim launch failed") from None
+
+
+def cold_restart(bundle_id: str) -> None:
+    """Terminate and relaunch bundle_id cleanly without DemoMode (tests Keychain session persistence)."""
+    terminate(bundle_id)
+    time.sleep(1.5)
+    launch(bundle_id, demo=False)
+
+
+def open_url(url: str) -> bool:
+    """Open a deep link URL inside x86sim (returns False if unsupported)."""
+    for subcmd in ("openurl", "open"):
+        try:
+            _cli(subcmd, url, timeout=30)
+            return True
+        except X86SimError:
+            continue
+    return False
 
 
 def _process_running(name: str) -> bool:

@@ -17,7 +17,7 @@ import time
 import uuid
 from pathlib import Path
 
-from e2e.config import row
+from e2e.config import e2e_mode, row
 from e2e.demo_harness import (
     demo_enabled,
     find_demo_thread_card,
@@ -212,6 +212,10 @@ def _drain_ios_system_alerts(ui: UI, max_rounds: int = 4, initial_wait: float = 
 
 def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_fn=relaunch_demo) -> None:
     ui = UI(client, diag)
+    if e2e_mode() == "live":
+        from e2e.live_suite import exercise_live
+        exercise_live(ui, evidence, screenshots)
+        return
     settle = 1.0 if row() == "ios" else 0.5
 
     # 1. Phase 1: Launch & verify auth screen (or already signed-in shell) renders.

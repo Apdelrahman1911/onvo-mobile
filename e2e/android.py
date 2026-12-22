@@ -1,5 +1,6 @@
 """Harness-side adb helpers for Android API 35 emulator E2E on ubuntu-24.04."""
 import subprocess
+import time
 
 from e2e.config import ANDROID_ACTIVITY, device_id
 
@@ -56,6 +57,25 @@ def launch(
 ) -> None:
     cmd = build_launch_cmd(package_name, demo=demo, demo_screen=demo_screen)
     subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True)
+
+
+def cold_restart(package_name: str) -> None:
+    """Force-stop and relaunch package_name without DemoMode (tests session persistence)."""
+    force_stop(package_name)
+    time.sleep(1.5)
+    launch(package_name, demo=False)
+
+
+def open_url(url: str, package_name: str | None = None) -> bool:
+    """Open a deep link URL via Android VIEW intent."""
+    args = ["shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url]
+    if package_name:
+        args.append(package_name)
+    try:
+        _adb(*args, timeout=30)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def foreground(package_name: str) -> bool:

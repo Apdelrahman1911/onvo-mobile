@@ -6,7 +6,9 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-CASES = (
+from e2e.config import e2e_mode
+
+SMOKE_CASES = (
     "launch-auth",
     "demo-or-session-entry",
     "tabs-navigation",
@@ -14,21 +16,39 @@ CASES = (
     "ios-secondary-flows",
     "arabic-rtl",
 )
-OPTIONAL_CASES = {
+SMOKE_OPTIONAL_CASES = {
     "demo-or-session-entry",
     "tabs-navigation",
     "open-thread",
     "ios-secondary-flows",
     "arabic-rtl",
 }
+
+LIVE_CASES = (
+    "live-auth-session",
+    "live-timeline-composer-thread",
+    "live-stories-share-cards",
+    "live-discover-catalog",
+    "live-inbox-dms",
+    "live-notifications",
+    "live-profile-social",
+    "live-settings-themes-rtl-plus-deeplinks",
+)
+
+# Default alias for backward-compatible unit tests
+CASES = SMOKE_CASES
+OPTIONAL_CASES = SMOKE_OPTIONAL_CASES
 STATUSES = {"pass", "fail", "skipped", "unreached"}
 
 
 class Evidence:
-    def __init__(self, platform_row: str):
+    def __init__(self, platform_row: str, mode: str | None = None):
         self.platform = platform_row
+        self.mode = mode or e2e_mode()
+        self.cases = LIVE_CASES if self.mode == "live" else SMOKE_CASES
+        self.optional_cases = set() if self.mode == "live" else SMOKE_OPTIONAL_CASES
         self.results: dict[str, tuple[str, int, str]] = {
-            case: ("unreached", 0, "") for case in CASES
+            case: ("unreached", 0, "") for case in self.cases
         }
         self.active: tuple[str, float] | None = None
         self.screens: set[str] = set()
@@ -49,12 +69,14 @@ class Evidence:
 
     def skip_remaining(self, reason: str) -> None:
         for case_id, (status, _, _) in list(self.results.items()):
-            if status == "unreached" and case_id in OPTIONAL_CASES:
+            if status == "unreached" and case_id in self.optional_cases:
                 self.results[case_id] = ("skipped", 0, reason)
 
     def manifest(self, revision: str) -> dict:
         return {
-            "schema": 1,
+            "schema": 2,
+            "mode": self.mode,
+            "runner_role": os.environ.get("ONVO_RUNNER_ROLE", self.platform),
             "commit": revision,
             "platform": self.platform,
             "rtl_verified": self.rtl_verified,
@@ -115,6 +137,9 @@ def main() -> None:
     print(json.dumps(data, indent=2), flush=True)
 
     failed = [c["id"] for c in data.get("cases", []) if c.get("status") in ("fail", "unreached")]
+    skipped = [c["id"] for c in data.get("cases", []) if c.get("status") == "skipped"]
+    if data.get("mode") == "live" and skipped:
+        raise SystemExit(f"Live E2E forbids skipped cases: {skipped}")
     if code != 0 or failed:
         raise SystemExit(f"E2E failed (exit={code}, failed_cases={failed})")
 

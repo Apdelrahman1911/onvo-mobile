@@ -20,6 +20,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      e2e_mode:
+        description: E2E mode (live or smoke)
+        required: false
+        default: live
+      skip_seed_reset:
+        description: Skip pre-run live QA reset (if already reset externally)
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -95,8 +104,11 @@ jobs:
       packages: read
     env:
       ONVO_ROW: ios
+      ONVO_RUNNER_ROLE: kmp-ios
       ONVO_DEVICE: onvo-sim
       ONVO_APP: me.onvo.ONVO
+      ONVO_E2E_MODE: ${{ inputs.e2e_mode || (secrets.ONVO_E2E_IDENTIFIER != '' && 'live' || 'smoke') }}
+      ONVO_E2E_DEMO: ${{ (inputs.e2e_mode == 'smoke' || secrets.ONVO_E2E_IDENTIFIER == '') && '1' || '0' }}
       X86SIM_DATA: /mnt/x86sim/data
       X86SIM_CACHE: /mnt/x86sim/cache
       X86SIM_APPLESIM: /mnt/x86sim/data/applesim
@@ -190,6 +202,17 @@ jobs:
           } >> "$GITHUB_ENV"
           touch "$RUNNER_TEMP/ios-evidence/ui-session.marker"
 
+      - name: Reset deterministic live QA baseline state
+        if: env.ONVO_E2E_MODE == 'live' && inputs.skip_seed_reset != 'true'
+        env:
+          ONVO_E2E_IDENTIFIER: ${{ secrets.ONVO_E2E_IDENTIFIER }}
+          ONVO_E2E_PASSWORD: ${{ secrets.ONVO_E2E_PASSWORD }}
+          ONVO_E2E_PEER_IDENTIFIER: ${{ secrets.ONVO_E2E_PEER_IDENTIFIER }}
+          ONVO_E2E_PEER_PASSWORD: ${{ secrets.ONVO_E2E_PEER_PASSWORD }}
+        run: |
+          python3 -m e2e.seed_live reset
+          python3 -m e2e.seed_live seed
+
       - name: Prepare E2E session and install ONVO.app
         id: prepare
         run: python3 -m e2e.prepare
@@ -199,6 +222,8 @@ jobs:
         env:
           ONVO_E2E_IDENTIFIER: ${{ secrets.ONVO_E2E_IDENTIFIER }}
           ONVO_E2E_PASSWORD: ${{ secrets.ONVO_E2E_PASSWORD }}
+          ONVO_E2E_PEER_IDENTIFIER: ${{ secrets.ONVO_E2E_PEER_IDENTIFIER }}
+          ONVO_E2E_PEER_PASSWORD: ${{ secrets.ONVO_E2E_PEER_PASSWORD }}
         run: python3 -m e2e.start_client
 
       - name: Run ui-test-actions session (ios / x86sim / local)
@@ -259,6 +284,7 @@ jobs:
           name: ios-e2e-screenshots
           path: |
             ${{ env.ONVO_WORK }}/evidence.json
+            ${{ env.ONVO_WORK }}/diagnostic.txt
             ${{ env.ONVO_WORK }}/screenshots/*.png
             ${{ runner.temp }}/ios-build/bundle-verification.json
           if-no-files-found: warn

@@ -254,6 +254,7 @@ private fun PremiumHero(appeared: Boolean) {
             Regex("onvo", RegexOption.IGNORE_CASE).replace(titleRaw, "ONVO")
         }
 
+    val brandColor = OnvoColor.brand
     Box(
         modifier =
             Modifier
@@ -267,8 +268,8 @@ private fun PremiumHero(appeared: Boolean) {
                             Brush.radialGradient(
                                 colors =
                                     listOf(
-                                        OnvoColor.brand.copy(alpha = 0.24f * bloomAlpha),
-                                        OnvoColor.brand.copy(alpha = 0.08f * bloomAlpha),
+                                        brandColor.copy(alpha = 0.24f * bloomAlpha),
+                                        brandColor.copy(alpha = 0.08f * bloomAlpha),
                                         Color.Transparent,
                                     ),
                                 center = center,

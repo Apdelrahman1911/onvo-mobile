@@ -183,6 +183,21 @@ def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
         id_field = fields[0]
     if not pw_field and len(fields) >= 2:
         pw_field = fields[1]
+    if not pw_field:
+        # Android Compose password BasicTextField may expose the sibling "Show password" eye button
+        eye = find_by_candidates(nodes, ("show password", "hide password"))
+        if eye and isinstance(eye.get("bounds"), dict):
+            eb = eye["bounds"]
+            # Synthesize a virtual bounds target in the center of the password pill to the left of the eye icon
+            pw_field = {
+                "id": eye["id"],
+                "bounds": {
+                    "x": max(32, int(eb["x"] - 160)),
+                    "y": int(eb["y"]),
+                    "width": 120,
+                    "height": max(32, int(eb.get("height", 36))),
+                },
+            }
     return id_field, pw_field
 
 
@@ -397,7 +412,9 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing auth inputs")
 
         ui.set_text(id_field, identifier)
-        ui.set_text(pw_field, "WrongPass!000")
+        _, pw_field = _find_input_fields(ui.nodes())
+        if pw_field:
+            ui.set_text(pw_field, "WrongPass!000")
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
         if submit:
             ui.click_node(submit)
@@ -409,9 +426,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 time.sleep(0.8)
 
         # 1d. Live primary account sign-in (DemoMode OFF!)
-        id_field, pw_field = _find_input_fields(ui.nodes())
-        if id_field and pw_field:
+        id_field, _ = _find_input_fields(ui.nodes())
+        if id_field:
             ui.set_text(id_field, identifier)
+        _, pw_field = _find_input_fields(ui.nodes())
+        if pw_field:
             ui.set_text(pw_field, password)
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
         if not submit:

@@ -117,11 +117,58 @@ class UI:
                 raise
         time.sleep(0.5)
 
+    def _refind_by_bounds(self, fresh_nodes: list[dict], orig: dict) -> dict | None:
+        ob = orig.get("bounds") or {}
+        if "x" not in ob or "y" not in ob:
+            return None
+        ox = ob["x"] + ob.get("width", 0) / 2
+        oy = ob["y"] + ob.get("height", 0) / 2
+        best = None
+        best_dist = 1e9
+        for n in fresh_nodes:
+            if not is_visible(n):
+                continue
+            nb = n.get("bounds") or {}
+            if "x" not in nb or "y" not in nb:
+                continue
+            nx = nb["x"] + nb.get("width", 0) / 2
+            ny = nb["y"] + nb.get("height", 0) / 2
+            d = abs(nx - ox) + abs(ny - oy)
+            if d < best_dist:
+                best_dist = d
+                best = n
+        return best if best_dist <= 90 else None
+
     def set_text(self, node: dict, value: str) -> None:
-        target = {"snapshot_id": self.snapshot_id, "id": node["id"]}
-        self.click_node(node)
-        self.cmd("text.insert", **target, text=value, replace=True)
-        time.sleep(0.3)
+        client_error = _client_error_type()
+        # 1. Try direct text.insert on the current snapshot (avoids stale_snapshot after click).
+        try:
+            self.cmd("text.insert", snapshot_id=self.snapshot_id, id=node["id"], text=value, replace=True)
+            time.sleep(0.35)
+            return
+        except (client_error, RuntimeError):
+            pass
+
+        # 2. Focus via pointer tap (never invalidates snapshot errors), then re-snapshot and insert.
+        bounds = node.get("bounds") or {}
+        if "x" in bounds and "y" in bounds:
+            cx = int(bounds["x"] + bounds.get("width", 20) / 2)
+            cy = int(bounds["y"] + bounds.get("height", 20) / 2)
+            self.cmd("pointer.click", x=cx, y=cy)
+            time.sleep(0.45)
+
+        fresh = self.nodes()
+        match = self._refind_by_bounds(fresh, node)
+        if match:
+            try:
+                self.cmd("text.insert", snapshot_id=self.snapshot_id, id=match["id"], text=value, replace=True)
+                time.sleep(0.35)
+                return
+            except (client_error, RuntimeError):
+                pass
+        # 3. Last resort: insert into focused element
+        self.cmd("text.insert", text=value, replace=True)
+        time.sleep(0.35)
 
     def capture(self, evidence, folder: Path, name: str) -> None:
         client_error = _client_error_type()

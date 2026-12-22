@@ -23,7 +23,11 @@ final class StoreKitBridge: NSObject, IosBillingHost {
 
     private override init() {
         super.init()
-        updatesTask = listenForTransactions()
+        let isDemo = ProcessInfo.processInfo.arguments.contains("--demo") ||
+            ProcessInfo.processInfo.environment["ONVO_DEMO"] == "1"
+        if !isDemo {
+            updatesTask = listenForTransactions()
+        }
     }
 
     deinit {

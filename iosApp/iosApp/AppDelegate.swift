@@ -41,7 +41,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, IosPushHost {
     /// Transparency prompt 500 ms after dismissal regardless of whether notifications were granted
     /// so the two system alerts never collide.
     private func requestPushAuthorization() {
-        if ProcessInfo.processInfo.arguments.contains("--demo") {
+        let isDemo = ProcessInfo.processInfo.arguments.contains("--demo") ||
+            ProcessInfo.processInfo.environment["ONVO_DEMO"] == "1"
+        if isDemo {
             return
         }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in

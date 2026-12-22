@@ -180,18 +180,37 @@ def _find_thread_candidate(nodes: list[dict], viewport_height: int) -> dict | No
     return candidates[0] if candidates else None
 
 
+def _dismiss_ios_system_alert_if_present(ui: UI, nodes: list[dict]) -> bool:
+    """Dismiss first-launch iOS notification / ATT system alerts if they overlay the app."""
+    if row() != "ios":
+        return False
+    btn = find_by_candidates(
+        nodes,
+        ("Don’t Allow", "Don't Allow", "Ask App Not to Track", "Allow"),
+        roles={"button"},
+    )
+    if btn:
+        ui.diag.append(f"dismiss_ios_alert={node_texts(btn)[:1]}")
+        ui.click_node(btn)
+        return True
+    return False
+
+
 def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_fn=relaunch_demo) -> None:
     ui = UI(client, diag)
 
     # 1. Phase 1: Launch & verify auth screen (or already signed-in shell) renders.
     evidence.begin("launch-auth")
-    auth_or_shell = ui.wait_for_any(
-        lambda ns: (
+
+    def _auth_or_shell_predicate(ns: list[dict]):
+        if _dismiss_ios_system_alert_if_present(ui, ns):
+            return None
+        return (
             find_label_key(ns, "auth_markers", "en")
             or (_is_tab_shell_visible(ns, ui.viewport_height) and {"shell": True})
-        ),
-        timeout=60.0,
-    )
+        )
+
+    auth_or_shell = ui.wait_for_any(_auth_or_shell_predicate, timeout=60.0)
     if not auth_or_shell:
         ui.capture(evidence, screenshots, "00-launch-failure")
         evidence.finish("fail", "Neither auth screen nor tab shell rendered within 60s")

@@ -122,15 +122,16 @@ class UI:
         try:
             self.cmd("keyboard.dismiss")
             time.sleep(0.35)
-            return
         except (client_error, RuntimeError):
             pass
+        # Also tap safe non-interactive header space (y ~ 18%, below status bar, over subtitle)
+        # so SwiftUI's `.onTapGesture { focused = nil }` and Compose's `clearFocus()` both fire.
         vp = self.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
         vh = int(vp.get("height") or 874)
         try:
-            self.cmd("pointer.click", x=vw // 2, y=int(vh * 0.10))
-            time.sleep(0.35)
+            self.cmd("pointer.click", x=vw // 2, y=int(vh * 0.18))
+            time.sleep(0.45)
         except (client_error, RuntimeError):
             pass
 
@@ -159,75 +160,68 @@ class UI:
     def set_text(self, node: dict, value: str, *, is_password: bool = False) -> None:
         client_error = _client_error_type()
 
-        def _try_insert(target_node: dict) -> bool:
+        def _try_insert(target_node: dict, *, replace: bool = True) -> bool:
             if not target_node.get("id"):
                 return False
             try:
-                self.cmd("text.insert", snapshot_id=self.snapshot_id, id=target_node["id"], text=value, replace=True)
+                self.cmd("text.insert", snapshot_id=self.snapshot_id, id=target_node["id"], text=value, replace=replace)
                 return True
             except (client_error, RuntimeError):
                 return False
 
-        # 1. Direct scoped text.insert (handles SwiftUI SecureField natively via secure_entry).
-        if _try_insert(node):
-            time.sleep(0.35)
-            self.dismiss_keyboard()
-            return
-
-        # 2. If this is a password field on Compose iOS/Android where PasswordVisualTransformation
-        #    cannot pass native UIKit isSecureTextEntry verification, temporarily reveal via the
-        #    "Show password" eye icon, insert cleanly, then re-hide before any screenshot!
+        # For password fields on BOTH SwiftUI and Compose (iOS x86sim + Android), temporarily
+        # toggle "Show" / "Show password" so the field becomes plain text (eliminates 1-char
+        # secure_entry drops on SwiftUI and SECURE_DENIED 422 on Compose iOS), insert cleanly,
+        # dismiss keyboard, and toggle "Hide" / "Hide password" immediately before any screenshot!
         toggled_reveal = False
         if is_password:
-            self.dismiss_keyboard()
             fresh_for_eye = self.nodes()
-            eye = find_by_candidates(fresh_for_eye, ("show password",))
+            eye = find_by_candidates(fresh_for_eye, ("show password", "show"))
             if eye:
                 self.click_node(eye)
-                time.sleep(0.45)
+                time.sleep(0.5)
                 toggled_reveal = True
                 fresh_after_eye = self.nodes()
                 match = self._refind_by_bounds(fresh_after_eye, node)
-                if match and _try_insert(match):
-                    time.sleep(0.35)
-                    self.dismiss_keyboard()
-                    hide_eye = find_by_candidates(self.nodes(), ("hide password",))
-                    if hide_eye:
-                        self.click_node(hide_eye)
-                        time.sleep(0.3)
-                    return
+                if match:
+                    node = match
 
-        # 3. Dismiss any occluding keyboard, tap field center, re-snapshot, and insert.
-        self.dismiss_keyboard()
-        bounds = node.get("bounds") or {}
-        if "x" in bounds and "y" in bounds:
-            cx = int(bounds["x"] + bounds.get("width", 20) / 2)
-            cy = int(bounds["y"] + bounds.get("height", 20) / 2)
-            self.cmd("pointer.click", x=cx, y=cy)
-            time.sleep(0.45)
+        try:
+            # 1. Direct scoped text.insert with replace=True, then replace=False if empty
+            if _try_insert(node, replace=True) or _try_insert(node, replace=False):
+                time.sleep(0.35)
+                self.dismiss_keyboard()
+                return
 
-        fresh = self.nodes()
-        match = self._refind_by_bounds(fresh, node)
-        if match and _try_insert(match):
+            # 2. Dismiss any occluding keyboard, tap field center, re-snapshot, and insert.
+            self.dismiss_keyboard()
+            bounds = node.get("bounds") or {}
+            if "x" in bounds and "y" in bounds:
+                cx = int(bounds["x"] + bounds.get("width", 20) / 2)
+                cy = int(bounds["y"] + bounds.get("height", 20) / 2)
+                self.cmd("pointer.click", x=cx, y=cy)
+                time.sleep(0.5)
+
+            fresh = self.nodes()
+            match = self._refind_by_bounds(fresh, node)
+            if match and (_try_insert(match, replace=True) or _try_insert(match, replace=False)):
+                time.sleep(0.35)
+                self.dismiss_keyboard()
+                return
+
+            # 3. Focused-field fallback
+            try:
+                self.cmd("text.insert", text=value)
+            except (client_error, RuntimeError):
+                self.cmd("text.insert", text=value, replace=True)
             time.sleep(0.35)
             self.dismiss_keyboard()
+        finally:
             if toggled_reveal:
-                hide_eye = find_by_candidates(self.nodes(), ("hide password",))
+                hide_eye = find_by_candidates(self.nodes(), ("hide password", "hide"))
                 if hide_eye:
                     self.click_node(hide_eye)
-            return
-
-        # 4. Focused-field fallback (without replace=True for iOS x86sim compatibility)
-        try:
-            self.cmd("text.insert", text=value)
-        except (client_error, RuntimeError):
-            self.cmd("text.insert", text=value, replace=True)
-        time.sleep(0.35)
-        self.dismiss_keyboard()
-        if toggled_reveal:
-            hide_eye = find_by_candidates(self.nodes(), ("hide password",))
-            if hide_eye:
-                self.click_node(hide_eye)
+                    time.sleep(0.3)
 
     def capture(self, evidence, folder: Path, name: str) -> None:
         client_error = _client_error_type()

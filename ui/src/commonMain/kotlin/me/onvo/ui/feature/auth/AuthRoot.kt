@@ -314,7 +314,7 @@ private fun AuthHeader(mode: AuthMode) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         OnvoWordmark(
-            modifier = Modifier.height(44.dp),
+            modifier = Modifier.height(54.dp),
             tint = OnvoColor.primary,
             contentDescription = BRAND_APP_NAME,
         )
@@ -499,7 +499,7 @@ private fun AuthProviders(
     } else {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             FullWidthProviderButton(
                 title = appleLabel,
@@ -549,7 +549,7 @@ private fun FullWidthProviderButton(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 46.dp)
+                .height(54.dp)
                 .alpha(if (dimmed) 0.5f else 1f)
                 .pressScale(interactionSource)
                 .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
@@ -862,7 +862,7 @@ private fun GlassPasswordField(
                 KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
                     autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Password,
+                    keyboardType = if (showPassword) KeyboardType.Ascii else KeyboardType.Password,
                     imeAction = ImeAction.Go,
                 ),
             keyboardActions = KeyboardActions(onGo = { onSubmit() }),

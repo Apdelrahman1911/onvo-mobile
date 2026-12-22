@@ -37,14 +37,18 @@ def _dump_labels(ui, tag: str, limit: int = 24) -> None:
     ui.diag.append(f"nodes[{tag}]=" + " | ".join(labels))
 
 
-def _dismiss_ios_alerts(ui, max_rounds: int = 4, initial_wait: float = 0.0) -> bool:
+def _dismiss_ios_alerts(ui, max_rounds: int = 5, initial_wait: float = 0.0) -> bool:
     if row() != "ios":
         return False
     if initial_wait > 0:
         time.sleep(initial_wait)
     dismissed = False
     for _ in range(max_rounds):
-        nodes = ui.nodes()
+        snap = ui.cmd("tree.snapshot", limit=2500, force_refresh=True, scope="all")
+        ui.snapshot_id = snap.get("snapshot_id", "")
+        ui.last_snapshot = snap
+        nodes = snap.get("nodes") or []
+        ui.last_nodes = nodes
         btn = find_by_candidates(
             nodes,
             (
@@ -54,21 +58,14 @@ def _dismiss_ios_alerts(ui, max_rounds: int = 4, initial_wait: float = 0.0) -> b
                 "Allow Full Access",
                 "Allow Access to All Photos",
                 "Add Photos Only",
-                "Allow",
-                "OK",
             ),
             roles={"button"},
         )
-        # Only dismiss if it looks like a SpringBoard alert (small dialog / alert labels)
-        if btn and any(
-            kw in " ".join(node_texts(n)).lower()
-            for n in nodes
-            for kw in ("notifications", "track", "photos", "photo library", "would like to")
-        ):
+        if btn:
             ui.diag.append(f"dismiss_ios_alert={node_texts(btn)[:1]}")
             ui.click_node(btn)
             dismissed = True
-            time.sleep(1.5)
+            time.sleep(2.4)
             continue
         break
     return dismissed
@@ -138,8 +135,8 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 3) -> None:
         nodes = ui.nodes()
         if _is_tab_shell_visible(nodes, ui.viewport_height, lang):
             # Make sure no modal sheet covers the top
-            done = find_label_key(nodes, "done", lang, roles={"button"})
-            cancel = find_label_key(nodes, "cancel", lang, roles={"button"})
+            done = find_label_key(nodes, "done", lang)
+            cancel = find_label_key(nodes, "cancel", lang)
             if done and (done.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
                 ui.click_node(done)
                 time.sleep(0.8)
@@ -150,7 +147,7 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 3) -> None:
                 continue
             return
         for key in ("done", "cancel", "back"):
-            btn = find_label_key(nodes, key, lang, roles={"button"})
+            btn = find_label_key(nodes, key, lang)
             if btn:
                 ui.click_node(btn)
                 time.sleep(0.9)
@@ -279,7 +276,7 @@ def _set_appearance(ui, *, theme: str | None = None, language: str | None = None
             time.sleep(1.2)
             target_lang = "en"
 
-    done = find_label_key(ui.nodes(), "done", target_lang, roles={"button"})
+    done = find_label_key(ui.nodes(), "done", target_lang)
     if done:
         ui.click_node(done)
         time.sleep(1.2)
@@ -292,7 +289,7 @@ def _open_settings_from_profile(ui, lang: str = "en") -> bool:
     _tap_tab(ui, "tab_profile", lang, settle=1.3)
     nodes = ui.nodes()
     # 1. Direct Settings button (if visible)
-    direct = find_label_key(nodes, "settings", lang, roles={"button"})
+    direct = find_label_key(nodes, "settings", lang)
     if direct:
         ui.click_node(direct)
         time.sleep(1.2)
@@ -303,7 +300,7 @@ def _open_settings_from_profile(ui, lang: str = "en") -> bool:
         ):
             return True
     # 2. Overflow ellipsis menu in Profile top-trailing toolbar (Swift & KMP parity)
-    menu_btn = find_label_key(nodes, "profile_menu", lang, roles={"button"})
+    menu_btn = find_label_key(nodes, "profile_menu", lang)
     if not menu_btn:
         vp = ui.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
@@ -383,7 +380,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         evidence.finish("fail", "App did not render Auth or Shell within 60s")
         raise RuntimeError("Launch timeout")
 
-    _dismiss_ios_alerts(ui, max_rounds=4, initial_wait=2.0 if dismissed else 1.0)
+    _dismiss_ios_alerts(ui, max_rounds=5, initial_wait=2.5)
     in_shell = _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en")
 
     if not in_shell:
@@ -425,12 +422,12 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         _, pw_field = _find_input_fields(ui.nodes())
         if pw_field:
             ui.set_text(pw_field, "WrongPass!000", is_password=True)
-        submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
+        submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
         if submit:
             ui.click_node(submit)
-            time.sleep(2.5)
+            time.sleep(2.8)
             ui.capture(evidence, screenshots, "02-auth-invalid-error")
-            ok_btn = find_label_key(ui.nodes(), "ok_alert", "en", roles={"button"})
+            ok_btn = find_label_key(ui.nodes(), "ok_alert", "en")
             if ok_btn:
                 ui.click_node(ok_btn)
                 time.sleep(0.8)
@@ -442,7 +439,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         _, pw_field = _find_input_fields(ui.nodes())
         if pw_field:
             ui.set_text(pw_field, password, is_password=True)
-        submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
+        submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
         if not submit:
             evidence.finish("fail", "Missing Sign in submit button")
             raise RuntimeError("Missing sign in submit button")
@@ -489,7 +486,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     ui.capture(evidence, screenshots, "07-timeline-refreshed")
 
     # 2a. Composer sheet + live post publish
-    compose_btn = find_label_key(ui.nodes(), "compose", "en", roles={"button"})
+    compose_btn = find_label_key(ui.nodes(), "compose", "en")
     if not compose_btn:
         # Bottom-trailing floating compose circle above tab bar
         vp = ui.last_snapshot.get("viewport") or {}
@@ -516,7 +513,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.set_text(text_area, "[E2E-TEMP] Live cross-runner post check https://onvo.me")
         time.sleep(0.8)
         ui.capture(evidence, screenshots, "09-composer-with-text")
-        post_btn = find_label_key(ui.nodes(), "post_submit", "en", roles={"button"})
+        post_btn = find_label_key(ui.nodes(), "post_submit", "en")
         if post_btn:
             ui.click_node(post_btn)
             time.sleep(2.2)
@@ -530,7 +527,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         time.sleep(1.8)
         ui.capture(evidence, screenshots, "11-thread-detail")
         # Like toggle
-        like_btn = find_label_key(ui.nodes(), "like", "en", roles={"button"})
+        like_btn = find_label_key(ui.nodes(), "like", "en")
         if like_btn:
             ui.click_node(like_btn)
             time.sleep(0.9)
@@ -562,7 +559,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         time.sleep(1.8)
         ui.capture(evidence, screenshots, "15-story-viewer")
         # Open replies sheet if present
-        reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment"), roles={"button"})
+        reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment"))
         if reply_btn:
             ui.click_node(reply_btn)
             time.sleep(1.2)
@@ -576,7 +573,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     # Open ShareSheet from Inbox floating share button or Profile Share button
     _tap_tab(ui, "tab_profile", "en", settle=1.3)
-    share_btn = find_label_key(ui.nodes(), "share", "en", roles={"button"})
+    share_btn = find_label_key(ui.nodes(), "share", "en")
     if share_btn:
         ui.click_node(share_btn)
         time.sleep(1.5)
@@ -625,7 +622,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         time.sleep(2.2)
         ui.capture(evidence, screenshots, "20-discover-user-search")
         # Open peer profile from search results later or clear search
-        cancel_s = find_label_key(ui.nodes(), "cancel", "en", roles={"button"})
+        cancel_s = find_label_key(ui.nodes(), "cancel", "en")
         if cancel_s:
             ui.click_node(cancel_s)
             time.sleep(0.8)
@@ -648,7 +645,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 ui.capture(evidence, screenshots, "24-inbox-sent")
 
     # Open DM Conversations list (top-trailing paperplane button on Inbox)
-    dm_btn = find_label_key(ui.nodes(), "dms", "en", roles={"button"})
+    dm_btn = find_label_key(ui.nodes(), "dms", "en")
     if not dm_btn:
         vp = ui.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
@@ -819,7 +816,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.click_node(so_btn)
             time.sleep(2.0)
             # Confirm dialog if shown
-            confirm = find_label_key(ui.nodes(), "sign_out", "en", roles={"button"})
+            confirm = find_label_key(ui.nodes(), "sign_out", "en")
             if confirm:
                 ui.click_node(confirm)
                 time.sleep(2.0)

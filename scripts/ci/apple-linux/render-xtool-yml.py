@@ -53,6 +53,7 @@ host:
 {sources_yaml}{swift_defines}  emitDSYM: true
   infoPath: "iosApp/iosApp/Info.plist"
   infoOverrides:
+    CADisableMinimumFrameDurationOnPhone: true
     CFBundleDisplayName: "ONVO"
     ONVO_API_BASE_URL: "https://api.onvo.me/v3"
     ONVO_FB_APP_ID: ""

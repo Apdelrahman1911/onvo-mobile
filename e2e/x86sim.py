@@ -64,8 +64,16 @@ def launch(
         raise X86SimError("x86sim launch failed") from None
 
 
+def _process_running(name: str) -> bool:
+    try:
+        out = _cli("ps", timeout=30)
+    except X86SimError:
+        return False
+    return any(name in line for line in out.splitlines())
+
+
 def foreground(bundle_id: str) -> bool:
-    """True when bundle_id is foreground (or behind a first-launch SpringBoard permission alert)."""
+    """True when bundle_id is foreground (or alive behind its first-launch SpringBoard alert)."""
     try:
         data = json.loads(_cli("snapshot", "--json", timeout=45))
     except (X86SimError, ValueError):
@@ -75,11 +83,17 @@ def foreground(bundle_id: str) -> bool:
     if front and front[0] == bundle_id and any(el.get("app") == bundle_id for el in elements):
         return True
     # First launch on iOS may show a SpringBoard notification/ATT alert over the app;
-    # treat that as ready so ui-test-actions connects and scenarios.py dismisses the alert.
-    if bundle_id in front and front[0] == "com.apple.springboard":
+    # confirm ONVO is actually running so a crashed app never triggers a false positive.
+    if front and front[0] == "com.apple.springboard":
         alert_labels = {"allow", "don't allow", "don’t allow", "ask app not to track"}
-        for el in elements:
-            label = str(el.get("label") or el.get("title") or "").strip().lower()
-            if label in alert_labels:
-                return True
+        has_onvo_alert = any(
+            "onvo" in str(el.get("label") or el.get("container") or "").lower()
+            for el in elements
+        )
+        has_alert_btn = any(
+            str(el.get("label") or el.get("title") or "").strip().lower() in alert_labels
+            for el in elements
+        )
+        if has_onvo_alert and has_alert_btn and _process_running("ONVO"):
+            return True
     return False

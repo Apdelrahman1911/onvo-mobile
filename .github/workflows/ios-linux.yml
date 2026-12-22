@@ -216,6 +216,20 @@ jobs:
           launch: python3 -m e2e.launch
           ready: python3 -m e2e.ready
 
+      - name: Capture x86sim diagnostics on E2E failure
+        if: failure() && env.ONVO_WORK != ''
+        run: |
+          set +e
+          mkdir -p "$ONVO_WORK/screenshots"
+          echo "=== x86sim ps ==="
+          x86sim --phone "$ONVO_DEVICE" ps | head -n 60
+          echo "=== x86sim snapshot --json (head) ==="
+          x86sim --phone "$ONVO_DEVICE" snapshot --json | head -c 4000
+          echo ""
+          echo "=== x86sim app logs (tail) ==="
+          x86sim --phone "$ONVO_DEVICE" logs "$ONVO_APP" --lines 120 | tail -n 120
+          x86sim --phone "$ONVO_DEVICE" screenshot "$ONVO_WORK/screenshots/99-failure-state.png" || true
+
       - name: Validate E2E outcome
         if: always() && steps.client.outcome == 'success'
         run: python3 -m e2e.check_result

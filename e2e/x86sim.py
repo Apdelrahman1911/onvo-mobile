@@ -65,13 +65,21 @@ def launch(
 
 
 def foreground(bundle_id: str) -> bool:
-    """True when bundle_id is the frontmost app and exposes at least one accessibility element."""
+    """True when bundle_id is foreground (or behind a first-launch SpringBoard permission alert)."""
     try:
         data = json.loads(_cli("snapshot", "--json", timeout=45))
     except (X86SimError, ValueError):
         return False
     front = data.get("front") or []
-    return bool(front) and front[0] == bundle_id and any(
-        isinstance(el, dict) and el.get("app") == bundle_id
-        for el in (data.get("elements") or ())
-    )
+    elements = [el for el in (data.get("elements") or ()) if isinstance(el, dict)]
+    if front and front[0] == bundle_id and any(el.get("app") == bundle_id for el in elements):
+        return True
+    # First launch on iOS may show a SpringBoard notification/ATT alert over the app;
+    # treat that as ready so ui-test-actions connects and scenarios.py dismisses the alert.
+    if bundle_id in front and front[0] == "com.apple.springboard":
+        alert_labels = {"allow", "don't allow", "don’t allow", "ask app not to track"}
+        for el in elements:
+            label = str(el.get("label") or el.get("title") or "").strip().lower()
+            if label in alert_labels:
+                return True
+    return False

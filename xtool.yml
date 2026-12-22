@@ -1,8 +1,4 @@
-# iOS host build manifest for Linux (ios-linux/darwinkit xtool, version 2).
-#
-# In CI, scripts/ci/apple-linux/render-xtool-yml.py refreshes this file for the
-# requested mode (debug simulator / device-debug / release) from iosApp/Configuration/Config.xcconfig
-# and iosApp/iosApp.xcodeproj/project.pbxproj so Linux builds stay in lockstep with Xcode.
+# Rendered by scripts/ci/apple-linux/render-xtool-yml.py (debug).
 version: 2
 product: ONVO
 bundleID: "me.onvo.ONVO"
@@ -12,14 +8,17 @@ host:
   marketingVersion: "3.2.0"
   buildVersion: "1"
   sources:
-    - "iosApp/iosApp/iOSApp.swift"
     - "iosApp/iosApp/AppDelegate.swift"
     - "iosApp/iosApp/StoreKitBridge.swift"
+    - "iosApp/iosApp/iOSApp.swift"
   debugSwiftDefines: ["DEBUG"]
   emitDSYM: true
   infoPath: "iosApp/iosApp/Info.plist"
   infoOverrides:
     CFBundleDisplayName: "ONVO"
+    ONVO_API_BASE_URL: "https://api.onvo.me/v3"
+    ONVO_FB_APP_ID: ""
+    SCSDKClientId: ""
     UIApplicationSupportsIndirectInputEvents: true
     UISupportedInterfaceOrientations:
       - "UIInterfaceOrientationPortrait"
@@ -54,3 +53,5 @@ frameworks:
       - "-Pkotlin.native.disableCompilerDaemon=true"
       - "-Pkotlin.native.jvmArgs=-Xmx5g"
     retryTransientRepoFailures: true
+    composeResourcesTask: ":composeApp:{gradleTarget}AggregateResources"
+    composeResourcesPath: "composeApp/build/kotlin-multiplatform-resources/aggregated-resources/{gradleTarget}"

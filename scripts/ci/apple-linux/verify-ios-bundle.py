@@ -77,8 +77,9 @@ def main() -> None:
     need(not exe["has_dynamic_composeapp"], "ComposeApp must be linked statically")
     need(not (bundle / "Frameworks/ComposeApp.framework").exists(), "unexpected dynamic ComposeApp.framework")
 
-    # Ensure Compose resources were packaged if present.
+    # Ensure Compose resources were packaged into the .app bundle.
     compose_resources = list(bundle.rglob("compose-resources")) + list(bundle.rglob("composeResources"))
+    need(compose_resources, "Compose resources missing from ONVO.app")
     print(json.dumps({
         "kind": kind,
         "bundle_id": info["CFBundleIdentifier"],

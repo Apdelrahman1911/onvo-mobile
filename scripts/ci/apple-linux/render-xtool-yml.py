@@ -54,6 +54,9 @@ host:
   infoPath: "iosApp/iosApp/Info.plist"
   infoOverrides:
     CFBundleDisplayName: "ONVO"
+    ONVO_API_BASE_URL: "https://api.onvo.me/v3"
+    ONVO_FB_APP_ID: ""
+    SCSDKClientId: ""
     UIApplicationSupportsIndirectInputEvents: true
     UISupportedInterfaceOrientations:
       - "UIInterfaceOrientationPortrait"
@@ -81,6 +84,8 @@ host:
       - "-Pkotlin.native.disableCompilerDaemon=true"
       - "-Pkotlin.native.jvmArgs=-Xmx5g"
     retryTransientRepoFailures: true
+    composeResourcesTask: ":composeApp:{{gradleTarget}}AggregateResources"
+    composeResourcesPath: "composeApp/build/kotlin-multiplatform-resources/aggregated-resources/{{gradleTarget}}"
 """
     Path(output).write_text(text, encoding="utf-8")
     print(f"rendered {output} mode={mode} bundle={bundle} floor={floor} sources={len(sources)}")

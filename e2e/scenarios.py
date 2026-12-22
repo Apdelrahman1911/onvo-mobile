@@ -117,6 +117,23 @@ class UI:
                 raise
         time.sleep(0.5)
 
+    def dismiss_keyboard(self) -> None:
+        client_error = _client_error_type()
+        try:
+            self.cmd("keyboard.dismiss")
+            time.sleep(0.35)
+            return
+        except (client_error, RuntimeError):
+            pass
+        vp = self.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        try:
+            self.cmd("pointer.click", x=vw // 2, y=int(vh * 0.10))
+            time.sleep(0.35)
+        except (client_error, RuntimeError):
+            pass
+
     def _refind_by_bounds(self, fresh_nodes: list[dict], orig: dict) -> dict | None:
         ob = orig.get("bounds") or {}
         if "x" not in ob or "y" not in ob:
@@ -139,17 +156,47 @@ class UI:
                 best = n
         return best if best_dist <= 90 else None
 
-    def set_text(self, node: dict, value: str) -> None:
+    def set_text(self, node: dict, value: str, *, is_password: bool = False) -> None:
         client_error = _client_error_type()
-        # 1. Try direct text.insert on the current snapshot (avoids stale_snapshot after click).
-        try:
-            self.cmd("text.insert", snapshot_id=self.snapshot_id, id=node["id"], text=value, replace=True)
-            time.sleep(0.35)
-            return
-        except (client_error, RuntimeError):
-            pass
 
-        # 2. Focus via pointer tap (never invalidates snapshot errors), then re-snapshot and insert.
+        def _try_insert(target_node: dict) -> bool:
+            try:
+                self.cmd("text.insert", snapshot_id=self.snapshot_id, id=target_node["id"], text=value, replace=True)
+                return True
+            except (client_error, RuntimeError):
+                return False
+
+        # 1. Direct scoped text.insert (handles SwiftUI SecureField natively via secure_entry).
+        if _try_insert(node):
+            time.sleep(0.35)
+            self.dismiss_keyboard()
+            return
+
+        # 2. If this is a password field on Compose iOS/Android where PasswordVisualTransformation
+        #    cannot pass native UIKit isSecureTextEntry verification, temporarily reveal via the
+        #    "Show password" eye icon, insert cleanly, then re-hide before any screenshot!
+        toggled_reveal = False
+        if is_password:
+            self.dismiss_keyboard()
+            fresh_for_eye = self.nodes()
+            eye = find_by_candidates(fresh_for_eye, ("show password",))
+            if eye:
+                self.click_node(eye)
+                time.sleep(0.45)
+                toggled_reveal = True
+                fresh_after_eye = self.nodes()
+                match = self._refind_by_bounds(fresh_after_eye, node)
+                if match and _try_insert(match):
+                    time.sleep(0.35)
+                    self.dismiss_keyboard()
+                    hide_eye = find_by_candidates(self.nodes(), ("hide password",))
+                    if hide_eye:
+                        self.click_node(hide_eye)
+                        time.sleep(0.3)
+                    return
+
+        # 3. Dismiss any occluding keyboard, tap field center, re-snapshot, and insert.
+        self.dismiss_keyboard()
         bounds = node.get("bounds") or {}
         if "x" in bounds and "y" in bounds:
             cx = int(bounds["x"] + bounds.get("width", 20) / 2)
@@ -159,16 +206,26 @@ class UI:
 
         fresh = self.nodes()
         match = self._refind_by_bounds(fresh, node)
-        if match:
-            try:
-                self.cmd("text.insert", snapshot_id=self.snapshot_id, id=match["id"], text=value, replace=True)
-                time.sleep(0.35)
-                return
-            except (client_error, RuntimeError):
-                pass
-        # 3. Last resort: insert into focused element
-        self.cmd("text.insert", text=value, replace=True)
+        if match and _try_insert(match):
+            time.sleep(0.35)
+            self.dismiss_keyboard()
+            if toggled_reveal:
+                hide_eye = find_by_candidates(self.nodes(), ("hide password",))
+                if hide_eye:
+                    self.click_node(hide_eye)
+            return
+
+        # 4. Focused-field fallback (without replace=True for iOS x86sim compatibility)
+        try:
+            self.cmd("text.insert", text=value)
+        except (client_error, RuntimeError):
+            self.cmd("text.insert", text=value, replace=True)
         time.sleep(0.35)
+        self.dismiss_keyboard()
+        if toggled_reveal:
+            hide_eye = find_by_candidates(self.nodes(), ("hide password",))
+            if hide_eye:
+                self.click_node(hide_eye)
 
     def capture(self, evidence, folder: Path, name: str) -> None:
         client_error = _client_error_type()

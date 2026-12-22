@@ -807,6 +807,7 @@ private fun GlassTextField(
             modifier =
                 Modifier
                     .weight(1f)
+                    .semantics { contentDescription = placeholder }
                     .onFocusChanged { onFocusChanged(it.isFocused) },
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
@@ -868,6 +869,7 @@ private fun GlassPasswordField(
             modifier =
                 Modifier
                     .weight(1f)
+                    .semantics { contentDescription = placeholder }
                     .onFocusChanged { onFocusChanged(it.isFocused) },
             decorationBox = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
@@ -1009,7 +1011,7 @@ private fun AuthTermsHint(onOpenUrl: (String) -> Unit) {
     Text(
         text = annotated,
         style = OnvoFont.caption1.copy(color = OnvoColor.secondaryLabel, textAlign = TextAlign.Center),
-        modifier = Modifier.padding(top = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
     )
 }
 

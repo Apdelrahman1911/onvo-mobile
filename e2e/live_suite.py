@@ -414,7 +414,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.set_text(id_field, identifier)
         _, pw_field = _find_input_fields(ui.nodes())
         if pw_field:
-            ui.set_text(pw_field, "WrongPass!000")
+            ui.set_text(pw_field, "WrongPass!000", is_password=True)
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
         if submit:
             ui.click_node(submit)
@@ -431,7 +431,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.set_text(id_field, identifier)
         _, pw_field = _find_input_fields(ui.nodes())
         if pw_field:
-            ui.set_text(pw_field, password)
+            ui.set_text(pw_field, password, is_password=True)
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en", roles={"button"})
         if not submit:
             evidence.finish("fail", "Missing Sign in submit button")

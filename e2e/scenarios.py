@@ -196,27 +196,33 @@ def _dismiss_ios_system_alert_if_present(ui: UI, nodes: list[dict]) -> bool:
     return False
 
 
-def _drain_ios_system_alerts(ui: UI, max_rounds: int = 4) -> None:
+def _drain_ios_system_alerts(ui: UI, max_rounds: int = 4, initial_wait: float = 0.0) -> None:
     """Dismiss any chained iOS system alerts (Notification -> 500ms -> ATT) cleanly."""
     if row() != "ios":
         return
+    if initial_wait > 0:
+        time.sleep(initial_wait)
     for _ in range(max_rounds):
         nodes = ui.nodes()
         if _dismiss_ios_system_alert_if_present(ui, nodes):
-            time.sleep(1.1)
+            time.sleep(1.6)
             continue
         break
 
 
 def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_fn=relaunch_demo) -> None:
     ui = UI(client, diag)
+    settle = 1.0 if row() == "ios" else 0.5
 
     # 1. Phase 1: Launch & verify auth screen (or already signed-in shell) renders.
     evidence.begin("launch-auth")
+    dismissed_alert = False
 
     def _auth_or_shell_predicate(ns: list[dict]):
+        nonlocal dismissed_alert
         if _dismiss_ios_system_alert_if_present(ui, ns):
-            time.sleep(1.0)
+            dismissed_alert = True
+            time.sleep(1.5)
             return None
         return (
             find_label_key(ns, "auth_markers", "en")
@@ -228,10 +234,9 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         ui.capture(evidence, screenshots, "00-launch-failure")
         evidence.finish("fail", "Neither auth screen nor tab shell rendered within 60s")
         raise RuntimeError("Auth screen did not render")
-    # Wait briefly in case the chained ATT alert (500ms after Notifications alert) appears on iOS.
+    # Wait for the chained ATT alert (500ms in Swift, ~1.5-2.5s on emulated x86sim) before 01-auth.png.
     if row() == "ios":
-        time.sleep(0.9)
-        _drain_ios_system_alerts(ui)
+        _drain_ios_system_alerts(ui, max_rounds=4, initial_wait=2.2 if dismissed_alert else 1.2)
     ui.capture(evidence, screenshots, "01-auth")
     evidence.finish("pass")
 
@@ -253,6 +258,11 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
             in_shell = bool(ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height), timeout=35.0))
             if in_shell:
                 _drain_ios_system_alerts(ui)
+                # Wait for Timeline DemoMode content to finish first-frame render before tab sweeps.
+                ui.wait_for_any(
+                    lambda ns: tab_has_demo_content(ns, "tab_timeline", ui.viewport_height) or None,
+                    timeout=18.0,
+                )
                 entry_mode = "demo-launch-flag"
             else:
                 ui.diag.append("demo_relaunch_no_tab_shell")
@@ -292,9 +302,12 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
             tab = find_label_key(ui.nodes(), key, ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
             if tab:
                 ui.click_node(tab)
-                time.sleep(0.6)
-                tab_nodes = ui.nodes()
-                if tab_has_demo_content(tab_nodes, key, ui.viewport_height):
+                hit = ui.wait_for_any(
+                    lambda ns, k=key: tab_has_demo_content(ns, k, ui.viewport_height) or None,
+                    timeout=10.0 if row() == "ios" else 4.0,
+                )
+                time.sleep(settle)
+                if hit or tab_has_demo_content(ui.nodes(), key, ui.viewport_height):
                     matched_content += 1
                 ui.capture(evidence, screenshots, shot_name)
                 visited += 1
@@ -315,15 +328,20 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         timeline_tab = find_label_key(ui.nodes(), "tab_timeline", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
         if timeline_tab:
             ui.click_node(timeline_tab)
-            time.sleep(0.8)
+            ui.wait_for_any(lambda ns: tab_has_demo_content(ns, "tab_timeline", ui.viewport_height) or None, timeout=8.0)
         thread_node = _find_thread_candidate(ui.nodes(), ui.viewport_height)
         if thread_node:
             ui.click_node(thread_node)
-            time.sleep(0.8)
+            ui.wait_for_any(
+                lambda ns: find_by_candidates(ns, ("Replies", "Write a reply", "Post")) or None,
+                timeout=8.0,
+            )
+            time.sleep(settle)
             ui.capture(evidence, screenshots, "07-thread-detail")
             back_btn = find_label_key(ui.nodes(), "back", ui.language)
             if back_btn:
                 ui.click_node(back_btn)
+                ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height) or None, timeout=8.0)
             evidence.finish("pass")
         else:
             evidence.finish("skipped", "No thread cards rendered (offline/empty timeline)")
@@ -338,63 +356,84 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         inbox_tab = find_label_key(ui.nodes(), "tab_inbox", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
         if inbox_tab:
             ui.click_node(inbox_tab)
-            time.sleep(0.5)
-            dm_btn = find_label_key(ui.nodes(), "dms", ui.language)
+            dm_btn = ui.wait_for_any(lambda ns: find_label_key(ns, "dms", ui.language), timeout=8.0)
             if dm_btn:
                 ui.click_node(dm_btn)
-                time.sleep(0.7)
+                ui.wait_for_any(
+                    lambda ns: find_by_candidates(ns, ("Messages", "Direct messages", "Noah Carter")) or None,
+                    timeout=8.0,
+                )
+                time.sleep(settle)
                 ui.capture(evidence, screenshots, "09-dms")
                 visited_flows.append("dms")
                 back_btn = find_label_key(ui.nodes(), "back", ui.language)
                 if back_btn:
                     ui.click_node(back_btn)
-                    time.sleep(0.4)
+                    ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height) or None, timeout=8.0)
 
         # 5b. Profile -> Menu -> Settings -> onvo Plus
         profile_tab = find_label_key(ui.nodes(), "tab_profile", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
         if profile_tab:
             ui.click_node(profile_tab)
-            time.sleep(0.5)
-            more_btn = find_by_candidates(ui.nodes(), ("more", "menu", "options"))
+            more_btn = ui.wait_for_any(
+                lambda ns: find_by_candidates(ns, ("more", "menu", "options")),
+                timeout=8.0,
+            )
             if more_btn:
                 ui.click_node(more_btn)
-                time.sleep(0.5)
-                settings_item = find_by_candidates(ui.nodes(), ("settings",))
+                settings_item = ui.wait_for_any(
+                    lambda ns: find_by_candidates(ns, ("settings",)),
+                    timeout=6.0,
+                )
                 if settings_item:
                     ui.click_node(settings_item)
-                    time.sleep(0.7)
+                    ui.wait_for_any(
+                        lambda ns: find_by_candidates(ns, ("Appearance & language", "Safety & privacy")) or None,
+                        timeout=8.0,
+                    )
+                    time.sleep(settle)
                     ui.capture(evidence, screenshots, "10-settings")
                     visited_flows.append("settings")
                     plus_item = find_label_key(ui.nodes(), "premium", ui.language)
                     if plus_item:
                         ui.click_node(plus_item)
-                        time.sleep(0.7)
+                        time.sleep(settle)
                         ui.capture(evidence, screenshots, "11-premium")
                         visited_flows.append("premium")
                         back_btn = find_label_key(ui.nodes(), "back", ui.language)
                         if back_btn:
                             ui.click_node(back_btn)
-                            time.sleep(0.4)
+                            time.sleep(settle)
                     done_btn = find_label_key(ui.nodes(), "done", ui.language) or find_label_key(ui.nodes(), "back", ui.language)
                     if done_btn:
                         ui.click_node(done_btn)
-                        time.sleep(0.4)
+                        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height) or None, timeout=8.0)
 
         # 5c. Timeline -> Compose Sheet
         timeline_tab = find_label_key(ui.nodes(), "tab_timeline", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
         if timeline_tab:
             ui.click_node(timeline_tab)
-            time.sleep(0.5)
-            compose_btn = find_label_key(ui.nodes(), "compose", ui.language)
+            compose_btn = ui.wait_for_any(
+                lambda ns: find_by_candidates(ns, ("Compose", "New post"), roles={"button"})
+                or find_label_key(ns, "compose", ui.language, roles={"button"}),
+                timeout=8.0,
+            )
             if compose_btn:
                 ui.click_node(compose_btn)
-                time.sleep(0.6)
+                ui.wait_for_any(
+                    lambda ns: find_by_candidates(ns, ("New post", "What's on your mind", "Publish", "Cancel")) or None,
+                    timeout=8.0,
+                )
+                time.sleep(settle)
                 ui.capture(evidence, screenshots, "12-compose")
                 visited_flows.append("compose")
-                cancel_btn = find_label_key(ui.nodes(), "cancel", ui.language) or find_label_key(ui.nodes(), "back", ui.language)
+                cancel_btn = ui.wait_for_any(
+                    lambda ns: find_label_key(ns, "cancel", ui.language) or find_label_key(ns, "back", ui.language),
+                    timeout=6.0,
+                )
                 if cancel_btn:
                     ui.click_node(cancel_btn)
-                    time.sleep(0.4)
+                    ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height) or None, timeout=8.0)
 
         if visited_flows:
             evidence.finish("pass", f"flows={','.join(visited_flows)}")
@@ -412,29 +451,34 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         timeline_tab = find_label_key(nodes, "tab_timeline", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
         if timeline_tab:
             ui.click_node(timeline_tab)
-            time.sleep(0.5)
+            time.sleep(settle)
             nodes = ui.nodes()
 
     appearance_btn = find_label_key(nodes, "appearance", ui.language)
     if appearance_btn:
         ui.diag.append("opening_appearance_from_header")
         ui.click_node(appearance_btn)
-        time.sleep(0.6)
+        ui.wait_for_any(lambda ns: find_by_candidates(ns, ("العربية", "Arabic")) or None, timeout=8.0)
         nodes = ui.nodes()
 
-    # Fallback path: Profile -> Settings/Menu -> Appearance & language.
+    # Fallback path: Profile -> More -> Settings -> Appearance & language.
     if not find_by_candidates(nodes, ("العربية", "Arabic")):
         if in_shell:
             profile_tab = find_label_key(nodes, "tab_profile", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
             if profile_tab:
                 ui.click_node(profile_tab)
-                time.sleep(0.5)
+                time.sleep(settle)
                 nodes = ui.nodes()
+        more_btn = find_by_candidates(nodes, ("more", "menu", "options"))
+        if more_btn:
+            ui.click_node(more_btn)
+            time.sleep(settle)
+            nodes = ui.nodes()
         for step_key in ("settings", "appearance"):
             btn = find_label_key(nodes, step_key, ui.language)
             if btn:
                 ui.click_node(btn)
-                time.sleep(0.5)
+                time.sleep(settle)
                 nodes = ui.nodes()
             if find_by_candidates(nodes, ("العربية", "Arabic")):
                 break
@@ -442,9 +486,19 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
     arabic_btn = find_by_candidates(nodes, ("العربية", "Arabic"))
     if arabic_btn:
         ui.click_node(arabic_btn)
-        time.sleep(1.0)
+        time.sleep(1.2)
         ui.language = "ar"
         switched = True
+        # Close Appearance sheet / Settings so the RTL tab bar & Timeline are visible in 08-arabic-rtl.png.
+        for _ in range(2):
+            if _is_tab_shell_visible(ui.nodes(), ui.viewport_height):
+                break
+            close_btn = find_label_key(ui.last_nodes, "done", "ar") or find_label_key(ui.last_nodes, "back", "ar")
+            if close_btn:
+                ui.click_node(close_btn)
+                time.sleep(settle)
+            else:
+                break
 
     post_nodes = ui.nodes()
     if switched:

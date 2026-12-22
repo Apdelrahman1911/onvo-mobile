@@ -8,6 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -247,6 +248,7 @@ private fun SignedInShell(
             AdaptiveScaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = OnvoColor.systemBackground,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     if (topLevel.activeStackDepth == 1) {
                         OnvoBottomTabBar(

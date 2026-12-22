@@ -43,6 +43,7 @@ emu_log="${RUNNER_TEMP:-/tmp}/emulator-${port}.log"
   -no-audio \
   -no-snapshot \
   -no-boot-anim \
+  -dns-server 8.8.8.8,1.1.1.1 \
   -gpu swiftshader_indirect \
   </dev/null > "$emu_log" 2>&1 &
 emulator_pid=$!
@@ -66,6 +67,8 @@ adb -s "$device" shell settings put global device_provisioned 1 || true
 adb -s "$device" shell settings put secure user_setup_complete 1 || true
 adb -s "$device" shell settings put global heads_up_notifications_enabled 0 || true
 adb -s "$device" shell cmd notification set_dnd on >/dev/null 2>&1 || true
+adb -s "$device" shell svc wifi enable >/dev/null 2>&1 || true
+adb -s "$device" shell svc data enable >/dev/null 2>&1 || true
 adb -s "$device" shell pm disable-user --user 0 com.google.android.gms >/dev/null 2>&1 || true
 adb -s "$device" shell pm disable-user --user 0 com.google.android.apps.wellbeing >/dev/null 2>&1 || true
 

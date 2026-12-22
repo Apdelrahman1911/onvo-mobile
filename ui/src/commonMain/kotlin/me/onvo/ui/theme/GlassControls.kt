@@ -211,7 +211,7 @@ private fun liquidGlassColorsFor(
             GlassVariant.Clear -> Color.Transparent
             GlassVariant.Regular ->
                 if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.45f)
-            is GlassVariant.Tinted -> variant.color.copy(alpha = if (isDark) 0.30f else 0.22f)
+            is GlassVariant.Tinted -> variant.color.copy(alpha = if (isDark) 0.92f else 0.96f)
         }
     return LiquidGlassButtonColors(
         tintColor = variant.tintColor ?: Color.Transparent,

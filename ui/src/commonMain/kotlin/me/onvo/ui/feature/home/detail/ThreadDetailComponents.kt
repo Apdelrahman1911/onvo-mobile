@@ -643,9 +643,10 @@ internal fun PendingReplyRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!pending.isAnonymous && !viewer.username.isNullOrBlank()) {
+                val viewerUsername = viewer.username
+                if (!pending.isAnonymous && !viewerUsername.isNullOrBlank()) {
                     Text(
-                        text = ltrHandle(viewer.username),
+                        text = ltrHandle(viewerUsername),
                         style = OnvoFont.caption1,
                         color = OnvoColor.secondaryLabel,
                         maxLines = 1,

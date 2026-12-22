@@ -216,18 +216,6 @@ fun NotificationItem(
                 }
             }
 
-            if (hasActions) {
-                NotificationActionsMenu(
-                    expanded = menuExpanded,
-                    onDismiss = { menuExpanded = false },
-                    notification = notification,
-                    onMute = onMute,
-                    onMuteActor = onMuteActor,
-                    onTurnOff = onTurnOff,
-                    onRemove = onRemove,
-                )
-            }
-
             if (!available) {
                 Text(
                     text = tr("notif.unavailable"),
@@ -235,6 +223,18 @@ fun NotificationItem(
                     color = OnvoColor.secondaryLabel,
                 )
             }
+        }
+
+        if (hasActions) {
+            NotificationActionsMenu(
+                expanded = menuExpanded,
+                onDismiss = { menuExpanded = false },
+                notification = notification,
+                onMute = onMute,
+                onMuteActor = onMuteActor,
+                onTurnOff = onTurnOff,
+                onRemove = onRemove,
+            )
         }
     }
 }

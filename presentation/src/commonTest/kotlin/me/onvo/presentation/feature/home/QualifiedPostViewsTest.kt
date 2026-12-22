@@ -25,10 +25,10 @@ private fun qualifiedTestPost(id: String) =
         authorIsVerified = false,
         createdAt = Instant.fromEpochMilliseconds(0),
         content = PostContent.Text(id),
-        question = null,
-        repostedBy = null,
+        replyToId = null,
+        originalPostId = null,
         engagement = PostEngagement(0, 0, 0, 0, 0),
-        viewer = ViewerActions(false, false, false, false),
+        viewerActions = ViewerActions(false, false, false, false),
         threadId = "thread-$id",
     )
 

@@ -98,6 +98,7 @@ import me.onvo.ui.common.Refreshable
 import me.onvo.ui.common.SkeletonThreadCard
 import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.autoDirection
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
 import me.onvo.ui.feature.compose.AskComposer
@@ -169,61 +170,6 @@ fun ProfileRoot(
         onOpenFollowers = onOpenFollowers,
         viewModel = viewModel,
         storiesRepository = storiesRepository,
-    )
-}
-
-/**
- * Legacy compatibility overload keeping existing `OnvoNavHost` and screenshot-harness callers
- * compiling cleanly while shell migrates to the new iOS-parity [ProfileRoot] signature.
- */
-@Deprecated(
-    message = "Use ProfileRoot(idOrUsername, isRoot, ...) instead",
-    replaceWith = ReplaceWith("ProfileRoot(idOrUsername = userId ?: username, onBack = onBack)"),
-)
-@Composable
-fun ProfileRoot(
-    userId: String?,
-    username: String?,
-    onMessageClicked: (String) -> Unit,
-    onFollowersClicked: (String, Boolean) -> Unit = { _, _ -> },
-    onEditProfile: () -> Unit = {},
-    onOpenExternalUrl: (String) -> Unit = {},
-    onBack: () -> Unit = {},
-    onComposeClicked: () -> Unit = {},
-    onAuthorClicked: (String) -> Unit = {},
-    onReplyClicked: (String) -> Unit = {},
-    onReportClicked: (String, ReportTarget) -> Unit = { _, _ -> },
-    onPostClicked: (String) -> Unit = {},
-    onQuotePost: (String) -> Unit = {},
-    onMyComments: () -> Unit = {},
-    onDirectMessage: (String, String) -> Unit = { _, _ -> },
-    viewModel: ProfileViewModel = koinViewModel(),
-    shareSheet: ShareSheet = koinInject(),
-    clipboard: Clipboard = koinInject(),
-) {
-    // Keep unused legacy params referenced so callers stay binary/source-compatible.
-    @Suppress("UNUSED_EXPRESSION")
-    listOf(onMessageClicked, onComposeClicked, onReplyClicked, onQuotePost, onMyComments, shareSheet, clipboard)
-
-    ProfileScreenContent(
-        userId = userId,
-        username = username,
-        isRoot = false,
-        onBack = onBack,
-        onOpenThread = { postId, _ -> onPostClicked(postId) },
-        onOpenProfile = onAuthorClicked,
-        onDirectMessage = onDirectMessage,
-        onOpenEditProfile = { onEditProfile() },
-        onOpenSettings = onEditProfile,
-        onOpenAppearance = {},
-        onOpenOnvoLink = null,
-        onShareProfile = null,
-        onReport = onReportClicked,
-        onOpenExternalUrl = onOpenExternalUrl,
-        onSignOut = {},
-        onOpenFollowers = onFollowersClicked,
-        viewModel = viewModel,
-        storiesRepository = koinInject(),
     )
 }
 
@@ -309,7 +255,7 @@ private fun ProfileScreenContent(
 
     val navTitle =
         if (state.loadState is ProfileContract.LoadState.Loaded && user.id.isNotBlank()) {
-            user.fullName.ifBlank { "@${user.username}" }
+            user.fullName.ifBlank { ltrHandle(user.username) }
         } else {
             ""
         }
@@ -1151,7 +1097,7 @@ private fun ProfileIdentityBlock(
         }
 
         Text(
-            text = "@${user.username}",
+            text = ltrHandle(user.username),
             style = OnvoFont.subheadline,
             color = OnvoColor.secondaryLabel,
             maxLines = 1,

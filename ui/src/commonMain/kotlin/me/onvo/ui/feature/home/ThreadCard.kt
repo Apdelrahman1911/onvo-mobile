@@ -59,6 +59,7 @@ import me.onvo.ui.common.LocalAppLocale
 import me.onvo.ui.common.MediaEmbed
 import me.onvo.ui.common.QuotedPostCard
 import me.onvo.ui.common.autoDirection
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
@@ -129,7 +130,7 @@ fun ThreadCard(
                     contentDescription = null,
                 )
                 Text(
-                    text = "${tr("post.repost")} · @${reposter.username}",
+                    text = "${tr("post.repost")} · ${ltrHandle(reposter.username)}",
                     style = OnvoFont.caption1,
                     color = OnvoColor.secondaryLabel,
                     maxLines = 1,
@@ -395,7 +396,7 @@ private fun AnswerRow(
                     }
                     if (post.authorUsername.isNotBlank()) {
                         Text(
-                            text = "@${post.authorUsername}",
+                            text = ltrHandle(post.authorUsername),
                             style = OnvoFont.subheadline,
                             color = OnvoColor.secondaryLabel,
                             maxLines = 1,

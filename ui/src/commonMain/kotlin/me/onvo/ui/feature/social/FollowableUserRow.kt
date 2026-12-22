@@ -43,6 +43,7 @@ import me.onvo.ui.common.FollowButton
 import me.onvo.ui.common.ObserveAsEvents
 import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.UserRow
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
 import me.onvo.ui.theme.OnvoColor
@@ -216,7 +217,7 @@ private fun SuggestedUserCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "@${user.username}",
+                text = ltrHandle(user.username),
                 style = OnvoFont.caption2,
                 color = OnvoColor.secondaryLabel,
                 maxLines = 1,

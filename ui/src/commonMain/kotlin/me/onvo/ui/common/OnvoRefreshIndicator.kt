@@ -5,11 +5,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
@@ -25,7 +23,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -35,9 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import me.onvo.ui.feature.home.LocalHomeHeaderIcons
-import me.onvo.ui.theme.OnvoTheme
-import org.jetbrains.compose.resources.painterResource
+import me.onvo.ui.theme.OnvoColor
 
 /** Stationary lettering under the pulled content; only its small alpha mask animates. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,8 +46,9 @@ internal fun OnvoRefreshIndicator(
     val visible by remember(state) { derivedStateOf { state.distanceFraction > 0f } }
     val ready by remember(state) { derivedStateOf { state.distanceFraction >= 1f } }
     if (!visible) return
-    val colors = OnvoTheme.colors
-    val logo = LocalHomeHeaderIcons.current?.logoWord
+    val brandColor = OnvoColor.brand
+    val labelColor = OnvoColor.label
+    val secondaryColor = OnvoColor.secondaryLabel
     val status = when {
         isRefreshing -> onvoText("Refreshing…", "جارٍ التحديث…")
         ready -> onvoText("Release to refresh", "ارفع إصبعك للتحديث")
@@ -80,9 +76,14 @@ internal fun OnvoRefreshIndicator(
                 label = "refreshShine",
             )
         } else null
-        val shimmerColors = remember(colors) {
-            listOf(Color.Transparent, colors.accent.copy(alpha = .7f), colors.onSurface,
-                colors.accent.copy(alpha = .7f), Color.Transparent)
+        val shimmerColors = remember(brandColor, labelColor) {
+            listOf(
+                Color.Transparent,
+                brandColor.copy(alpha = .7f),
+                labelColor,
+                brandColor.copy(alpha = .7f),
+                Color.Transparent,
+            )
         }
         val logoModifier = Modifier.size(width = 96.dp, height = 48.dp)
             // SrcAtop is isolated to these lettering pixels, never a full-screen render target.
@@ -93,20 +94,20 @@ internal fun OnvoRefreshIndicator(
                     val center = it.value * size.width
                     val halfWidth = size.width * .32f
                     drawRect(
-                        brush = Brush.linearGradient(shimmerColors,
+                        brush = Brush.linearGradient(
+                            shimmerColors,
                             start = Offset(center - halfWidth, 0f),
-                            end = Offset(center + halfWidth, size.height * .35f)),
+                            end = Offset(center + halfWidth, size.height * .35f),
+                        ),
                         blendMode = BlendMode.SrcAtop,
                     )
                 }
             }
-        if (logo != null) {
-            Image(painterResource(logo), contentDescription = null, modifier = logoModifier,
-                colorFilter = ColorFilter.tint(if (isRefreshing) colors.onSurfaceVariant else colors.onSurface))
-        } else {
-            Box(logoModifier, contentAlignment = Alignment.Center) {
-                Text("ONVO", color = colors.onSurfaceVariant, style = OnvoTheme.typography.titleMedium)
-            }
+        Box(logoModifier, contentAlignment = Alignment.Center) {
+            OnvoWordmark(
+                tint = if (isRefreshing) secondaryColor else labelColor,
+                modifier = Modifier.size(width = 80.dp, height = 28.dp),
+            )
         }
     }
 }

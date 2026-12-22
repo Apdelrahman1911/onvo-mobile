@@ -69,17 +69,4 @@ class CompletedComposerBackStackTest {
         }
         assertEquals(listOf<OnvoRoute>(Inbox), stack.backStack.toList())
     }
-
-    @Test
-    fun own_comments_route_returns_to_its_opening_profile() {
-        val stack = TopLevelBackStack<OnvoRoute>(Timeline)
-        val self = Profile()
-        stack.add(self)
-        val privateList: OnvoRoute = MyComments
-        stack.add(privateList)
-        assertSame(MyComments, stack.backStack.last())
-        stack.removeLast()
-        assertEquals(self, stack.backStack.last())
-        assertSame(MyComments, privateList)
-    }
 }

@@ -36,6 +36,10 @@ LABELS = {
         "tab_notifications": ("notifications", "alerts"),
         "tab_profile": ("profile", "account", "me"),
         "settings": ("settings", "menu", "more"),
+        "dms": ("messages", "direct messages", "dm"),
+        "premium": ("onvo plus", "plus", "premium"),
+        "compose": ("new post", "compose", "post"),
+        "cancel": ("cancel", "إلغاء"),
         "appearance": (
             "appearance & language",
             "appearance",

@@ -23,12 +23,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.navigation.AdaptiveNavigationBar
 import io.github.nativra.ui.navigation.UIKitTabBarConfiguration
@@ -152,8 +154,9 @@ fun OnvoBottomTabBar(
                     label = {
                         Text(
                             text = label,
-                            style = OnvoFont.caption2,
+                            style = OnvoFont.caption2.copy(fontSize = 10.sp, letterSpacing = 0.sp),
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
@@ -232,16 +235,30 @@ internal fun ProfileTabAvatar(
         } else {
             Modifier
         }
-    OnvoAsyncImage(
-        url = avatarUrl,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
+    val fallbackIcon = if (selected) Icons.Rounded.AccountCircle else Icons.Outlined.AccountCircle
+    val fallbackTint = if (selected) OnvoColor.label else OnvoColor.secondaryLabel
+    Box(
         modifier =
             modifier
                 .size(28.dp)
                 .clip(CircleShape)
                 .then(ringModifier),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = fallbackIcon,
+            contentDescription = contentDescription,
+            tint = fallbackTint,
+            modifier = Modifier.size(24.dp),
+        )
+        OnvoAsyncImage(
+            url = avatarUrl,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            placeholder = Color.Transparent,
+            modifier = Modifier.matchParentSize().clip(CircleShape),
+        )
+    }
 }
 
 internal fun formatBadgeCount(count: Int): String = if (count > 99) "99+" else count.toString()

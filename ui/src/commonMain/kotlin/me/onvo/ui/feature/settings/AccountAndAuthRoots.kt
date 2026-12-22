@@ -40,7 +40,7 @@ import io.github.nativra.ui.dialog.uikit.AlertDialogIosStyle
 import io.github.nativra.ui.dropdown.AdaptiveDropDown
 import io.github.nativra.ui.dropdown.AdaptiveDropDownItem
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import me.onvo.domain.repository.AccountDeletionType
 import me.onvo.domain.settings.LanguagePreference
 import me.onvo.domain.settings.ThemePreference
@@ -73,9 +73,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun YourAccountRoot(
     onBack: () -> Unit,
-    onNavigateUsername: () -> Unit = {},
-    onNavigateEmail: () -> Unit = {},
-    onNavigatePhone: () -> Unit = {},
+    onNavigateUsername: (String) -> Unit = {},
+    onNavigateEmail: (String) -> Unit = {},
+    onNavigatePhone: (String) -> Unit = {},
     onNavigatePassword: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     viewModel: AccountViewModel? = koinOrNull(),
@@ -126,19 +126,19 @@ fun YourAccountRoot(
                 SettingsNavRow(
                     title = tr("settings.account.username"),
                     trailingValue = state.username?.takeIf { it.isNotBlank() } ?: notSet,
-                    onClick = onNavigateUsername,
+                    onClick = { onNavigateUsername(state.username.orEmpty()) },
                 )
                 SettingsRowDivider()
                 SettingsNavRow(
                     title = tr("settings.account.email"),
                     trailingValue = state.email?.takeIf { it.isNotBlank() } ?: notSet,
-                    onClick = onNavigateEmail,
+                    onClick = { onNavigateEmail(state.email.orEmpty()) },
                 )
                 SettingsRowDivider()
                 SettingsNavRow(
                     title = tr("settings.account.phone"),
                     trailingValue = state.phone?.takeIf { it.isNotBlank() } ?: notSet,
-                    onClick = onNavigatePhone,
+                    onClick = { onNavigatePhone(state.phone.orEmpty()) },
                 )
                 SettingsRowDivider()
                 Box {
@@ -612,7 +612,7 @@ fun AppearanceSettingsRoot(
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.xl),
         ) {
             SettingsGroupCard(header = tr("appearance.theme")) {
-                AdaptiveTabRow(
+                OnvoSegmentedControl(
                     selectedTabIndex = themeIndex,
                     tabs =
                         listOf(
@@ -627,7 +627,7 @@ fun AppearanceSettingsRoot(
             }
 
             SettingsGroupCard(header = tr("appearance.language")) {
-                AdaptiveTabRow(
+                OnvoSegmentedControl(
                     selectedTabIndex = languageIndex,
                     tabs =
                         listOf(

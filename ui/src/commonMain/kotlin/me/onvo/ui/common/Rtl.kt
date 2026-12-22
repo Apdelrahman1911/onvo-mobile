@@ -61,3 +61,12 @@ fun textAlignForContent(text: String): TextAlign = if (isRtlText(text)) TextAlig
  * comments, and DMs follow their own script regardless of the surrounding UI locale.
  */
 fun TextStyle.autoDirection(): TextStyle = copy(textDirection = TextDirection.Content)
+
+/**
+ * Wraps an `@username` handle in Unicode Left-to-Right Isolate (`U+2066` … `U+2069`) so the
+ * leading `@` never flips to the trailing side (`username@`) under Arabic RTL layouts.
+ */
+fun ltrHandle(username: String): String {
+    val clean = username.trim().removePrefix("@")
+    return if (clean.isEmpty()) "" else "\u2066@$clean\u2069"
+}

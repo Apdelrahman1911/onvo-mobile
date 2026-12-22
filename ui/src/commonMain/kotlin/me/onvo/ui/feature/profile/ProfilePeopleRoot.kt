@@ -35,7 +35,7 @@ import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import io.github.nativra.ui.dialog.uikit.AlertDialogIosStyle
 import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import me.onvo.domain.feature.profile.User
 import me.onvo.presentation.feature.profile.ProfilePeopleEffect
 import me.onvo.presentation.feature.profile.ProfilePeopleViewModel
@@ -119,7 +119,7 @@ fun FollowList(
                     .fillMaxWidth()
                     .padding(horizontal = OnvoSpacing.md, vertical = OnvoSpacing.sm),
         ) {
-            AdaptiveTabRow(
+            OnvoSegmentedControl(
                 selectedTabIndex = if (state.following) 1 else 0,
                 tabs =
                     listOf(

@@ -35,7 +35,7 @@ import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.nativra.ui.sheet.AdaptiveBottomSheet
 import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import me.onvo.presentation.feature.social.PeopleListContract
 import me.onvo.presentation.feature.social.PeopleListViewModel
 import me.onvo.ui.common.EmptyArt
@@ -165,7 +165,7 @@ private fun PeopleListSheetContent(
         }
 
         if (showsTabs) {
-            AdaptiveTabRow(
+            OnvoSegmentedControl(
                 selectedTabIndex = if (state.selectedTab == PeopleListTab.Likes) 0 else 1,
                 tabs =
                     listOf(

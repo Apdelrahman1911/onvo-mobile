@@ -25,7 +25,7 @@ import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.sheet.AdaptiveBottomSheet
 import io.github.nativra.ui.sheet.rememberAdaptiveSheetState
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import kotlinx.coroutines.launch
 import me.onvo.domain.repository.LanguageRepository
 import me.onvo.domain.repository.SettingsRepository
@@ -120,7 +120,7 @@ fun AppearanceSheet(
                     color = OnvoColor.secondaryLabel,
                     modifier = Modifier.padding(horizontal = OnvoSpacing.xs),
                 )
-                AdaptiveTabRow(
+                OnvoSegmentedControl(
                     selectedTabIndex = selectedThemeIndex,
                     tabs =
                         listOf(
@@ -129,7 +129,7 @@ fun AppearanceSheet(
                             AdaptiveTabItem(label = tr("appearance.system")),
                         ),
                     onTabSelected = { index ->
-                        val (choice, wire) = themeOptions.getOrNull(index) ?: return@AdaptiveTabRow
+                        val (choice, wire) = themeOptions.getOrNull(index) ?: return@OnvoSegmentedControl
                         scope.launch {
                             themeRepository.set(choice)
                             settingsRepository.setTheme(wire)
@@ -147,7 +147,7 @@ fun AppearanceSheet(
                     color = OnvoColor.secondaryLabel,
                     modifier = Modifier.padding(horizontal = OnvoSpacing.xs),
                 )
-                AdaptiveTabRow(
+                OnvoSegmentedControl(
                     selectedTabIndex = selectedLocaleIndex,
                     tabs =
                         listOf(
@@ -155,7 +155,7 @@ fun AppearanceSheet(
                             AdaptiveTabItem(label = tr("appearance.arabic")),
                         ),
                     onTabSelected = { index ->
-                        val (locale, pref) = localeOptions.getOrNull(index) ?: return@AdaptiveTabRow
+                        val (locale, pref) = localeOptions.getOrNull(index) ?: return@OnvoSegmentedControl
                         scope.launch {
                             languageRepository.set(pref)
                             settingsRepository.setLanguage(locale.code)

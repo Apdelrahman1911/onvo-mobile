@@ -64,13 +64,13 @@ fun Modifier.onvoGlass(
             when (variant) {
                 GlassVariant.Clear ->
                     if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.36f) else Color(0xFFFFFFFF).copy(alpha = 0.44f)
-                GlassVariant.Regular,
-                is GlassVariant.Tinted ->
+                GlassVariant.Regular ->
                     if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.72f) else Color(0xFFF5F5F7).copy(alpha = 0.80f)
+                is GlassVariant.Tinted ->
+                    variant.color.copy(alpha = if (isDark) 0.88f else 0.92f)
             }
 
-        val tintOverlay =
-            variant.tintColor?.copy(alpha = if (isDark) 0.30f else 0.22f)
+        val tintOverlay: Color? = null
 
         val sheenAlpha =
             (if (isDark) 0.18f else 0.55f) * (if (variant == GlassVariant.Clear) 0.4f else 1f)

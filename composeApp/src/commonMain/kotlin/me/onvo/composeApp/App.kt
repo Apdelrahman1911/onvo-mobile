@@ -200,7 +200,7 @@ private fun ThemedRoot(
 ) {
     val themePref by themeRepository.current.collectAsStateWithLifecycle(initialValue = ThemePreference.System)
     val language by languageRepository.current.collectAsStateWithLifecycle(initialValue = LanguagePreference.English)
-    val effectiveTheme = if (demoMode) ThemePreference.Dark else themePref
+    val effectiveTheme = if (demoMode && themePref == ThemePreference.System) ThemePreference.Dark else themePref
     val arabicFont = rememberOnvoArabicFontFamily()
 
     OnvoTheme(themePreference = effectiveTheme) {

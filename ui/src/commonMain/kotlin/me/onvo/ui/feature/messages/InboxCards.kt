@@ -72,6 +72,7 @@ import me.onvo.ui.common.LocalAppLocale
 import me.onvo.ui.common.MediaEmbed
 import me.onvo.ui.common.VerifiedBadge
 import me.onvo.ui.common.autoDirection
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
@@ -212,7 +213,7 @@ internal fun ReceivedQuestionCard(
                 when {
                     profileUsername != null -> {
                         Text(
-                            text = "@$profileUsername",
+                            text = ltrHandle(profileUsername),
                             style = OnvoFont.subheadline,
                             color = OnvoColor.secondaryLabel,
                             maxLines = 1,

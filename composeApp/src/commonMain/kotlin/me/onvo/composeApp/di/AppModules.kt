@@ -41,7 +41,6 @@ import me.onvo.data.repository.SettingsRepositoryImpl
 import me.onvo.data.repository.StatusRepositoryImpl
 import me.onvo.data.repository.StoriesRepositoryImpl
 import me.onvo.data.repository.StoryDiscussionImpl
-import me.onvo.data.repository.StubAdsRepository
 import me.onvo.data.repository.SubscriptionsRepositoryImpl
 import me.onvo.data.repository.UserRepositoryImpl
 import me.onvo.data.settings.KvStore
@@ -52,7 +51,6 @@ import me.onvo.domain.feature.feed.PostInteractionStore
 import me.onvo.domain.feature.media.ImageDownscaler
 import me.onvo.domain.navigation.PendingDeepLinks
 import me.onvo.domain.repository.AccountControls
-import me.onvo.domain.repository.AdsRepository
 import me.onvo.domain.repository.AuthRepository
 import me.onvo.domain.repository.BlockingRepository
 import me.onvo.domain.repository.DeviceTokenRepository
@@ -302,7 +300,6 @@ fun dataModule(demoMode: Boolean = false): Module =
         single<SettingsRepository> { SettingsRepositoryImpl(http = get(), passwordHasher = get()) }
         single<BlockingRepository> { BlockingRepositoryImpl(http = get()) }
         single<ReportingRepository> { ReportingRepositoryImpl(http = get()) }
-        single<AdsRepository> { StubAdsRepository() }
         single<LanguageRepository> { LanguageRepositoryImpl(get()) }
         single<ThemeRepository> { ThemeRepositoryImpl(get()) }
     }

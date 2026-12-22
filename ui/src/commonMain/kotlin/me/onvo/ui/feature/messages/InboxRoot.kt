@@ -65,7 +65,7 @@ import io.github.nativra.ui.navigation.AdaptiveTopBar
 import io.github.nativra.ui.navigation.UIKitUIBarButtonItem
 import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import io.github.nativra.ui.uikit.UIKitImage
 import me.onvo.domain.feature.messaging.Conversation
 import me.onvo.domain.feature.messaging.InboxTab
@@ -331,17 +331,13 @@ fun InboxRoot(
                                         label = tabLabel(tr("inbox.tab.sent"), state.sentCount),
                                     ),
                                 )
-                                AdaptiveTabRow(
+                                OnvoSegmentedControl(
                                     selectedTabIndex = state.activeTab.ordinal,
                                     tabs = tabs,
                                     onTabSelected = { idx ->
                                         InboxTab.entries.getOrNull(idx)?.let(viewModel::selectTab)
                                     },
                                     equalWidth = true,
-                                    containerColor = OnvoColor.tertiarySystemFill,
-                                    indicatorColor = OnvoColor.secondarySystemGroupedBackground,
-                                    selectedContentColor = OnvoColor.label,
-                                    unselectedContentColor = OnvoColor.secondaryLabel,
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                                 )
                             }

@@ -49,6 +49,7 @@ import me.onvo.ui.common.LocalAppLocale
 import me.onvo.ui.common.MediaEmbed
 import me.onvo.ui.common.QuotedPostCard
 import me.onvo.ui.common.autoDirection
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.feature.home.canRepost
 import me.onvo.ui.feature.home.isPublic
@@ -244,7 +245,7 @@ internal fun FocusedPost(
                     }
                     if (answer.authorUsername.isNotBlank()) {
                         Text(
-                            text = "@${answer.authorUsername}",
+                            text = ltrHandle(answer.authorUsername),
                             style = OnvoFont.subheadline,
                             color = OnvoColor.secondaryLabel,
                             maxLines = 1,
@@ -545,7 +546,7 @@ internal fun ReplyRow(
                     }
                     if (!isGuest && message.authorUsername.isNotBlank()) {
                         Text(
-                            text = "@${message.authorUsername}",
+                            text = ltrHandle(message.authorUsername),
                             style = OnvoFont.caption1,
                             color = OnvoColor.secondaryLabel,
                             maxLines = 1,
@@ -644,7 +645,7 @@ internal fun PendingReplyRow(
                 )
                 if (!pending.isAnonymous && !viewer.username.isNullOrBlank()) {
                     Text(
-                        text = "@${viewer.username}",
+                        text = ltrHandle(viewer.username),
                         style = OnvoFont.caption1,
                         color = OnvoColor.secondaryLabel,
                         maxLines = 1,

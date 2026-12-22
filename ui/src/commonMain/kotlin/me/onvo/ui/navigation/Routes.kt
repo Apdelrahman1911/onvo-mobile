@@ -126,10 +126,6 @@ data class DirectThread(
 @SerialName("bookmarks")
 data object Bookmarks : OnvoRoute
 
-@Serializable
-@SerialName("my_comments")
-data object MyComments : OnvoRoute
-
 // ─── Settings, Plus & Profile sub-routes ────────────────────────────────────────
 
 @Serializable
@@ -203,24 +199,8 @@ data object SettingsSessions : OnvoRoute
 data object SettingsOgLinkCard : OnvoRoute
 
 @Serializable
-@SerialName("profile_theme")
-data object ProfileTheme : OnvoRoute
-
-@Serializable
-@SerialName("profile_charm")
-data object ProfileCharm : OnvoRoute
-
-@Serializable
-@SerialName("subscription")
-data object Subscription : OnvoRoute
-
-@Serializable
 @SerialName("settings_change_password")
 data object SettingsChangePassword : OnvoRoute
-
-@Serializable
-@SerialName("settings_delete_account")
-data object SettingsDeleteAccount : OnvoRoute
 
 @Serializable
 @SerialName("onvo_link")

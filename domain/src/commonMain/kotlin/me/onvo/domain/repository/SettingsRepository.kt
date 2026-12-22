@@ -207,9 +207,3 @@ interface ThemeRepository {
 
     suspend fun set(theme: ThemePreference)
 }
-
-interface AdsRepository {
-    suspend fun showInterstitial(): EmptyResult<AppError>
-
-    suspend fun showAfterReply(): EmptyResult<AppError>
-}

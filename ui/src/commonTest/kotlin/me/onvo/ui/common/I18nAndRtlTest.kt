@@ -61,6 +61,12 @@ class I18nAndRtlTest {
         assertFalse(isRtlText(""))
     }
 
+    @Test fun ltrHandleIsolatesAtPrefixForRtlLayouts() {
+        assertEquals("\u2066@noah\u2069", ltrHandle("noah"))
+        assertEquals("\u2066@sara_r\u2069", ltrHandle("@sara_r"))
+        assertEquals("", ltrHandle("   "))
+    }
+
     @Test fun iosRadiusAndSpacingScalesMatchSpec() {
         assertEquals(8.dp, OnvoRadius.sm)
         assertEquals(11.dp, OnvoRadius.md)

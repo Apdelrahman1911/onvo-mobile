@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.navigation.AdaptiveTopBar
@@ -103,22 +104,6 @@ fun DiscoverRoot(
         state = state,
         onIntent = viewModel::onIntent,
         modifier = modifier,
-    )
-}
-
-@Deprecated(
-    message = "Replaced by DiscoverRoot",
-    replaceWith = ReplaceWith("DiscoverRoot(onOpenCategory = {}, onOpenProfile = onProfileClicked)"),
-)
-@Composable
-fun SearchRoot(
-    onProfileClicked: (String) -> Unit,
-    viewModel: SearchViewModel = koinViewModel(),
-) {
-    DiscoverRoot(
-        onOpenCategory = {},
-        onOpenProfile = onProfileClicked,
-        viewModel = viewModel,
     )
 }
 
@@ -366,7 +351,7 @@ private fun CategoryTile(
                 .clip(shape)
                 .background(OnvoColor.brand.copy(alpha = 0.09f), shape)
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = OnvoSpacing.md),
+                .padding(horizontal = OnvoSpacing.md, vertical = OnvoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
     ) {
@@ -378,9 +363,9 @@ private fun CategoryTile(
         )
         Text(
             text = tr("topic.${category.slug}"),
-            style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+            style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
             color = OnvoColor.label,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

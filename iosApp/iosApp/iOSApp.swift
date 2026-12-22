@@ -30,7 +30,9 @@ struct iOSApp: App {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
+                    let isDemo = ProcessInfo.processInfo.arguments.contains("--demo") ||
+                        ProcessInfo.processInfo.environment["ONVO_DEMO"] == "1"
+                    if phase == .active && !isDemo {
                         StoreKitBridge.shared.reconcileInBackground()
                     }
                 }

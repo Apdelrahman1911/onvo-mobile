@@ -1,12 +1,73 @@
 package me.onvo.presentation.feature.home
 
 import kotlin.test.*
+import kotlin.time.Instant
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import me.onvo.core.dispatcher.DispatcherProvider
+import me.onvo.core.error.AppError
+import me.onvo.core.result.AppResult
+import me.onvo.domain.common.PageCursor
+import me.onvo.domain.common.PagedResult
 import me.onvo.domain.feature.feed.*
-import me.onvo.presentation.feature.misc.PortFeed
-import me.onvo.presentation.feature.misc.portPost
+import me.onvo.domain.feature.media.UploadedMedia
+import me.onvo.domain.feature.profile.User
+import me.onvo.domain.repository.FeedRepository
+
+private fun qualifiedTestPost(id: String) =
+    Post(
+        id = id,
+        authorId = "author-$id",
+        authorUsername = "user",
+        authorFullname = "User",
+        authorAvatarUrl = null,
+        authorIsVerified = false,
+        createdAt = Instant.fromEpochMilliseconds(0),
+        content = PostContent.Text(id),
+        question = null,
+        repostedBy = null,
+        engagement = PostEngagement(0, 0, 0, 0, 0),
+        viewer = ViewerActions(false, false, false, false),
+        threadId = "thread-$id",
+    )
+
+private class RecordingViewsFeed : FeedRepository {
+    val recordedViews = mutableListOf<List<String>>()
+
+    override suspend fun recordViews(ids: List<String>): AppResult<List<PostViewCount>, AppError> {
+        recordedViews += ids
+        return AppResult.success(ids.map { PostViewCount(it, 1) })
+    }
+
+    override suspend fun fetchTimeline(cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchPost(id: String, threadId: String?) = AppResult.success(qualifiedTestPost(id))
+    override suspend fun fetchThread(rootId: String, threadId: String?) = AppResult.success(PostThread(qualifiedTestPost(rootId)))
+    override suspend fun createPost(content: PostContent, anonymous: Boolean) = AppResult.success(qualifiedTestPost("created"))
+    override suspend fun createPost(
+        content: PostContent,
+        visibility: PostVisibility,
+        attachment: UploadedMedia?,
+        category: PostCategory?,
+    ) = AppResult.success(qualifiedTestPost("created"))
+    override suspend fun quotePost(messageId: String, content: PostContent, attachment: UploadedMedia?) =
+        AppResult.success(qualifiedTestPost("created"))
+    override suspend fun fetchCategoryFeed(category: PostCategory, cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchUserPosts(userId: String, cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchUserReposts(userId: String, cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchUserLikes(userId: String, cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchBookmarks(cursor: PageCursor) = AppResult.success(PagedResult.empty<Post>())
+    override suspend fun fetchPostLikers(postId: String, cursor: PageCursor) = AppResult.success(PagedResult.empty<User>())
+    override suspend fun fetchReposters(messageId: String, cursor: PageCursor) = AppResult.success(PagedResult.empty<User>())
+    override suspend fun deletePost(id: String) = AppResult.success(Unit)
+    override suspend fun undoDelete(id: String) = AppResult.success(Unit)
+    override suspend fun like(id: String) = AppResult.success(Unit)
+    override suspend fun unlike(id: String) = AppResult.success(Unit)
+    override suspend fun repost(id: String) = AppResult.success(Unit)
+    override suspend fun unrepost(id: String) = AppResult.success(Unit)
+    override suspend fun bookmark(id: String) = AppResult.success(Unit)
+    override suspend fun unbookmark(id: String) = AppResult.success(Unit)
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QualifiedPostViewsTest {
@@ -16,9 +77,9 @@ class QualifiedPostViewsTest {
     }
 
     @Test fun fast_scroll_cancels_unearned_views() = runTest {
-        val feed = PortFeed()
+        val feed = RecordingViewsFeed()
         val store = PostInteractionStore(feed, dispatchers(StandardTestDispatcher(testScheduler)))
-        store.seed(listOf(portPost("one")))
+        store.seed(listOf(qualifiedTestPost("one")))
         val tracker = QualifiedPostViews(backgroundScope, feed, store)
         tracker.visible(setOf("one")); runCurrent()
         advanceTimeBy(900); tracker.visible(emptySet())
@@ -28,9 +89,9 @@ class QualifiedPostViewsTest {
     }
 
     @Test fun qualified_posts_batch_once_and_survive_leaving_after_earning() = runTest {
-        val feed = PortFeed()
+        val feed = RecordingViewsFeed()
         val store = PostInteractionStore(feed, dispatchers(StandardTestDispatcher(testScheduler)))
-        store.seed(listOf(portPost("one"), portPost("two")))
+        store.seed(listOf(qualifiedTestPost("one"), qualifiedTestPost("two")))
         val tracker = QualifiedPostViews(backgroundScope, feed, store)
         tracker.visible(setOf("one", "two")); runCurrent()
         advanceTimeBy(1000); runCurrent()
@@ -45,9 +106,9 @@ class QualifiedPostViewsTest {
     }
 
     @Test fun private_content_comments_and_unloaded_ids_never_qualify() = runTest {
-        val feed = PortFeed()
+        val feed = RecordingViewsFeed()
         val store = PostInteractionStore(feed, dispatchers(StandardTestDispatcher(testScheduler)))
-        store.seed(listOf(portPost("private").copy(visibility = PostVisibility.Private), portPost("comment").copy(isRoot = false)))
+        store.seed(listOf(qualifiedTestPost("private").copy(visibility = PostVisibility.Private), qualifiedTestPost("comment").copy(isRoot = false)))
         val tracker = QualifiedPostViews(backgroundScope, feed, store)
         tracker.visible(setOf("private", "comment", "missing")); runCurrent()
         advanceTimeBy(2000); runCurrent()
@@ -56,9 +117,9 @@ class QualifiedPostViewsTest {
     }
 
     @Test fun logout_during_qualification_does_not_write_under_new_session() = runTest {
-        val feed = PortFeed()
+        val feed = RecordingViewsFeed()
         val store = PostInteractionStore(feed, dispatchers(StandardTestDispatcher(testScheduler)))
-        store.seed(listOf(portPost("one")))
+        store.seed(listOf(qualifiedTestPost("one")))
         val tracker = QualifiedPostViews(backgroundScope, feed, store)
         tracker.visible(setOf("one")); runCurrent()
         advanceTimeBy(600); store.clearSession()

@@ -290,7 +290,80 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         else:
             evidence.finish("skipped", "No thread cards rendered (offline/empty timeline)")
 
-    # 5. Phase 5: Switch language to Arabic and verify Arabic script + RTL layout.
+    # 5. Phase 5: Verify secondary iOS flows (DMs, Settings, onvo Plus, Compose).
+    evidence.begin("ios-secondary-flows")
+    if not in_shell:
+        evidence.finish("skipped", "Requires demo/authenticated session")
+    else:
+        visited_flows: list[str] = []
+        # 5a. Inbox -> Direct Messages
+        inbox_tab = find_label_key(ui.nodes(), "tab_inbox", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
+        if inbox_tab:
+            ui.click_node(inbox_tab)
+            time.sleep(0.5)
+            dm_btn = find_label_key(ui.nodes(), "dms", ui.language)
+            if dm_btn:
+                ui.click_node(dm_btn)
+                time.sleep(0.7)
+                ui.capture(evidence, screenshots, "09-dms")
+                visited_flows.append("dms")
+                back_btn = find_label_key(ui.nodes(), "back", ui.language)
+                if back_btn:
+                    ui.click_node(back_btn)
+                    time.sleep(0.4)
+
+        # 5b. Profile -> Menu -> Settings -> onvo Plus
+        profile_tab = find_label_key(ui.nodes(), "tab_profile", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
+        if profile_tab:
+            ui.click_node(profile_tab)
+            time.sleep(0.5)
+            more_btn = find_by_candidates(ui.nodes(), ("more", "menu", "options"))
+            if more_btn:
+                ui.click_node(more_btn)
+                time.sleep(0.5)
+                settings_item = find_by_candidates(ui.nodes(), ("settings",))
+                if settings_item:
+                    ui.click_node(settings_item)
+                    time.sleep(0.7)
+                    ui.capture(evidence, screenshots, "10-settings")
+                    visited_flows.append("settings")
+                    plus_item = find_label_key(ui.nodes(), "premium", ui.language)
+                    if plus_item:
+                        ui.click_node(plus_item)
+                        time.sleep(0.7)
+                        ui.capture(evidence, screenshots, "11-premium")
+                        visited_flows.append("premium")
+                        back_btn = find_label_key(ui.nodes(), "back", ui.language)
+                        if back_btn:
+                            ui.click_node(back_btn)
+                            time.sleep(0.4)
+                    done_btn = find_label_key(ui.nodes(), "done", ui.language) or find_label_key(ui.nodes(), "back", ui.language)
+                    if done_btn:
+                        ui.click_node(done_btn)
+                        time.sleep(0.4)
+
+        # 5c. Timeline -> Compose Sheet
+        timeline_tab = find_label_key(ui.nodes(), "tab_timeline", ui.language, prefer_bottom=True, viewport_height=ui.viewport_height)
+        if timeline_tab:
+            ui.click_node(timeline_tab)
+            time.sleep(0.5)
+            compose_btn = find_label_key(ui.nodes(), "compose", ui.language)
+            if compose_btn:
+                ui.click_node(compose_btn)
+                time.sleep(0.6)
+                ui.capture(evidence, screenshots, "12-compose")
+                visited_flows.append("compose")
+                cancel_btn = find_label_key(ui.nodes(), "cancel", ui.language) or find_label_key(ui.nodes(), "back", ui.language)
+                if cancel_btn:
+                    ui.click_node(cancel_btn)
+                    time.sleep(0.4)
+
+        if visited_flows:
+            evidence.finish("pass", f"flows={','.join(visited_flows)}")
+        else:
+            evidence.finish("fail", "Could not open any secondary iOS flow")
+
+    # 6. Phase 6: Switch language to Arabic and verify Arabic script + RTL layout.
     evidence.begin("arabic-rtl")
     switched = False
     nodes = ui.nodes()

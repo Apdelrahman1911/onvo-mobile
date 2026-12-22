@@ -68,6 +68,7 @@ import me.onvo.ui.common.ObserveAsEvents
 import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.VideoPlayerSurface
 import me.onvo.ui.common.autoDirection
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.resolve
 import me.onvo.ui.common.tr
 import me.onvo.ui.image.OnvoAsyncImage
@@ -101,7 +102,7 @@ fun DirectThreadRoot(
     val listState = rememberLazyListState()
 
     val resolvedUsername = state.peerUsername.ifBlank { username.orEmpty() }
-    val title = if (resolvedUsername.isNotBlank()) "@$resolvedUsername" else tr("dm.title")
+    val title = if (resolvedUsername.isNotBlank()) ltrHandle(resolvedUsername) else tr("dm.title")
     val backLabel = tr("common.back")
     val refreshLabel = tr("dm.refresh")
     val profileLabel = tr("dm.openProfile")

@@ -38,6 +38,7 @@ import me.onvo.presentation.feature.settings.OgLinkCardViewModel
 import me.onvo.ui.common.Avatar
 import me.onvo.ui.common.ObserveAsEvents
 import me.onvo.ui.common.ToastCenter
+import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
 import me.onvo.ui.theme.OnvoColor
@@ -79,7 +80,7 @@ fun OgLinkCardRoot(
         OgColorHex.parseArgbLong(state.accentHex)?.let(::Color) ?: OnvoColor.brand
     val displayName =
         status?.user?.displayName?.takeIf { it.isNotBlank() }
-            ?: status?.user?.username?.let { "@$it" }
+            ?: status?.user?.username?.let(::ltrHandle)
             ?: "onvo"
 
     SettingsScaffold(

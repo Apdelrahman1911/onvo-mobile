@@ -58,7 +58,6 @@ import me.onvo.ui.feature.messages.InboxRoot
 import me.onvo.ui.feature.notifications.NotificationsRoot
 import me.onvo.ui.feature.premium.PremiumRoot
 import me.onvo.ui.feature.profile.FollowList
-import me.onvo.ui.feature.profile.MyCommentsRoot
 import me.onvo.ui.feature.profile.ProfileRoot
 import me.onvo.ui.feature.qr.OnvoLinkRoot
 import me.onvo.ui.feature.search.CategoryFeedRoot
@@ -332,7 +331,6 @@ private fun SignedInShell(
                                 entry<DirectMessages> { render(it) }
                                 entry<DirectThread> { render(it) }
                                 entry<Bookmarks> { render(it) }
-                                entry<MyComments> { render(it) }
                                 entry<Settings> { render(it) }
                                 entry<SettingsEditProfile> { render(it) }
                                 entry<SettingsAccount> { render(it) }
@@ -349,11 +347,7 @@ private fun SignedInShell(
                                 entry<SettingsAutoArchive> { render(it) }
                                 entry<SettingsSessions> { render(it) }
                                 entry<SettingsOgLinkCard> { render(it) }
-                                entry<ProfileTheme> { render(it) }
-                                entry<ProfileCharm> { render(it) }
-                                entry<Subscription> { render(it) }
                                 entry<SettingsChangePassword> { render(it) }
-                                entry<SettingsDeleteAccount> { render(it) }
                                 entry<OnvoLink> { render(it) }
                                 entry<Followers> { render(it) }
                                 entry<Premium>(metadata = modalEnterTransition) { render(it) }
@@ -453,6 +447,7 @@ private fun SignedInShell(
                 displayName = story.authorFullname.ifBlank { story.authorUsername },
                 username = story.authorUsername,
                 bodyText = story.caption,
+                guestAvatarUrl = status?.guestAvatarUrl,
                 plusActive = status?.user?.plusActive == true,
                 onOpenPremium = {
                     shareStory = null
@@ -593,13 +588,6 @@ private fun RenderShellRoute(
                 onOpenThread = { postId, messageId -> push(Thread(postId = postId, messageId = messageId)) },
                 onOpenProfile = { handle -> push(Profile(username = handle)) },
             )
-        MyComments ->
-            MyCommentsRoot(
-                onBack = pop,
-                onConversation = { messageId, threadId ->
-                    push(Thread(postId = threadId ?: messageId, messageId = messageId))
-                },
-            )
         Settings ->
             SettingsRoot(
                 onNavigateProfile = { push(SettingsEditProfile) },
@@ -619,9 +607,9 @@ private fun RenderShellRoute(
         SettingsAccount ->
             YourAccountRoot(
                 onBack = pop,
-                onNavigateUsername = { push(SettingsUsername()) },
-                onNavigateEmail = { push(SettingsEmail()) },
-                onNavigatePhone = { push(SettingsPhone()) },
+                onNavigateUsername = { push(SettingsUsername(initial = it)) },
+                onNavigateEmail = { push(SettingsEmail(initial = it)) },
+                onNavigatePhone = { push(SettingsPhone(initial = it)) },
                 onNavigatePassword = { push(SettingsChangePassword) },
                 onSignedOut = onSignOut,
             )
@@ -648,15 +636,9 @@ private fun RenderShellRoute(
                 onBack = pop,
                 onOpenPremium = { push(Premium) },
             )
-        ProfileTheme,
-        ProfileCharm,
-        -> ProfileEditRoot(onBack = pop)
         SettingsChangePassword -> PasswordEditRoot(onBack = pop)
-        SettingsDeleteAccount -> YourAccountRoot(onBack = pop, onSignedOut = onSignOut)
         OnvoLink -> OnvoLinkRoot(onBack = pop)
-        Premium,
-        Subscription,
-        ->
+        Premium ->
             PremiumRoot(
                 onBack = pop,
                 onOpenOgLinkCard = { push(SettingsOgLinkCard) },
@@ -732,7 +714,6 @@ private fun isModalRoute(route: OnvoRoute): Boolean =
         is StoryDeepLink,
         AddStory,
         Premium,
-        Subscription,
         is Browser,
         is Report,
         -> true

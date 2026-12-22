@@ -102,7 +102,7 @@ fun UserRow(
                     }
                 }
                 Text(
-                    text = "@$username",
+                    text = ltrHandle(username),
                     style = OnvoFont.caption1,
                     color = OnvoColor.secondaryLabel,
                     maxLines = 1,

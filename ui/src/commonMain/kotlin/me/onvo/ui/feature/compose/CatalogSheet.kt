@@ -25,7 +25,7 @@ import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.nativra.ui.search.AdaptiveSearchBar
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
+import me.onvo.ui.theme.OnvoSegmentedControl
 import me.onvo.domain.repository.CatalogItem
 import me.onvo.domain.repository.CatalogKind
 import me.onvo.presentation.feature.compose.CatalogSearchContract
@@ -84,7 +84,7 @@ fun CatalogSheet(
                 .padding(top = OnvoSpacing.md),
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         ) {
-            AdaptiveTabRow(
+            OnvoSegmentedControl(
                 selectedTabIndex = selectedIndex,
                 tabs = tabs,
                 onTabSelected = { idx ->

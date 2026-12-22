@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -33,14 +32,12 @@ import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -74,16 +71,6 @@ import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoRadius
 import me.onvo.ui.theme.OnvoSpacing
 import me.onvo.ui.theme.pressScale
-import org.jetbrains.compose.resources.DrawableResource
-
-// Retained for backwards compatibility with composeApp/App.kt until shell cleans up legacy icons.
-data class NotificationIcons(
-    val newFollower: DrawableResource,
-    val intoUser: DrawableResource,
-    val emptyStateRingtone: DrawableResource? = null,
-)
-
-val LocalNotificationIcons = staticCompositionLocalOf<NotificationIcons?> { null }
 
 /**
  * Single notification card mirroring iOS `NotificationsView.rowContent`:
@@ -227,31 +214,18 @@ fun NotificationItem(
                             .clip(RoundedCornerShape(9.dp)),
                     )
                 }
+            }
 
-                if (hasActions) {
-                    Box {
-                        IconButton(
-                            onClick = { menuExpanded = true },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreHoriz,
-                                contentDescription = tr("common.more"),
-                                tint = OnvoColor.secondaryLabel,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        NotificationActionsMenu(
-                            expanded = menuExpanded,
-                            onDismiss = { menuExpanded = false },
-                            notification = notification,
-                            onMute = onMute,
-                            onMuteActor = onMuteActor,
-                            onTurnOff = onTurnOff,
-                            onRemove = onRemove,
-                        )
-                    }
-                }
+            if (hasActions) {
+                NotificationActionsMenu(
+                    expanded = menuExpanded,
+                    onDismiss = { menuExpanded = false },
+                    notification = notification,
+                    onMute = onMute,
+                    onMuteActor = onMuteActor,
+                    onTurnOff = onTurnOff,
+                    onRemove = onRemove,
+                )
             }
 
             if (!available) {

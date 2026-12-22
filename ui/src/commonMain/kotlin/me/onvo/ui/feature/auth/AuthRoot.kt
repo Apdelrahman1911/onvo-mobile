@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -799,7 +800,7 @@ private fun GlassTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = OnvoFont.body.copy(color = OnvoColor.primary),
+            textStyle = OnvoFont.callout.copy(color = OnvoColor.primary),
             cursorBrush = SolidColor(OnvoColor.primary),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -812,9 +813,10 @@ private fun GlassTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = OnvoFont.body,
+                            style = OnvoFont.subheadline,
                             color = OnvoColor.placeholderText,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     innerTextField()

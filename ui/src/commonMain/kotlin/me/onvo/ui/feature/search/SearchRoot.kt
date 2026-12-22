@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -128,23 +129,18 @@ private fun DiscoverScreen(
                     onClick = { keyboard?.hide() },
                 ),
     ) {
-        AdaptiveTopBar(
-            title = {
-                Text(
-                    text = title,
-                    style = OnvoFont.headline,
-                    color = OnvoColor.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = OnvoColor.systemBackground,
-                    titleContentColor = OnvoColor.label,
-                ),
-            iosTitle = title,
-            iosConfiguration = UIKitNavigationBarConfiguration(prefersLargeTitles = true),
+        Text(
+            text = title,
+            style = OnvoFont.largeTitle.copy(fontWeight = FontWeight.Bold),
+            color = OnvoColor.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = OnvoSpacing.lg)
+                    .padding(top = OnvoSpacing.md, bottom = OnvoSpacing.xs),
         )
 
         AdaptiveSearchBar(

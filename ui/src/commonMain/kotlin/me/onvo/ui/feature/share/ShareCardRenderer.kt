@@ -27,6 +27,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.onvo.platform.system.GallerySaver
 import me.onvo.platform.system.ShareSheet as PlatformShareSheet
 import me.onvo.presentation.feature.share.ShareCardCacheKey
@@ -118,7 +119,7 @@ fun rememberRenderedShareCard(
         withFrameNanos { }
         withFrameNanos { }
         val bitmap = try {
-            graphicsLayer.toImageBitmap()
+            withTimeoutOrNull(4_000L) { graphicsLayer.toImageBitmap() }
         } catch (_: Throwable) {
             null
         }

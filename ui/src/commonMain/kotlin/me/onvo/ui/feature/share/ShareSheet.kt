@@ -67,6 +67,7 @@ import me.onvo.presentation.feature.share.ShareCardExportPolicy
 import me.onvo.presentation.feature.share.ShareCardGateResult
 import me.onvo.presentation.feature.share.ShareLinkIntents
 import me.onvo.presentation.feature.share.ShareSocialTarget
+import me.onvo.ui.common.LocalAppLocale
 import me.onvo.ui.common.SocialBrand
 import me.onvo.ui.common.autoDirection
 import me.onvo.ui.common.tr
@@ -188,11 +189,22 @@ fun ShareSheet(
         )
     }
 
-    // Only invoke offscreen 1080×1920 rasterization while Card mode is active.
-    val renderedCard = if (mode == ShareSheetMode.Card) {
+    val locale = LocalAppLocale.current
+    var pendingExportAction by remember { mutableStateOf<(suspend (ByteArray) -> Unit)?>(null) }
+
+    // Invoke offscreen 1080×1920 rasterization strictly on demand when an export action is tapped;
+    // CardLivePreview renders the live WYSIWYG Compose ShareCardView directly with zero readback stall.
+    val renderedCard = if (mode == ShareSheetMode.Card && pendingExportAction != null) {
         rememberRenderedShareCard(template = template, data = cardData)
     } else {
         null
+    }
+
+    LaunchedEffect(renderedCard, pendingExportAction) {
+        val png = renderedCard?.pngBytes ?: return@LaunchedEffect
+        val action = pendingExportAction ?: return@LaunchedEffect
+        pendingExportAction = null
+        action(png)
     }
 
     val exportFileName = remember(resolvedUsername, template) {
@@ -200,7 +212,6 @@ fun ShareSheet(
     }
 
     fun runGatedCardAction(action: suspend (ByteArray) -> Unit) {
-        val png = renderedCard?.pngBytes ?: return
         scope.launch {
             val decision = exportPolicy.authorizeExport(
                 templateId = template.rawValue,
@@ -209,7 +220,16 @@ fun ShareSheet(
             )
             when (decision) {
                 ShareCardGateResult.RequiresPlus -> onOpenPremium()
-                ShareCardGateResult.Allowed -> action(png)
+                ShareCardGateResult.Allowed -> {
+                    val cached = ShareCardRenderCache.get(
+                        cardData.toCacheKey(template = template, localeCode = locale.code),
+                    )
+                    if (cached != null) {
+                        action(cached.pngBytes)
+                    } else {
+                        pendingExportAction = action
+                    }
+                }
             }
         }
     }
@@ -413,7 +433,7 @@ private fun CardModeSection(
     onSaveImage: () -> Unit,
     onMoreApps: () -> Unit,
 ) {
-    val actionsEnabled = renderedCard != null
+    val actionsEnabled = true
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,

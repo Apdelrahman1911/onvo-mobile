@@ -186,7 +186,7 @@ def _dismiss_ios_system_alert_if_present(ui: UI, nodes: list[dict]) -> bool:
         return False
     btn = find_by_candidates(
         nodes,
-        ("Don’t Allow", "Don't Allow", "Ask App Not to Track", "Allow"),
+        ("Ask App Not to Track", "Don’t Allow", "Don't Allow", "Allow"),
         roles={"button"},
     )
     if btn:
@@ -194,6 +194,18 @@ def _dismiss_ios_system_alert_if_present(ui: UI, nodes: list[dict]) -> bool:
         ui.click_node(btn)
         return True
     return False
+
+
+def _drain_ios_system_alerts(ui: UI, max_rounds: int = 4) -> None:
+    """Dismiss any chained iOS system alerts (Notification -> 500ms -> ATT) cleanly."""
+    if row() != "ios":
+        return
+    for _ in range(max_rounds):
+        nodes = ui.nodes()
+        if _dismiss_ios_system_alert_if_present(ui, nodes):
+            time.sleep(1.1)
+            continue
+        break
 
 
 def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_fn=relaunch_demo) -> None:
@@ -204,6 +216,7 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
 
     def _auth_or_shell_predicate(ns: list[dict]):
         if _dismiss_ios_system_alert_if_present(ui, ns):
+            time.sleep(1.0)
             return None
         return (
             find_label_key(ns, "auth_markers", "en")
@@ -215,6 +228,10 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
         ui.capture(evidence, screenshots, "00-launch-failure")
         evidence.finish("fail", "Neither auth screen nor tab shell rendered within 60s")
         raise RuntimeError("Auth screen did not render")
+    # Wait briefly in case the chained ATT alert (500ms after Notifications alert) appears on iOS.
+    if row() == "ios":
+        time.sleep(0.9)
+        _drain_ios_system_alerts(ui)
     ui.capture(evidence, screenshots, "01-auth")
     evidence.finish("pass")
 
@@ -232,8 +249,10 @@ def exercise(client, evidence, screenshots: Path, diag: list[str], *, relaunch_f
                 entry_mode = "in-app-demo"
     if not in_shell and demo_enabled():
         if relaunch_fn(ui, screen="timeline"):
+            _drain_ios_system_alerts(ui)
             in_shell = bool(ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height), timeout=35.0))
             if in_shell:
+                _drain_ios_system_alerts(ui)
                 entry_mode = "demo-launch-flag"
             else:
                 ui.diag.append("demo_relaunch_no_tab_shell")

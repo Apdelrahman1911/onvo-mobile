@@ -56,15 +56,45 @@ enum class OnvoTab(
 }
 
 /**
- * Native 5-tab bar backed by Nativra [AdaptiveNavigationBar]:
- * - **iOS**: real UIKit `UITabBar` (Liquid Glass automatically on iOS 26+) + [PlatformTabBarOverlay]
- *   for Inbox/Notifications badge pills and the full-color 28 pt circular Profile avatar.
- * - **Android / Desktop**: Material 3 `NavigationBar` with `BadgedBox` badges and 28 dp circular
- *   Profile avatar.
+ * Native 5-tab bar matching shipping `apps/ios/Sources/Features/Shell/AppShell.swift`:
+ * - **iOS**: native UIKit `UITabBar` (Liquid Glass automatically on iOS 26+) with native
+ *   `UITabBarItem.badgeValue` on Inbox & Notifications and a full-color 28 pt circular avatar
+ *   `UIImage` (`alwaysOriginal`) on Profile (with `person.crop.circle` SF Symbol fallback).
+ * - **Android / Desktop**: Nativra [AdaptiveNavigationBar] Material 3 `NavigationBar` with
+ *   `BadgedBox` badges and 28 dp circular Profile avatar.
  */
-@OptIn(ExperimentalNativraUiApi::class)
 @Composable
 fun OnvoBottomTabBar(
+    activeTab: OnvoTab,
+    inboxBadge: Int,
+    notificationBadge: Int,
+    avatarUrl: String?,
+    onSelectTab: (OnvoTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlatformOnvoBottomTabBar(
+        activeTab = activeTab,
+        inboxBadge = inboxBadge,
+        notificationBadge = notificationBadge,
+        avatarUrl = avatarUrl,
+        onSelectTab = onSelectTab,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal expect fun PlatformOnvoBottomTabBar(
+    activeTab: OnvoTab,
+    inboxBadge: Int,
+    notificationBadge: Int,
+    avatarUrl: String?,
+    onSelectTab: (OnvoTab) -> Unit,
+    modifier: Modifier,
+)
+
+@OptIn(ExperimentalNativraUiApi::class)
+@Composable
+internal fun MaterialOnvoBottomTabBar(
     activeTab: OnvoTab,
     inboxBadge: Int,
     notificationBadge: Int,
@@ -103,122 +133,112 @@ fun OnvoBottomTabBar(
             ),
             UIKitUITabBarItem(
                 title = profileLabel,
-                image = if (hasAvatar) null else UIKitImage.SystemName("person.crop.circle"),
-                selectedImage = if (hasAvatar) null else UIKitImage.SystemName("person.crop.circle.fill"),
+                image = UIKitImage.SystemName("person.crop.circle"),
+                selectedImage = UIKitImage.SystemName("person.crop.circle.fill"),
             ),
         )
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        AdaptiveNavigationBar(
-            containerColor = OnvoColor.systemBackground,
-            contentColor = OnvoColor.label,
-            iosItems = iosItems,
-            iosSelectedIndex = OnvoTab.entries.indexOf(activeTab),
-            iosOnItemSelected = { index ->
-                OnvoTab.entries.getOrNull(index)?.let(onSelectTab)
-            },
-            iosConfiguration =
-                UIKitTabBarConfiguration(
-                    selectedItemColor = OnvoColor.label,
-                    isTranslucent = true,
-                ),
-        ) {
-            OnvoTab.entries.forEach { tab ->
-                val selected = tab == activeTab
-                val label =
-                    when (tab) {
-                        OnvoTab.Timeline -> timelineLabel
-                        OnvoTab.Discover -> discoverLabel
-                        OnvoTab.Inbox -> inboxLabel
-                        OnvoTab.Notifications -> notificationsLabel
-                        OnvoTab.Profile -> profileLabel
-                    }
-                val badgeCount =
-                    when (tab) {
-                        OnvoTab.Inbox -> inboxBadge
-                        OnvoTab.Notifications -> notificationBadge
-                        else -> 0
-                    }
+    AdaptiveNavigationBar(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = OnvoColor.systemBackground,
+        contentColor = OnvoColor.label,
+        iosItems = iosItems,
+        iosSelectedIndex = OnvoTab.entries.indexOf(activeTab),
+        iosOnItemSelected = { index ->
+            OnvoTab.entries.getOrNull(index)?.let(onSelectTab)
+        },
+        iosConfiguration =
+            UIKitTabBarConfiguration(
+                selectedItemColor = OnvoColor.label,
+                isTranslucent = true,
+            ),
+    ) {
+        OnvoTab.entries.forEach { tab ->
+            val selected = tab == activeTab
+            val label =
+                when (tab) {
+                    OnvoTab.Timeline -> timelineLabel
+                    OnvoTab.Discover -> discoverLabel
+                    OnvoTab.Inbox -> inboxLabel
+                    OnvoTab.Notifications -> notificationsLabel
+                    OnvoTab.Profile -> profileLabel
+                }
+            val badgeCount =
+                when (tab) {
+                    OnvoTab.Inbox -> inboxBadge
+                    OnvoTab.Notifications -> notificationBadge
+                    else -> 0
+                }
 
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    colors =
-                        NavigationBarItemDefaults.colors(
-                            selectedIconColor = OnvoColor.label,
-                            selectedTextColor = OnvoColor.label,
-                            unselectedIconColor = OnvoColor.secondaryLabel,
-                            unselectedTextColor = OnvoColor.secondaryLabel,
-                            indicatorColor = Color.Transparent,
-                        ),
-                    label = {
-                        Text(
-                            text = label,
-                            style = OnvoFont.caption2.copy(fontSize = 10.sp, letterSpacing = 0.sp),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    icon = {
-                        val iconContent: @Composable () -> Unit = {
-                            if (tab == OnvoTab.Profile && hasAvatar) {
-                                ProfileTabAvatar(
-                                    avatarUrl = avatarUrl,
-                                    contentDescription = label,
-                                    selected = selected,
-                                )
-                            } else {
-                                val vector =
-                                    when (tab) {
-                                        OnvoTab.Timeline ->
-                                            if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-                                        OnvoTab.Discover ->
-                                            if (selected) Icons.Rounded.Explore else Icons.Outlined.Explore
-                                        OnvoTab.Inbox ->
-                                            if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
-                                        OnvoTab.Notifications ->
-                                            if (selected) Icons.Rounded.Notifications else Icons.Outlined.Notifications
-                                        OnvoTab.Profile ->
-                                            if (selected) Icons.Rounded.AccountCircle else Icons.Outlined.AccountCircle
-                                    }
-                                Icon(
-                                    imageVector = vector,
-                                    contentDescription = label,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-
-                        if (badgeCount > 0) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(
-                                        containerColor = OnvoColor.red,
-                                        contentColor = Color.White,
-                                    ) {
-                                        Text(formatBadgeCount(badgeCount))
-                                    }
-                                },
-                            ) {
-                                iconContent()
-                            }
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                colors =
+                    NavigationBarItemDefaults.colors(
+                        selectedIconColor = OnvoColor.label,
+                        selectedTextColor = OnvoColor.label,
+                        unselectedIconColor = OnvoColor.secondaryLabel,
+                        unselectedTextColor = OnvoColor.secondaryLabel,
+                        indicatorColor = Color.Transparent,
+                    ),
+                label = {
+                    Text(
+                        text = label,
+                        style = OnvoFont.caption2.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                icon = {
+                    val iconContent: @Composable () -> Unit = {
+                        if (tab == OnvoTab.Profile && hasAvatar) {
+                            ProfileTabAvatar(
+                                avatarUrl = avatarUrl,
+                                contentDescription = label,
+                                selected = selected,
+                            )
                         } else {
+                            val vector =
+                                when (tab) {
+                                    OnvoTab.Timeline ->
+                                        if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                                    OnvoTab.Discover ->
+                                        if (selected) Icons.Rounded.Explore else Icons.Outlined.Explore
+                                    OnvoTab.Inbox ->
+                                        if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                                    OnvoTab.Notifications ->
+                                        if (selected) Icons.Rounded.Notifications else Icons.Outlined.Notifications
+                                    OnvoTab.Profile ->
+                                        if (selected) Icons.Rounded.AccountCircle else Icons.Outlined.AccountCircle
+                                }
+                            Icon(
+                                imageVector = vector,
+                                contentDescription = label,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+
+                    if (badgeCount > 0) {
+                        BadgedBox(
+                            badge = {
+                                Badge(
+                                    containerColor = OnvoColor.red,
+                                    contentColor = Color.White,
+                                ) {
+                                    Text(formatBadgeCount(badgeCount))
+                                }
+                            },
+                        ) {
                             iconContent()
                         }
-                    },
-                )
-            }
+                    } else {
+                        iconContent()
+                    }
+                },
+            )
         }
-
-        PlatformTabBarOverlay(
-            inboxBadge = inboxBadge,
-            notificationBadge = notificationBadge,
-            avatarUrl = avatarUrl,
-            profileSelected = activeTab == OnvoTab.Profile,
-            profileContentDescription = profileLabel,
-            modifier = Modifier.matchParentSize(),
-        )
     }
 }
 

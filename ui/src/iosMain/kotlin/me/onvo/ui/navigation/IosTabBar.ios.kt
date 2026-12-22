@@ -27,13 +27,16 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.objcPtr
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import me.onvo.ui.common.tr
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.usesNativeLiquidGlass
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.NSData
 import platform.Foundation.NSURL
-import platform.Foundation.NSURLSession
+import platform.Foundation.dataWithContentsOfURL
 import platform.UIKit.UIBezierPath
 import platform.UIKit.UIColor
 import platform.UIKit.UIGraphicsImageRenderer
@@ -51,8 +54,6 @@ import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIView
 import platform.UIKit.setAccessibilityLabel
 import platform.darwin.NSObject
-import platform.darwin.dispatch_async
-import platform.darwin.dispatch_get_main_queue
 import kotlin.math.abs
 
 private const val TAB_AVATAR_SIDE_PT = 28.0
@@ -104,17 +105,12 @@ internal actual fun PlatformOnvoBottomTabBar(
             profileAvatarImage = null
             return@LaunchedEffect
         }
-        val task =
-            NSURLSession.sharedSession.dataTaskWithURL(url) { data, _, _ ->
-                val circular =
-                    data
-                        ?.let { UIImage.imageWithData(it) }
-                        ?.let { renderCircularTabIcon(it, TAB_AVATAR_SIDE_PT) }
-                dispatch_async(dispatch_get_main_queue()) {
-                    profileAvatarImage = circular
-                }
+        profileAvatarImage =
+            withContext(Dispatchers.Default) {
+                NSData.dataWithContentsOfURL(url)
+                    ?.let { UIImage.imageWithData(it) }
+                    ?.let { renderCircularTabIcon(it, TAB_AVATAR_SIDE_PT) }
             }
-        task.resume()
     }
 
     val tabBar = remember { createConfiguredTabBar() }

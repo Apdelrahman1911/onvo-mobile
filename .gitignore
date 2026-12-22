@@ -40,3 +40,6 @@ Thumbs.db
 # Local phone verification artifacts and compiler logs
 artifacts/
 *.log
+
+__pycache__/
+*.py[cod]

@@ -25,6 +25,10 @@ on:
         description: Skip pre-run live QA reset (if already reset externally)
         required: false
         default: "false"
+      run_teardown:
+        description: Run live QA teardown after E2E completes to clean up temporary test mutations
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -205,6 +209,15 @@ jobs:
             ${{ env.ONVO_WORK }}/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Run post-E2E live QA teardown (optional)
+        if: always() && env.ONVO_E2E_MODE == 'live' && inputs.run_teardown == 'true'
+        env:
+          ONVO_E2E_IDENTIFIER: ${{ secrets.ONVO_E2E_IDENTIFIER }}
+          ONVO_E2E_PASSWORD: ${{ secrets.ONVO_E2E_PASSWORD }}
+          ONVO_E2E_PEER_IDENTIFIER: ${{ secrets.ONVO_E2E_PEER_IDENTIFIER }}
+          ONVO_E2E_PEER_PASSWORD: ${{ secrets.ONVO_E2E_PEER_PASSWORD }}
+        run: python3 -m e2e.seed_live teardown
 
       - name: Stop emulator and scrub secrets
         if: always()

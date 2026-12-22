@@ -79,6 +79,14 @@ def _is_tab_shell_visible(nodes: list[dict], viewport_height: int, lang: str = "
     return found >= 3
 
 
+def _viewport(ui) -> tuple[int, int]:
+    vp = ui.last_snapshot.get("viewport") or {}
+    default_w, default_h = (320, 640) if row() == "android" else (402, 874)
+    vw = int(vp.get("width") or default_w)
+    vh = int(vp.get("height") or default_h)
+    return max(200, vw), max(400, vh)
+
+
 def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
     nodes = ui.nodes()
     node = find_label_key(nodes, key, lang, prefer_bottom=True, viewport_height=ui.viewport_height)
@@ -92,9 +100,7 @@ def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
         order = list(reversed(order))
     if key in order:
         idx = order.index(key)
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         cx = int(vw * (idx + 0.5) / 5.0)
         cy = int(vh - 46)
         ui.diag.append(f"tab_fallback_tap={key} ({cx},{cy})")
@@ -118,9 +124,7 @@ def _swipe(ui, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 350) -> No
 
 
 def _pull_to_refresh(ui) -> None:
-    vp = ui.last_snapshot.get("viewport") or {}
-    vw = int(vp.get("width") or 402)
-    vh = int(vp.get("height") or 874)
+    vw, vh = _viewport(ui)
     _swipe(ui, vw // 2, int(vh * 0.48), vw // 2, int(vh * 0.80), duration_ms=420)
     time.sleep(1.5)
 
@@ -148,9 +152,7 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
                 time.sleep(1.0)
                 break
         else:
-            vp = ui.last_snapshot.get("viewport") or {}
-            vw = int(vp.get("width") or 402)
-            vh = int(vp.get("height") or 874)
+            vw, vh = _viewport(ui)
             # First try top-leading back circle, then swipe down sheet
             ui.cmd("pointer.click", x=36, y=92)
             time.sleep(0.8)
@@ -214,9 +216,7 @@ def _open_appearance_sheet(ui, lang: str = "en") -> bool:
     btn = find_label_key(nodes, "appearance", lang)
     if not btn:
         # Top-trailing icon button on Timeline nav bar (slider.horizontal.3; sits at y~225 under VerifyEmailBanner)
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         top_btns = [
             n
             for n in nodes
@@ -313,9 +313,7 @@ def _open_settings_from_profile(ui, lang: str = "en") -> bool:
     # 2. Overflow ellipsis menu in Profile top-trailing toolbar (Swift & KMP parity)
     menu_btn = find_label_key(nodes, "profile_menu", lang)
     if not menu_btn:
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         top_btns = [
             n
             for n in nodes
@@ -429,9 +427,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "04-auth-signup-mode")
             signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
             if not signin_switch:
-                vp = ui.last_snapshot.get("viewport") or {}
-                vw = int(vp.get("width") or 402)
-                vh = int(vp.get("height") or 874)
+                vw, vh = _viewport(ui)
                 _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=320)
                 signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
             if signin_switch:
@@ -439,9 +435,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 time.sleep(settle)
             # Scroll back up on compact Android viewports so login fields & Sign in are visible
             if not find_label_key(ui.nodes(), "sign_in_submit", "en"):
-                vp = ui.last_snapshot.get("viewport") or {}
-                vw = int(vp.get("width") or 402)
-                vh = int(vp.get("height") or 874)
+                vw, vh = _viewport(ui)
                 _swipe(ui, vw // 2, int(vh * 0.30), vw // 2, int(vh * 0.78), duration_ms=320)
 
         # 1c. Invalid credentials error UI
@@ -539,9 +533,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if compose_btn:
         ui.click_node(compose_btn)
     else:
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         ui.cmd("pointer.click", x=vw - 46, y=vh - 134)
     composer_ready = ui.wait_for_any(
         lambda ns: find_label_key(ns, "cancel", "en") or find_by_candidates(ns, ("new post", "share something")),
@@ -549,9 +541,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     )
     if not composer_ready:
         # Retry tapping bottom-trailing FAB center directly (handles SwiftUI overlay hit-testing)
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         ui.cmd("pointer.click", x=vw - 46, y=vh - 134)
         ui.wait_for_any(
             lambda ns: find_label_key(ns, "cancel", "en") or find_by_candidates(ns, ("new post", "share something")),
@@ -612,9 +602,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     _tap_tab(ui, "tab_timeline", "en", settle=1.2)
     # Tap the first OTHER user's story avatar ring in StoriesRow (avoid "Your story" add-story sheet)
     t_nodes = ui.nodes()
-    vp = ui.last_snapshot.get("viewport") or {}
-    vw = int(vp.get("width") or 402)
-    vh = int(vp.get("height") or 874)
+    vw, vh = _viewport(ui)
     story_hit = find_by_candidates(
         t_nodes,
         ("onvo qa peer", peer_handle, "atma_4", "_derogatory", "vya"),
@@ -712,9 +700,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     # Open DM Conversations list (top-trailing paperplane button on Inbox, NEVER top-leading gear!)
     inbox_nodes = ui.nodes()
-    vp = ui.last_snapshot.get("viewport") or {}
-    vw = int(vp.get("width") or 402)
-    vh = int(vp.get("height") or 874)
+    vw, vh = _viewport(ui)
     top_right_dm = [
         n
         for n in inbox_nodes
@@ -813,9 +799,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "35-settings-safety")
             bw_row = find_label_key(ui.nodes(), "blocked_words", "en")
             if not bw_row:
-                vp = ui.last_snapshot.get("viewport") or {}
-                vw = int(vp.get("width") or 402)
-                vh = int(vp.get("height") or 874)
+                vw, vh = _viewport(ui)
                 _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
                 bw_row = find_label_key(ui.nodes(), "blocked_words", "en")
             if bw_row:
@@ -828,9 +812,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         # 8c. Scroll down Settings -> onvo Plus paywall (verifies StoreKit 2 graceful handling with 0 crashes)
         plus_row = find_label_key(ui.nodes(), "premium", "en")
         if not plus_row:
-            vp = ui.last_snapshot.get("viewport") or {}
-            vw = int(vp.get("width") or 402)
-            vh = int(vp.get("height") or 874)
+            vw, vh = _viewport(ui)
             _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
             plus_row = find_label_key(ui.nodes(), "premium", "en")
         if plus_row:
@@ -901,9 +883,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     # 8g. Sign out back to Auth
     if _open_settings_from_profile(ui, "en"):
         # Scroll to bottom of Settings to reveal Sign Out
-        vp = ui.last_snapshot.get("viewport") or {}
-        vw = int(vp.get("width") or 402)
-        vh = int(vp.get("height") or 874)
+        vw, vh = _viewport(ui)
         _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=350)
         so_btn = find_label_key(ui.nodes(), "sign_out", "en")
         if so_btn:

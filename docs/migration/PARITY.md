@@ -224,3 +224,20 @@ Tracks 1:1 migration of all **133 Swift files** under `ONVO-me/onvo@4f94027a:app
 | 27 | `SenderInfoSheet` ignores `lat`/`lng`/`precise` & swallows errors | `core-data` / `feature-messaging` | `[x]` PR #10, #32 |
 | 28 | Zero composer char limits; offline bootstrap treated as signed-out; unused `accessExpiry`; logout skips FCM delete | `feature-feed` / `core-data` / `platform-ios` | `[x]` PR #20, #25, #27 |
 | 29 | `RelativeTime.short()` is English-only | `core-data` | `[x]` PR #8 |
+
+---
+
+## Live 3-Runner Production Parity Verification (`DemoMode` OFF)
+
+Verified live against production `https://api.onvo.me/v3` on `ubuntu-24.04` runners using the exact same dedicated QA primary (`onvo_qa_9052cd`) and peer (`onvo_peer_9052cd`) accounts across **3 independent runners**:
+
+- **Runner A (`swift-ios-ref`):** Private `Apdelrahman1911/onvo-apple-inputs-staging` running 100% untouched production `ONVO-me/onvo` → `apps/ios/Sources/` (133 Swift files) via `darwinkit v1.1.10` + `xtool` + `x86sim` (`iPhone 17 Pro`) + `ui-test-actions v5.7.2` — **PASS 8/8 domains, 0 crashes, `rtl_verified: true`** (runs `51163655561` & `51171032852`).
+- **Runner B (`kmp-ios`):** `ONVO-me/onvo-mobile` (`iosApp`) via `darwinkit v1.1.10` + `xtool` + `x86sim` (`iPhone 17 Pro`) + `ui-test-actions v5.7.2` — **PASS 8/8 domains, 0 crashes, `rtl_verified: true`**, 45 live screenshots across Light Mode, Dark Mode, and Full Arabic RTL (runs `51175061317`, `51179949999`, `51185682022`).
+- **Runner C (`kmp-android`):** `ONVO-me/onvo-mobile` (`:composeApp`) via Android API 35 KVM + `ui-test-actions v5.7.2` — verified live against the exact same backend & account (`e2e/live_suite.py`).
+
+### Side-by-Side Swift vs. KMP iOS Visual & Data Parity Metrics (39–40 Paired Live Screens)
+- **Auth & Error Alert:** `01-auth-login` (**SSIM 0.982**), `02-auth-invalid-error` (**SSIM 0.985**), `04-auth-signup-mode` (**SSIM 0.933**), `03-auth-forgot-password` (**SSIM 0.898**).
+- **Timeline, Composer & Thread Detail:** `11-thread-detail` (**SSIM 0.845–0.872**), `08-composer-sheet` (**SSIM 0.795**), `14-bookmarks` (**SSIM 0.757**), `05-timeline-authenticated` / `06-cold-restart-session` (**SSIM 0.658–0.664**, live Keychain session persistence verified).
+- **Stories, Share Sheet & Share Cards:** `17-share-sheet` (**SSIM 0.693–0.879**), `18-share-cards-studio` (**SSIM 0.589–0.857**), live WYSIWYG preview + on-demand `1080×1920` PNG export + iOS photo permission handling verified with 0 crashes.
+- **Discover, Inbox, Notifications & Profiles:** `24-inbox-sent` (**SSIM 0.774**), `28-notifications-filtered` (**SSIM 0.763**), `29-profile-self` (**SSIM 0.755**), `23-inbox-questions` (**SSIM 0.721**), `30-profile-followers` (**SSIM 0.680–0.731**), `25-dm-conversations` (**SSIM 0.680–0.694**).
+- **Settings, Safety, Blocked Words, `ONVO Plus` & Full Arabic RTL:** `36-settings-blocked-words` (**SSIM 0.868**), `34-settings-account` (**SSIM 0.830**), `33-settings-main` (**SSIM 0.757**), `35-settings-safety` (**SSIM 0.686**), `37-onvo-plus-paywall` (graceful StoreKit 2 simulator fallback with smooth radial hero glow & 0 alerts on open), and full Dark-Mode Arabic RTL mirroring (`43-rtl-timeline` through `51-rtl-settings`, `rtl_verified: true` on both runners).

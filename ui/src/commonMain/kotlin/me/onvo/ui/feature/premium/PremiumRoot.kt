@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -254,29 +255,31 @@ private fun PremiumHero(appeared: Boolean) {
         }
 
     Box(
-        modifier = Modifier.fillMaxWidth().padding(top = OnvoSpacing.lg),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(340.dp)
-                    .offset(y = (-60).dp)
-                    .alpha(bloomAlpha)
-                    .background(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = OnvoSpacing.lg)
+                .drawBehind {
+                    val radius = 170.dp.toPx()
+                    val center = Offset(size.width / 2f, 54.dp.toPx())
+                    drawCircle(
                         brush =
                             Brush.radialGradient(
                                 colors =
                                     listOf(
-                                        OnvoColor.brand.copy(alpha = 0.24f),
-                                        OnvoColor.brand.copy(alpha = 0.08f),
+                                        OnvoColor.brand.copy(alpha = 0.24f * bloomAlpha),
+                                        OnvoColor.brand.copy(alpha = 0.08f * bloomAlpha),
                                         Color.Transparent,
                                     ),
+                                center = center,
+                                radius = radius,
                             ),
-                        shape = CircleShape,
-                    ),
-        )
-
+                        radius = radius,
+                        center = center,
+                    )
+                },
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),

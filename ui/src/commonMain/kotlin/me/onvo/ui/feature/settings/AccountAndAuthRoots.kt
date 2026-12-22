@@ -219,7 +219,7 @@ fun YourAccountRoot(
                     Text(
                         text = tr("settings.account.deactivate"),
                         style = OnvoFont.body,
-                        color = OnvoColor.brand,
+                        color = OnvoColor.label,
                     )
                 }
                 SettingsRowDivider()

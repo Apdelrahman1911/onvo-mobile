@@ -67,13 +67,17 @@ fun Modifier.onvoGlass(
                 GlassVariant.Regular ->
                     if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.76f) else Color.White.copy(alpha = 0.92f)
                 is GlassVariant.Tinted ->
-                    variant.color.copy(alpha = if (isDark) 0.88f else 0.92f)
+                    variant.color.copy(alpha = if (isDark) 0.92f else 0.96f)
             }
 
         val tintOverlay: Color? = null
 
         val sheenAlpha =
-            (if (isDark) 0.18f else 0.55f) * (if (variant == GlassVariant.Clear) 0.4f else 1f)
+            when (variant) {
+                is GlassVariant.Tinted -> if (isDark) 0.14f else 0.16f
+                GlassVariant.Clear -> (if (isDark) 0.18f else 0.55f) * 0.4f
+                GlassVariant.Regular -> if (isDark) 0.18f else 0.55f
+            }
         val sheenBrush =
             Brush.linearGradient(
                 colors = listOf(Color.White.copy(alpha = sheenAlpha), Color.Transparent),

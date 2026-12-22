@@ -148,12 +148,15 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
                 time.sleep(1.0)
                 break
         else:
-            # Swipe down sheet (e.g. Swift sheet with no Done/Back button like ONVO Plus)
             vp = ui.last_snapshot.get("viewport") or {}
             vw = int(vp.get("width") or 402)
             vh = int(vp.get("height") or 874)
-            _swipe(ui, vw // 2, int(vh * 0.16), vw // 2, int(vh * 0.88), duration_ms=360)
-            time.sleep(1.0)
+            # First try top-leading back circle, then swipe down sheet
+            ui.cmd("pointer.click", x=36, y=92)
+            time.sleep(0.8)
+            if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
+                _swipe(ui, vw // 2, int(vh * 0.16), vw // 2, int(vh * 0.88), duration_ms=360)
+                time.sleep(1.0)
 
 
 def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
@@ -204,12 +207,13 @@ def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
 
 
 def _open_appearance_sheet(ui, lang: str = "en") -> bool:
-    """Open Appearance & Language sheet from Timeline toolbar (preferred) or Profile menu."""
-    _tap_tab(ui, "tab_timeline", lang, settle=1.0)
+    """Open Appearance & Language sheet from Timeline toolbar (preferred) or Settings."""
+    _dismiss_overlay_or_back(ui, lang, max_steps=6)
+    _tap_tab(ui, "tab_timeline", lang, settle=1.2)
     nodes = ui.nodes()
     btn = find_label_key(nodes, "appearance", lang)
     if not btn:
-        # Top-trailing icon button on Timeline nav bar (slider.horizontal.3)
+        # Top-trailing icon button on Timeline nav bar (slider.horizontal.3; sits at y~225 under VerifyEmailBanner)
         vp = ui.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
         vh = int(vp.get("height") or 874)
@@ -218,26 +222,38 @@ def _open_appearance_sheet(ui, lang: str = "en") -> bool:
             for n in nodes
             if is_visible(n)
             and node_role(n) in {"button", "image"}
-            and (n.get("bounds") or {}).get("y", 999) < vh * 0.16
+            and (n.get("bounds") or {}).get("y", 999) < vh * 0.34
+            and (n.get("bounds") or {}).get("y", 0) > vh * 0.06
             and (n.get("bounds") or {}).get("x", 0) > (vw * 0.65 if lang == "en" else 0)
             and (n.get("bounds") or {}).get("x", 999) < (vw if lang == "en" else vw * 0.35)
         ]
         if top_btns:
             top_btns.sort(
-                key=lambda n: (n.get("bounds") or {}).get("x", 0),
-                reverse=(lang == "en"),
+                key=lambda n: (-(n.get("bounds") or {}).get("y", 0), -(n.get("bounds") or {}).get("x", 0) if lang == "en" else (n.get("bounds") or {}).get("x", 0)),
             )
             btn = top_btns[0]
     if btn:
         ui.click_node(btn)
         time.sleep(1.1)
-        return bool(
-            ui.wait_for_any(
-                lambda ns: find_label_key(ns, "theme_light", lang)
-                or find_label_key(ns, "arabic", lang),
-                timeout=8.0,
+        if ui.wait_for_any(
+            lambda ns: find_label_key(ns, "theme_light", lang)
+            or find_label_key(ns, "arabic", lang),
+            timeout=6.0,
+        ):
+            return True
+    # Fallback: open Settings from Profile and tap "Appearance & language" row
+    if _open_settings_from_profile(ui, lang):
+        row_btn = find_label_key(ui.nodes(), "appearance", lang)
+        if row_btn:
+            ui.click_node(row_btn)
+            time.sleep(1.1)
+            return bool(
+                ui.wait_for_any(
+                    lambda ns: find_label_key(ns, "theme_light", lang)
+                    or find_label_key(ns, "arabic", lang),
+                    timeout=6.0,
+                )
             )
-        )
     return False
 
 
@@ -463,8 +479,23 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing sign in submit button")
         ui.click_node(submit)
         in_shell = bool(
-            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=35.0)
+            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=25.0)
         )
+        if not in_shell:
+            # Handle transient emulator "Network error." dialog with one clean retry
+            net_err = find_by_candidates(ui.nodes(), ("network error", "couldn't connect"))
+            if net_err:
+                ui.diag.append("login_network_error_retry=1")
+                done_btn = find_label_key(ui.last_nodes, "ok_alert", "en")
+                if done_btn:
+                    ui.click_node(done_btn)
+                    time.sleep(2.5)
+                retry_submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
+                if retry_submit:
+                    ui.click_node(retry_submit)
+                    in_shell = bool(
+                        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=30.0)
+                    )
         if not in_shell:
             _dump_labels(ui, "post-login-fail", limit=35)
             ui.capture(evidence, screenshots, "05-login-failure")
@@ -679,7 +710,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             if seg_key == "seg_sent":
                 ui.capture(evidence, screenshots, "24-inbox-sent")
 
-    # Open DM Conversations list (top-trailing paperplane button on Inbox)
+    # Open DM Conversations list (top-trailing paperplane button on Inbox, NEVER top-leading gear!)
     inbox_nodes = ui.nodes()
     vp = ui.last_snapshot.get("viewport") or {}
     vw = int(vp.get("width") or 402)
@@ -688,17 +719,17 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         n
         for n in inbox_nodes
         if is_visible(n)
-        and (n.get("bounds") or {}).get("y", 999) < vh * 0.28
-        and (n.get("bounds") or {}).get("x", 0) > vw * 0.70
-        and any(k in " ".join(node_texts(n)).lower() for k in ("messages", "direct", "paperplane", "inbox"))
+        and vh * 0.06 < (n.get("bounds") or {}).get("y", 999) < vh * 0.34
+        and (n.get("bounds") or {}).get("x", 0) > vw * 0.72
+        and not any(bad in " ".join(node_texts(n)).lower() for bad in ("settings", "preferences", "dismiss", "close"))
     ]
-    dm_btn = top_right_dm[0] if top_right_dm else find_label_key(inbox_nodes, "dms", "en")
-    if dm_btn and (dm_btn.get("bounds") or {}).get("x", 0) > vw * 0.55:
-        ui.click_node(dm_btn)
+    if top_right_dm:
+        top_right_dm.sort(key=lambda n: -(n.get("bounds") or {}).get("y", 0))
+        ui.click_node(top_right_dm[0])
         time.sleep(1.6)
     else:
         # Tap top-trailing paperplane circle cleanly
-        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.16))
+        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.25))
         time.sleep(1.6)
     ui.capture(evidence, screenshots, "25-dm-conversations")
 

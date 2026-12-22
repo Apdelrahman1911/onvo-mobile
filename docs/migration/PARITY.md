@@ -2,11 +2,11 @@
 
 Tracks 1:1 migration of all **133 Swift files** under `ONVO-me/onvo@4f94027a:apps/ios/Sources/` (Appendix A.1–A.4), supporting non-Swift files (Appendix A.5), and all **29 iOS bugs** remediated during conversion (§2.9).
 
-**Final Status Snapshot (PRs #1–#45 — ALL MERGED on `main@4382207`):**
-- **133 / 133** Swift files mapped, implemented, and **MERGED** on `main` (`0` pending, `0` open PRs; final shell DI wiring PR #39 + iOS klib fix PR #40 + 5 live E2E polish PRs #41–#45 merged).
-- **29 / 29** §2.9 iOS bugs fixed and **MERGED** on `main`.
-- **CI Verified Green:** Light CI [`50544240172`](https://github.com/ONVO-me/onvo-mobile/actions/runs/50544240172) (strict `ios-klib` gating across all 7 modules), Android API 35 KVM E2E [`50544240175`](https://github.com/ONVO-me/onvo-mobile/actions/runs/50544240175) (5/5 pass, 0 skips, Arabic RTL verified), iOS-on-Linux preflight [`50544240206`](https://github.com/ONVO-me/onvo-mobile/actions/runs/50544240206).
-- **409 / 409** literal `tr()` / `trNow()` / `UiText.Resource()` keys verified present in both `en.json` and `ar.json` (1,110 total keys, 0 missing).
+**Final Status Snapshot (`main@5b4a048` — Pure Production iOS Reference Parity):**
+- **133 / 133** Swift files mapped, verified against production `apps/ios`, and **on `main`** (`0` pending, `0` open PRs; 82 dead legacy `apps/android` files ~10k LOC purged).
+- **29 / 29** §2.9 iOS bugs fixed and **on `main`**.
+- **CI Verified Green (`ubuntu-24.04`):** Light CI [`51016436786`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436786) (strict `ios-klib` gating across all 7 modules), Android API 35 KVM E2E [`51016436371`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436371) (**6/6 pass, 0 skips**, Arabic RTL verified, 11 screenshots incl. DMs/Settings/Compose), iOS-on-Linux preflight [`51016436455`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436455).
+- **100% iOS i18n parity:** `missing_en=0`, `missing_ar=0`, `diff_en=0`, `diff_ar=0` against `apps/ios/Sources/Resources/Localization/{en,ar}.json`.
 
 **Status Legend:**
 - `[x] Merged (PR #N)` — Landed on `main`

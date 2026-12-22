@@ -243,9 +243,18 @@ This document compiles every non-obvious technical decision recorded across PR `
 
 ---
 
+### Post-Migration Pure-iOS Reference Pass (`ce8c2cb` → `5b4a048`, **ON `main`**)
+- **Purged 82 leftover `apps/android` legacy files (~10,000 LOC):** Removed dead `Drawing*`, `Music*`, `StubRepositories`/`AdsRepository`, `GenericViewModels`, `MiscViewModels`, `SendBox*`, `MyComments*`, legacy `HomeRoot`/`PostHeader`/`PostFooter`/`StoriesStrip`/`MovieCard`, `LegacyAuthCompat`, deprecated compat overloads, and non-iOS routes (`MyComments`, `ProfileTheme`, `ProfileCharm`, `Subscription`, `SettingsDeleteAccount`) so the entire KMP codebase reflects `apps/ios` (production) exclusively.
+- **Shared `OnvoSegmentedControl` (`AdaptiveTabRow` dark/light parity):** Standardized all 8 segmented pickers across Inbox, Appearance, Settings, Catalog, FollowList, and PeopleList with UIKit dark-mode thumb contrast (`#545458` on `tertiarySystemFill`).
+- **Vivid `GlassVariant.Tinted`:** Replaced muted dark-grey base under 30% tint with rich tinted glass (`variant.color` @ 0.88/0.92 + specular sheen + hairline rim) matching iOS 26 tinted Liquid Glass FABs and Send buttons.
+- **BiDi LTR handle isolation (`ltrHandle`):** Wrapped all `@username` surfaces in Unicode LTR isolate (`U+2066`…`U+2069`) so Arabic RTL renders `@noah` / `@sara_r` instead of `noah@` / `sara_r@`.
+- **Pixel-level iOS UI & wiring parity:** Fixed `ProfileTabAvatar` fallback icon (`person.crop.circle` instead of blank circle), prevented tab label truncation, removed the un-iOS inline `...` button on `NotificationItem` (matching `NotificationsView.swift` long-press + swipe), fixed Discover `CategoryTile` and Auth placeholder typography, wired `YourAccountRoot` → `EditFieldView` initial values, passed `guestAvatarUrl` to story `ShareSheet`, enabled live Light/Dark toggling in DemoMode, and guarded `StoreKitBridge.reconcileInBackground()` in `iOSApp.swift` during DemoMode.
+
+---
+
 ## 3. Post-Migration Status
 
-All 45 migration PRs (#1–#45) are merged on `main` and verified green end-to-end:
-- **Light CI (`50544240172`):** PASS (including strict `ios-klib` gating across all 7 modules for `iosArm64` + `iosSimulatorArm64`).
-- **Android API 35 KVM E2E (`50544240175`):** PASS (5/5 scenarios, 0 skips, Arabic RTL verified, 8/8 screenshots).
-- **iOS on Linux (`50544240206`):** PASS preflight (heavy `x86sim` job skipped cleanly pending public-repo Apple SDK Actions secrets).
+All migration PRs (#1–#46) plus the pure-iOS reference parity & legacy-purge pass (`ce8c2cb` → `5b4a048`) are on `main` and verified green end-to-end on `ubuntu-24.04`:
+- **Light CI (`51016436786`):** PASS (Gradle wrapper, Android `assembleDebug`, Desktop compile + JVM tests, and strict `ios-klib` gating across all 7 modules for `iosArm64` + `iosSimulatorArm64`).
+- **Android API 35 KVM E2E (`51016436371`):** PASS (**6/6 scenarios, 0 skips**, Arabic RTL verified `rtl_verified: true`, 11 live screenshots across Auth, all 5 tabs, ThreadDetail, DMs, Settings, Compose, and Arabic RTL).
+- **iOS on Linux (`51016436455`):** PASS preflight (heavy `x86sim` job skipped cleanly pending public-repo Apple SDK Actions secrets).

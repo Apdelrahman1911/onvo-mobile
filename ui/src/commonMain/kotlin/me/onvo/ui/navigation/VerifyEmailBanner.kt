@@ -191,14 +191,14 @@ fun VerifyEmailBanner(
                             }
                         },
                         enabled = !sending,
-                        shape = RoundedCornerShape(OnvoRadius.md),
+                        shape = CircleShape,
                         colors =
                             ButtonDefaults.buttonColors(
                                 containerColor = OnvoColor.brand,
                                 contentColor = Color.White,
                             ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        modifier = Modifier.height(28.dp),
                     ) {
                         Text(
                             text = resendLabel,

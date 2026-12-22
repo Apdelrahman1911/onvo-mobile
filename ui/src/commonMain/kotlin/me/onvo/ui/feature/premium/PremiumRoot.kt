@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -261,12 +260,21 @@ private fun PremiumHero(appeared: Boolean) {
         Box(
             modifier =
                 Modifier
-                    .size(240.dp)
-                    .offset(y = (-20).dp)
+                    .size(340.dp)
+                    .offset(y = (-60).dp)
                     .alpha(bloomAlpha)
-                    .blur(60.dp)
-                    .clip(CircleShape)
-                    .background(OnvoColor.brandGlow),
+                    .background(
+                        brush =
+                            Brush.radialGradient(
+                                colors =
+                                    listOf(
+                                        OnvoColor.brand.copy(alpha = 0.24f),
+                                        OnvoColor.brand.copy(alpha = 0.08f),
+                                        Color.Transparent,
+                                    ),
+                            ),
+                        shape = CircleShape,
+                    ),
         )
 
         Column(

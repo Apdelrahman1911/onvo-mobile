@@ -121,39 +121,39 @@ def _pull_to_refresh(ui) -> None:
     vp = ui.last_snapshot.get("viewport") or {}
     vw = int(vp.get("width") or 402)
     vh = int(vp.get("height") or 874)
-    _swipe(ui, vw // 2, int(vh * 0.28), vw // 2, int(vh * 0.72), duration_ms=450)
+    _swipe(ui, vw // 2, int(vh * 0.48), vw // 2, int(vh * 0.80), duration_ms=420)
     time.sleep(1.5)
 
 
-def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 3) -> None:
+def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
     for _ in range(max_steps):
         nodes = ui.nodes()
         if _is_tab_shell_visible(nodes, ui.viewport_height, lang):
             # Make sure no modal sheet covers the top
             done = find_label_key(nodes, "done", lang)
             cancel = find_label_key(nodes, "cancel", lang)
-            if done and (done.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
+            if done and (done.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.25:
                 ui.click_node(done)
-                time.sleep(0.8)
+                time.sleep(0.9)
                 continue
-            if cancel and (cancel.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
+            if cancel and (cancel.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.25:
                 ui.click_node(cancel)
-                time.sleep(0.8)
+                time.sleep(0.9)
                 continue
             return
-        for key in ("done", "cancel", "back"):
+        for key in ("done", "cancel", "back", "ok_alert"):
             btn = find_label_key(nodes, key, lang)
             if btn:
                 ui.click_node(btn)
-                time.sleep(0.9)
+                time.sleep(1.0)
                 break
         else:
-            # Try top-left nav back button or swipe down sheet
+            # Swipe down sheet (e.g. Swift sheet with no Done/Back button like ONVO Plus)
             vp = ui.last_snapshot.get("viewport") or {}
             vw = int(vp.get("width") or 402)
             vh = int(vp.get("height") or 874)
-            _swipe(ui, vw // 2, int(vh * 0.18), vw // 2, int(vh * 0.85), duration_ms=350)
-            time.sleep(0.8)
+            _swipe(ui, vw // 2, int(vh * 0.16), vw // 2, int(vh * 0.88), duration_ms=360)
+            time.sleep(1.0)
 
 
 def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
@@ -375,10 +375,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         evidence.finish("fail", "App did not render Auth or Shell within 60s")
         raise RuntimeError("Launch timeout")
 
-    _dismiss_ios_alerts(ui, max_rounds=5, initial_wait=2.5)
+    _dismiss_ios_alerts(ui, max_rounds=6, initial_wait=3.5)
     in_shell = _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en")
 
     if not in_shell:
+        _dismiss_ios_alerts(ui, max_rounds=3, initial_wait=0.8)
         _dump_labels(ui, "auth-initial")
         ui.capture(evidence, screenshots, "01-auth-login")
 
@@ -503,17 +504,29 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     ui.capture(evidence, screenshots, "07-timeline-refreshed")
 
     # 2a. Composer sheet + live post publish
-    compose_btn = find_label_key(ui.nodes(), "compose", "en")
-    if not compose_btn:
-        # Bottom-trailing floating compose circle above tab bar
+    compose_btn = find_label_key(ui.nodes(), "compose", "en", roles={"button"}) or find_label_key(ui.last_nodes, "compose", "en")
+    if compose_btn:
+        ui.click_node(compose_btn)
+    else:
         vp = ui.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
         vh = int(vp.get("height") or 874)
-        ui.cmd("pointer.click", x=vw - 48, y=vh - 124)
-        time.sleep(1.2)
-    else:
-        ui.click_node(compose_btn)
-        time.sleep(1.2)
+        ui.cmd("pointer.click", x=vw - 46, y=vh - 134)
+    composer_ready = ui.wait_for_any(
+        lambda ns: find_label_key(ns, "cancel", "en") or find_by_candidates(ns, ("new post", "share something")),
+        timeout=4.0,
+    )
+    if not composer_ready:
+        # Retry tapping bottom-trailing FAB center directly (handles SwiftUI overlay hit-testing)
+        vp = ui.last_snapshot.get("viewport") or {}
+        vw = int(vp.get("width") or 402)
+        vh = int(vp.get("height") or 874)
+        ui.cmd("pointer.click", x=vw - 46, y=vh - 134)
+        ui.wait_for_any(
+            lambda ns: find_label_key(ns, "cancel", "en") or find_by_candidates(ns, ("new post", "share something")),
+            timeout=4.0,
+        )
+    time.sleep(0.8)
     ui.capture(evidence, screenshots, "08-composer-sheet")
 
     # Type a live post with [E2E-TEMP] tag (cleaned up by reset/teardown)
@@ -566,14 +579,20 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     # =========================================================================
     evidence.begin("live-stories-share-cards")
     _tap_tab(ui, "tab_timeline", "en", settle=1.2)
-    # Tap the first story avatar ring in StoriesRow (top strip below nav bar)
+    # Tap the first OTHER user's story avatar ring in StoriesRow (avoid "Your story" add-story sheet)
+    t_nodes = ui.nodes()
+    vp = ui.last_snapshot.get("viewport") or {}
+    vw = int(vp.get("width") or 402)
+    vh = int(vp.get("height") or 874)
     story_hit = find_by_candidates(
-        ui.nodes(),
-        ("onvo qa peer", peer_handle, "your story", "onvo qa primary"),
+        t_nodes,
+        ("onvo qa peer", peer_handle, "atma_4", "_derogatory", "vya"),
     )
-    if story_hit and (story_hit.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.30:
-        ui.click_node(story_hit)
-        time.sleep(1.8)
+    if story_hit and (story_hit.get("bounds") or {}).get("y", 999) < vh * 0.48:
+        sb = story_hit.get("bounds") or {}
+        # Tap avatar circle slightly above the username label
+        ui.cmd("pointer.click", x=int(sb.get("x", 120) + sb.get("width", 40) / 2), y=max(140, int(sb.get("y", 330) - 32)))
+        time.sleep(2.0)
         ui.capture(evidence, screenshots, "15-story-viewer")
         # Open replies sheet if present
         reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment"))
@@ -583,38 +602,37 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "16-story-replies-sheet")
             _dismiss_overlay_or_back(ui, "en")
         # Close story viewer
-        _dismiss_overlay_or_back(ui, "en")
+        _dismiss_overlay_or_back(ui, "en", max_steps=4)
     else:
         ui.diag.append("story_ring_fallback_capture")
         ui.capture(evidence, screenshots, "15-story-viewer")
 
-    # Open ShareSheet from Inbox floating share button or Profile Share button
+    # Open ShareSheet from Profile Share button
     _tap_tab(ui, "tab_profile", "en", settle=1.3)
     share_btn = find_label_key(ui.nodes(), "share", "en")
     if share_btn:
         ui.click_node(share_btn)
         time.sleep(1.5)
         ui.capture(evidence, screenshots, "17-share-sheet")
-        # Switch to Card mode and cycle templates
+        # Switch to Card mode and cycle FREE templates only (never end on a Plus-locked template!)
         card_seg = find_label_key(ui.nodes(), "share_as_card", "en")
         if card_seg:
             ui.click_node(card_seg)
-            time.sleep(1.5)
+            time.sleep(1.8)
             ui.capture(evidence, screenshots, "18-share-cards-noir")
-            # Cycle across additional templates (Mono, Container, Aurora, Sunset, Ocean)
-            for tpl_name in ("Mono", "Container", "Aurora", "Sunset", "Ocean"):
+            for tpl_name in ("Mono", "Classic"):
                 tpl_node = find_by_candidates(ui.nodes(), (tpl_name,))
                 if tpl_node:
                     ui.click_node(tpl_node)
-                    time.sleep(0.9)
+                    time.sleep(1.0)
             ui.capture(evidence, screenshots, "18-share-cards-studio")
-            # Exercise Save Image (verifies photo permission handling without crash)
+            # Exercise Save Image on unlocked Classic template (verifies photo permission without opening Plus!)
             save_btn = find_label_key(ui.nodes(), "save_image", "en")
             if save_btn:
                 ui.click_node(save_btn)
                 time.sleep(1.5)
                 _dismiss_ios_alerts(ui, max_rounds=2)
-        _dismiss_overlay_or_back(ui, "en")
+        _dismiss_overlay_or_back(ui, "en", max_steps=5)
     evidence.finish("pass", "story viewer + share sheet + share card templates + save verified")
 
     # =========================================================================
@@ -788,10 +806,15 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.click_node(plus_row)
             time.sleep(1.8)
             ui.capture(evidence, screenshots, "37-onvo-plus-paywall")
-            _dismiss_overlay_or_back(ui, "en", max_steps=1)
+            # Dismiss any StoreKit alert before backing out of Plus & Settings
+            ok_alert = find_label_key(ui.nodes(), "ok_alert", "en")
+            if ok_alert:
+                ui.click_node(ok_alert)
+                time.sleep(0.8)
+            _dismiss_overlay_or_back(ui, "en", max_steps=2)
 
         # Fully dismiss Settings sheet back to tab shell before Light/RTL sweeps!
-        _dismiss_overlay_or_back(ui, "en", max_steps=5)
+        _dismiss_overlay_or_back(ui, "en", max_steps=8)
 
     # 8d. Light Mode Sweep across key screens
     if _set_appearance(ui, theme="light", current_lang="en"):

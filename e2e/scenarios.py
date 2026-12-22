@@ -59,14 +59,14 @@ class UI:
     def cmd(self, command: str, **params) -> dict:
         client_error = _client_error_type()
 
-        for attempt in range(4):
+        for attempt in range(10):
             try:
                 reply = self.client.command(command, params, uuid.uuid4().hex)
                 break
             except client_error as error:
-                if getattr(error, "code", None) == "driver_not_ready" and attempt < 3:
+                if getattr(error, "code", None) == "driver_not_ready" and attempt < 9:
                     self.diag.append(f"retry={command} code={error.code}")
-                    time.sleep(1.0)
+                    time.sleep(2.0)
                     continue
                 raise
         if not reply.get("ok"):

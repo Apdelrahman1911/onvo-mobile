@@ -168,9 +168,6 @@ class PremiumViewModel(
             if (billingPort.isAvailable) {
                 billingPort.loadProducts()
                 val afterLoad = _state.value
-                if (afterLoad.storeLoadFailed || latest?.appleAvailable != true) {
-                    _effect.send(PremiumEffect.ErrorKey("premium.errorUnavailable"))
-                }
                 if (afterLoad.screenState == PremiumScreenState.Syncing) {
                     billingPort.reconcilePendingEntitlements()
                     val healed = (withContext(dispatchers.io) { subscriptionsRepository.me() } as? AppResult.Success)?.value

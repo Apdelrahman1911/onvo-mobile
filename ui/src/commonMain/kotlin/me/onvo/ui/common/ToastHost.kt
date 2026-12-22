@@ -177,8 +177,8 @@ fun OnvoToastHost(modifier: Modifier = Modifier) {
             onConfirm = { ToastCenter.dismissError(active.id) },
             onDismiss = { ToastCenter.dismissError(active.id) },
             confirmText = tr("common.done"),
-            title = active.title ?: tr("common.error"),
-            text = active.message,
+            title = active.title ?: active.message,
+            text = if (active.title != null) active.message else "",
         )
     }
 }

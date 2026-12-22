@@ -29,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,10 +71,12 @@ import me.onvo.ui.common.SocialBrand
 import me.onvo.ui.common.autoDirection
 import me.onvo.ui.common.tr
 import me.onvo.ui.image.OnvoAsyncImage
+import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoRadius
 import me.onvo.ui.theme.OnvoSpacing
+import me.onvo.ui.theme.onvoGlass
 import me.onvo.ui.theme.pressScale
 import org.koin.compose.koinInject
 
@@ -277,7 +278,12 @@ fun ShareSheet(
                     LinkModeSection(
                         url = url,
                         displayName = displayName ?: resolvedUsername,
-                        linkShareText = linkShareText,
+                        linkShareText =
+                            if (kind == ShareSheetKind.Profile && resolvedUsername.isNotBlank()) {
+                                "@$resolvedUsername"
+                            } else {
+                                linkShareText
+                            },
                         avatarImage = avatarImage,
                         avatarUrl = avatarUrl,
                         copied = copied,
@@ -320,14 +326,18 @@ private fun ShareSheetTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        TextButton(
-            onClick = onDone,
-            modifier = Modifier.align(Alignment.CenterEnd),
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
+                .clickable(onClick = onDone)
+                .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = tr("common.done"),
-                style = OnvoFont.headline,
-                color = OnvoColor.brand,
+                style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                color = OnvoColor.label,
             )
         }
     }

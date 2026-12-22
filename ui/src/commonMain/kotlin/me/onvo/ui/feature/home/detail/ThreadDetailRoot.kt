@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -70,9 +69,11 @@ import me.onvo.ui.feature.home.PostActionMenuButton
 import me.onvo.ui.feature.home.PostActionsHost
 import me.onvo.ui.feature.home.rememberPostActionsState
 import me.onvo.ui.feature.social.PeopleListTab
+import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoSpacing
+import me.onvo.ui.theme.onvoGlassCircle
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -145,10 +146,17 @@ fun ThreadDetailRoot(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .padding(start = OnvoSpacing.sm)
+                                    .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp)
+                                    .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             CupertinoIcon(
                                 iconCode = CupertinoIcons.chevronBack,
-                                size = 20.dp,
+                                size = 18.dp,
                                 tint = OnvoColor.primary,
                                 contentDescription = tr("common.back"),
                                 modifier =
@@ -161,11 +169,19 @@ fun ThreadDetailRoot(
                     actions = {
                         val answer = state.thread?.root
                         if (answer != null && answer.id.isNotBlank()) {
-                            PostActionMenuButton(
-                                post = answer,
-                                isOwn = state.isOwnAnswer,
-                                state = postActionsState,
-                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .padding(end = OnvoSpacing.sm)
+                                        .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PostActionMenuButton(
+                                    post = answer,
+                                    isOwn = state.isOwnAnswer,
+                                    state = postActionsState,
+                                )
+                            }
                         }
                     },
                     colors =

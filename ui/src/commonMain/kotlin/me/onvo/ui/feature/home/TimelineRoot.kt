@@ -315,21 +315,26 @@ private fun TimelineHeaderBar(
             .height(HeaderBarHeight)
             .padding(horizontal = OnvoSpacing.md),
     ) {
+        val bookmarksInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .size(36.dp)
-                .clip(CircleShape)
+                .pressScale(bookmarksInteraction)
+                .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp)
                 .semantics {
                     contentDescription = bookmarksLabel
                     role = Role.Button
                 }
-                .clickable(onClick = onOpenBookmarks),
+                .clickable(
+                    interactionSource = bookmarksInteraction,
+                    indication = null,
+                    onClick = onOpenBookmarks,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             CupertinoIcon(
                 iconCode = CupertinoIcons.bookmark,
-                size = 20.dp,
+                size = 18.dp,
                 tint = OnvoColor.primary,
                 contentDescription = null,
             )
@@ -380,7 +385,8 @@ private fun ComposeFloatingButton(
         modifier = modifier
             .size(ComposeFabSize)
             .pressScale(interactionSource)
-            .onvoGlass(variant = GlassVariant.Tinted(OnvoColor.brand), shape = CircleShape)
+            .clip(CircleShape)
+            .background(OnvoColor.brand, CircleShape)
             .semantics {
                 contentDescription = composeLabel
                 role = Role.Button

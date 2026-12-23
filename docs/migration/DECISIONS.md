@@ -35,6 +35,13 @@ This document compiles every non-obvious technical decision recorded across PR `
 - **Source:** Board #152/#181/#193, PR #25, PR #35, PR #37
 - **Decision:** Run E2E in two phases: Phase 1 verifies the real unauthenticated Auth screen on normal cold launch; Phase 2 relaunches with a debug-only DemoMode signal (`--ez onvo_demo true` on Android, `--env ONVO_DEMO=1` + `-- --demo` on iOS `x86sim`), backed by `DemoModeEngine` (Ktor `MockEngine`) + in-memory `DemoSecureStorage` (`@maya`) so CI walks all 5 tabs, ThreadDetail, and Arabic RTL with zero real credentials.
 
+### D-007: Live Dual-Runner Visual Parity Fixes (Waves 1–3, `b20f1f1`)
+- **Approved Full-Screen Presentation for `Account` & `Blocked words`:** Per explicit user sign-off, `SettingsAccount` (`34-settings-account`) and `SettingsBlockedWords` (`36-settings-blocked-words`) remain full-screen pushed routes instead of modal sheets while matching `Swift Ref`'s inner sentence-case headers, primary-label `Gender` picker with `chevron.up.chevron.down`, full-capsule `Add a word...` input, and `22.dp` grouped card styling.
+- **Floating Edge-to-Edge `UITabBar` Overlay (`IosTabBar.ios.kt`):** Content scrolls edge-to-edge behind the native UIKit Liquid Glass pill (`LocalTabBarOverlayBottomPadding = 96.dp`), with filled SF Symbols on unselected tabs (`house.fill`, `safari.fill`, `tray.fill`, `bell.fill`, `person.crop.circle.fill`) and resilient retry loading for the circular profile avatar.
+- **Prevent iOS `UIWindow` Theme Hijack (`PlatformThemeAppearance.ios.kt`):** `OnvoTheme` passes `dark: Boolean?` (`null` for `ThemePreference.System` → `UIUserInterfaceStyleUnspecified`) with `isAppTheme = true`. Transient dark media overlays (`StoryViewerScreen`, `StoryDeepLinkRoot`, `AvatarViewer`, `MessageImage`) do not mutate `UIWindow.overrideUserInterfaceStyle`, preventing permanent Dark Mode hijack after closing a story and keeping `StoryCommentsSheet` matched to the app's active Light/Dark theme.
+- **Exact SF Symbol Vectors & Custom `OnvoIosSwitch` (`OnvoSfVectors.kt`, `SettingsComponents.kt`):** Added geometric SF Symbol vectors (`Cpu`, `ChartLineUptrend`, `Film`, `Sportscourt`, `SafariCompass`, `SliderHorizontal3`, `KeyVertical`) and a borderless iOS-exact `51×31 dp` `OnvoIosSwitch` to eliminate Skiko Material3 dark OFF-switch outlines on iOS.
+- **Smooth Radial Glows & BiDi Isolation (`LaunchView.kt`, `PremiumRoot.kt`, `StoriesRow.kt`, `ThreadCard`):** Replaced Skiko square `.blur(...)` artifacts with `drawBehind` radial gradients and enforced `TextDirection.ContentOrLtr` / `.autoDirection()` on Latin display names, `@handles`, and story usernames so Arabic RTL truncation ellipses always render at the trailing end.
+
 ---
 
 ## 2. Decisions Compiled from Merged PRs (#1–#45)

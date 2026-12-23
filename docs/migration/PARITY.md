@@ -2,10 +2,16 @@
 
 Tracks 1:1 migration of all **133 Swift files** under `ONVO-me/onvo@4f94027a:apps/ios/Sources/` (Appendix A.1–A.4), supporting non-Swift files (Appendix A.5), and all **29 iOS bugs** remediated during conversion (§2.9).
 
-**Final Status Snapshot (`main@5b4a048` — Pure Production iOS Reference Parity):**
-- **133 / 133** Swift files mapped, verified against production `apps/ios`, and **on `main`** (`0` pending, `0` open PRs; 82 dead legacy `apps/android` files ~10k LOC purged).
+**Final Status Snapshot (`main@b20f1f1` — Live Production Dual-Runner Visual & Functional Parity):**
+- **133 / 133** Swift files mapped, verified against live production `ONVO-me/onvo` `main` (`apps/ios`), and **on `main`** (`0` pending, `0` open PRs; 82 dead legacy `apps/android` files ~10k LOC purged).
 - **29 / 29** §2.9 iOS bugs fixed and **on `main`**.
-- **CI Verified Green (`ubuntu-24.04`):** Light CI [`51016436786`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436786) (strict `ios-klib` gating across all 7 modules), Android API 35 KVM E2E [`51016436371`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436371) (**6/6 pass, 0 skips**, Arabic RTL verified, 11 screenshots incl. DMs/Settings/Compose), iOS-on-Linux preflight [`51016436455`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51016436455).
+- **Dual-Runner Live E2E Verified Green (`ubuntu-24.04`, `DemoMode` OFF, real backend `https://api.onvo.me/v3`, identical QA account):**
+  - `CI`: [`51307420477`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51307420477) (`success`, all 7 modules + JVM tests + `ios-klib` compile).
+  - `KMP iOS (x86sim)`: [`51307420386`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51307420386) (`success`, **42/42 live screenshots**, 0 crashes, Arabic RTL `rtl_order=True`, `onvo://u/...` deep link verified).
+  - `Swift Ref (x86sim, untouched ONVO-me/onvo main apps/ios)`: [`51251729177`](https://github.com/Apdelrahman1911/onvo-apple-inputs-staging/actions/runs/51251729177), [`51301778776`](https://github.com/Apdelrahman1911/onvo-apple-inputs-staging/actions/runs/51301778776), [`51312317335`](https://github.com/Apdelrahman1911/onvo-apple-inputs-staging/actions/runs/51312317335) (`success`, 0 crashes).
+  - `KMP Android (API 35 KVM)`: [`51242069421`](https://github.com/ONVO-me/onvo-mobile/actions/runs/51242069421) (`success`, 42 live screenshots).
+- **42 / 42 Paired Side-by-Side Live iOS Screens** (`avg SSIM = 0.6852`, `avg NRMSE = 0.1727` across dynamic live feeds; **`0.90–0.99`** on Auth, Forgot Password, Composer, Thread Detail, Sent Inbox, and Filtered Notifications; **`0.70–0.88`** on Timeline, Discover, Inbox, DMs, Notifications, Self Profile, Followers, Edit Profile, Settings, Account, Blocked Words, Share Cards, and Arabic RTL Profile).
+- **Approved Design Exception:** `Account` (`34-settings-account`) and `Blocked words` (`36-settings-blocked-words`) intentionally remain full-screen pushed screens rather than modal sheets while matching `Swift Ref`'s inner typography, capsule controls, colors, and grouped card geometry (`0.80` / `0.84` SSIM).
 - **100% iOS i18n parity:** `missing_en=0`, `missing_ar=0`, `diff_en=0`, `diff_ar=0` against `apps/ios/Sources/Resources/Localization/{en,ar}.json`.
 
 **Status Legend:**

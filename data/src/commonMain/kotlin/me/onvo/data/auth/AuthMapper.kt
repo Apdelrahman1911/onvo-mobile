@@ -106,10 +106,10 @@ internal fun StatusV3Dto.toCurrentUser(): CurrentUser {
             ),
         counts =
             UserCounts(
-                messages = counts.unreadMessages,
-                archives = 0,
-                sent = 0,
-                notifications = counts.unreadNotifications + counts.pendingFollowRequests,
+                messages = counts.inboxBadge,
+                archives = counts.archived ?: 0,
+                sent = counts.sent ?: 0,
+                notifications = counts.notificationBadge,
             ),
         settings =
             UserSettings(
@@ -163,10 +163,10 @@ internal fun AppStatus.toCurrentUser(): CurrentUser {
             ),
         counts =
             UserCounts(
-                messages = counts.unreadMessages,
-                archives = 0,
-                sent = 0,
-                notifications = counts.unreadNotifications + counts.pendingFollowRequests,
+                messages = counts.inboxBadge,
+                archives = counts.archived ?: 0,
+                sent = counts.sent ?: 0,
+                notifications = counts.notificationBadge,
             ),
         settings =
             UserSettings(

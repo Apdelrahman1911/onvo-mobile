@@ -85,8 +85,14 @@ class ProfilePeopleViewModel(
             val cachedId = repository.currentUser.firstOrNull()?.user?.id
             val currentId =
                 cachedId
-                    ?: withContext(dispatchers.io) {
-                        (repository.fetchCurrentUser() as? me.onvo.core.result.AppResult.Success)?.value?.user?.id
+                    ?: try {
+                        withContext(dispatchers.io) {
+                            (repository.fetchCurrentUser() as? me.onvo.core.result.AppResult.Success)?.value?.user?.id
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        null
                     }
             if (identity == generation) {
                 _state.update { it.copy(isOwnProfile = isOwnProfileHint || (currentId != null && currentId == id)) }

@@ -322,6 +322,7 @@ private fun SignedInShell(
                     val render: @Composable (OnvoRoute) -> Unit = { route ->
                         RenderShellRoute(
                             route = route,
+                            currentUserId = status?.user?.id ?: userId,
                             currentUserHandle = currentUserHandle,
                             plusActive = status?.user?.plusActive == true,
                             push = push,
@@ -514,6 +515,7 @@ private fun SignedInShell(
 @Composable
 private fun RenderShellRoute(
     route: OnvoRoute,
+    currentUserId: String,
     currentUserHandle: String,
     plusActive: Boolean,
     push: (OnvoRoute) -> Unit,
@@ -700,7 +702,7 @@ private fun RenderShellRoute(
             FollowList(
                 userId = route.userId,
                 initialFollowing = route.showFollowing,
-                isOwnProfile = route.userId == userId || route.userId == status?.user?.id,
+                isOwnProfile = route.userId == currentUserId || route.userId == currentUserHandle,
                 onOpenProfile = { handle -> push(Profile(username = handle)) },
                 onDismiss = pop,
             )

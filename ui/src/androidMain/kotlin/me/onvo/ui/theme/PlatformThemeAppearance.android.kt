@@ -14,10 +14,14 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 
 @Composable
-internal actual fun PlatformThemeAppearance(dark: Boolean) {
+internal actual fun PlatformThemeAppearance(
+    dark: Boolean?,
+    isAppTheme: Boolean,
+) {
+    val resolvedDark = dark ?: androidx.compose.foundation.isSystemInDarkTheme()
     val view = LocalView.current
     val window = remember(view) { (view.parent as? DialogWindowProvider)?.window ?: view.context.activity()?.window } ?: return
-    val claim = remember(window) { AppearanceClaim(dark) }
+    val claim = remember(window) { AppearanceClaim(resolvedDark) }
     DisposableEffect(window, claim) {
         val appearance = appearances.getOrPut(window) { WindowAppearance(window) }
         appearance.claims.add(claim)
@@ -29,7 +33,7 @@ internal actual fun PlatformThemeAppearance(dark: Boolean) {
         }
     }
     SideEffect {
-        claim.dark = dark
+        claim.dark = resolvedDark
         appearances[window]?.apply()
     }
 }

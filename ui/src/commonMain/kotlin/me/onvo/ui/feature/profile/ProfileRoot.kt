@@ -881,8 +881,8 @@ private fun ProfileHeader(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = OnvoSpacing.sm)
-                .padding(top = OnvoSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+                .padding(top = 0.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

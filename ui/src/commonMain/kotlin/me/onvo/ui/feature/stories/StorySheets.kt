@@ -1103,14 +1103,18 @@ private fun SheetHeaderBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.Center),
         )
-        TextButton(
-            onClick = onTrailing,
-            modifier = Modifier.align(Alignment.CenterEnd),
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
+                .clickable(onClick = onTrailing)
+                .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = trailingText,
-                style = OnvoFont.body.copy(fontWeight = FontWeight.SemiBold),
-                color = OnvoColor.brand,
+                style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                color = OnvoColor.label,
             )
         }
     }

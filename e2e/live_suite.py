@@ -665,24 +665,37 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     # 2b. Thread Detail + live engagement (always open the deterministic seeded [ONVO-QA] text-post
     #     with peer like + peer reply so Swift Ref, KMP iOS, and KMP Android render identical content)
-    card = find_by_candidates(ui.nodes(), ("[onvo-qa] text-post",))
+    def _find_safe_qa_card() -> dict | None:
+        _, vh_c = _viewport(ui)
+        hit = find_by_candidates(ui.nodes(), ("[onvo-qa] text-post",))
+        if hit and (hit.get("bounds") or {}).get("y", 999) < vh_c * 0.72:
+            return hit
+        return None
+
+    card = _find_safe_qa_card()
     if not card:
         _tap_tab(ui, "tab_profile", "en", settle=1.4)
-        for _ in range(3):
-            card = find_by_candidates(ui.nodes(), ("[onvo-qa] text-post",))
+        for _ in range(4):
+            card = _find_safe_qa_card()
             if card:
                 break
             vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.76), vw // 2, int(vh * 0.30), duration_ms=340)
+            _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.34), duration_ms=340)
             time.sleep(0.7)
     if not card:
         card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
     if card:
+        cb = card.get("bounds") or {}
+        vw_c, vh_c = _viewport(ui)
+        if cb.get("y", 0) > vh_c * 0.72:
+            _swipe(ui, vw_c // 2, int(vh_c * 0.72), vw_c // 2, int(vh_c * 0.38), duration_ms=320)
+            time.sleep(0.6)
+            card = _find_safe_qa_card() or card
         ui.click_node(card)
         time.sleep(2.0)
         if not find_by_candidates(ui.nodes(), ("post", "write a reply", "replies", "reposts")):
             cb = card.get("bounds") or {}
-            if "x" in cb and "y" in cb:
+            if "x" in cb and "y" in cb and cb["y"] < vh_c * 0.74:
                 ui.cmd("pointer.click", x=int(cb["x"] + cb.get("width", 120) / 2), y=int(cb["y"] + cb.get("height", 30) / 2))
                 time.sleep(2.0)
         ui.capture(evidence, screenshots, "11-thread-detail")
@@ -985,27 +998,76 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 time.sleep(0.8)
             _dismiss_overlay_or_back(ui, "en", max_steps=2)
 
-        # Fully dismiss Settings sheet back to tab shell before Light/RTL sweeps!
-        _dismiss_overlay_or_back(ui, "en", max_steps=8)
+        # 8d. Light Mode Sweep directly from Settings (already open right after Plus -> back!)
+        _scroll_to_top(ui, swipes=2)
+        app_row = find_label_key(ui.nodes(), "appearance", "en")
+        light_ok = False
+        if app_row:
+            ui.click_node(app_row)
+            time.sleep(1.2)
+            lbtn = find_label_key(ui.nodes(), "theme_light", "en")
+            if lbtn:
+                ui.click_node(lbtn)
+                time.sleep(0.8)
+                light_ok = True
+            _dismiss_overlay_or_back(ui, "en", max_steps=8)
+        else:
+            _dismiss_overlay_or_back(ui, "en", max_steps=8)
+            light_ok = _set_appearance(ui, theme="light", current_lang="en")
+    else:
+        light_ok = _set_appearance(ui, theme="light", current_lang="en")
 
-    # 8d. Light Mode Sweep across key screens
-    if _set_appearance(ui, theme="light", current_lang="en"):
+    if light_ok:
+        _dismiss_overlay_or_back(ui, "en", max_steps=6)
         _tap_tab(ui, "tab_timeline", "en", settle=1.3)
         ui.capture(evidence, screenshots, "38-light-timeline")
         _tap_tab(ui, "tab_discover", "en", settle=1.2)
         ui.capture(evidence, screenshots, "39-light-discover")
         _tap_tab(ui, "tab_inbox", "en", settle=1.2)
+        seg_in = find_label_key(ui.nodes(), "seg_inbox", "en")
+        if seg_in:
+            ui.click_node(seg_in)
+            time.sleep(0.8)
         ui.capture(evidence, screenshots, "40-light-inbox")
         _tap_tab(ui, "tab_profile", "en", settle=1.2)
+        _scroll_to_top(ui, swipes=2)
         ui.capture(evidence, screenshots, "41-light-profile")
         if _open_settings_from_profile(ui, "en"):
             ui.capture(evidence, screenshots, "42-light-settings")
-            _dismiss_overlay_or_back(ui, "en")
+            # Stay in Settings to switch directly to Dark + Arabic (zero fragile toolbar guessing!)
+            app_row_rtl = find_label_key(ui.nodes(), "appearance", "en")
+            rtl_ok = False
+            if app_row_rtl:
+                ui.click_node(app_row_rtl)
+                time.sleep(1.2)
+                dbtn = find_label_key(ui.nodes(), "theme_dark", "en")
+                if dbtn:
+                    ui.click_node(dbtn)
+                    time.sleep(0.7)
+                abtn = find_label_key(ui.nodes(), "arabic", "en")
+                if abtn:
+                    ui.click_node(abtn)
+                    time.sleep(1.3)
+                    rtl_ok = True
+                _dismiss_overlay_or_back(ui, "ar", max_steps=8)
+            else:
+                _dismiss_overlay_or_back(ui, "en", max_steps=6)
+                rtl_ok = _set_appearance(ui, theme="dark", language="ar", current_lang="en")
+        else:
+            rtl_ok = _set_appearance(ui, theme="dark", language="ar", current_lang="en")
+    else:
+        rtl_ok = _set_appearance(ui, theme="dark", language="ar", current_lang="en")
 
     # 8e. Full Arabic RTL Sweep (Dark mode + Arabic)
     # Synchronize VerifyEmailBanner state on BOTH runners (dismiss it intentionally before RTL sweep)
-    if _set_appearance(ui, theme="dark", language="ar", current_lang="en"):
+    if rtl_ok:
         time.sleep(1.5)
+        _dismiss_overlay_or_back(ui, "ar", max_steps=6)
+        _tap_tab(ui, "tab_timeline", "ar", settle=1.3)
+        # Ensure we are on Timeline root (not Bookmarks)
+        if find_by_candidates(ui.nodes(), ("المحفوظات", "bookmarks")):
+            _dismiss_overlay_or_back(ui, "ar", max_steps=3)
+            _tap_tab(ui, "tab_timeline", "ar", settle=1.2)
         _dismiss_verify_banner(ui, "ar")
         ar_nodes = ui.nodes()
         rtl_order = check_rtl_tab_order(ar_nodes, ui.viewport_height)
@@ -1017,6 +1079,10 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         _tap_tab(ui, "tab_discover", "ar", settle=1.3)
         ui.capture(evidence, screenshots, "44-rtl-discover")
         _tap_tab(ui, "tab_inbox", "ar", settle=1.3)
+        seg_in_ar = find_label_key(ui.nodes(), "seg_inbox", "ar")
+        if seg_in_ar:
+            ui.click_node(seg_in_ar)
+            time.sleep(1.0)
         ui.capture(evidence, screenshots, "45-rtl-inbox")
         _tap_tab(ui, "tab_notifications", "ar", settle=1.3)
         ui.capture(evidence, screenshots, "47-rtl-notifications")
@@ -1025,10 +1091,21 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.capture(evidence, screenshots, "48-rtl-profile")
         if _open_settings_from_profile(ui, "ar"):
             ui.capture(evidence, screenshots, "51-rtl-settings")
-            _dismiss_overlay_or_back(ui, "ar")
-
-        # Switch back to English before deep-link & sign-out
-        _set_appearance(ui, theme="dark", language="en", current_lang="ar")
+            # Switch back to English directly while in Settings
+            app_row_en = find_label_key(ui.nodes(), "appearance", "ar")
+            if app_row_en:
+                ui.click_node(app_row_en)
+                time.sleep(1.2)
+                ebtn = find_label_key(ui.nodes(), "english", "ar")
+                if ebtn:
+                    ui.click_node(ebtn)
+                    time.sleep(1.3)
+                _dismiss_overlay_or_back(ui, "en", max_steps=8)
+            else:
+                _dismiss_overlay_or_back(ui, "ar", max_steps=6)
+                _set_appearance(ui, theme="dark", language="en", current_lang="ar")
+        else:
+            _set_appearance(ui, theme="dark", language="en", current_lang="ar")
 
     # 8f. Deep Link (`onOpenURL` / VIEW intent)
     if row() == "ios":

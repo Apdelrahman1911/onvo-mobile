@@ -14,7 +14,13 @@ fun OnvoTheme(
     val useDark = resolveDarkTheme(themePreference, isSystemInDarkTheme())
     val colors = if (useDark) DarkPalette else LightPalette
     val materialScheme = if (useDark) materialDarkScheme() else materialLightScheme()
-    PlatformThemeAppearance(useDark)
+    val explicitDark =
+        when (themePreference) {
+            ThemePreference.System -> null
+            ThemePreference.Light -> false
+            ThemePreference.Dark -> true
+        }
+    PlatformThemeAppearance(dark = explicitDark, isAppTheme = true)
     val arabicFamily = LocalArabicFontFamily.current
     val typography =
         OnvoTypography().let { base ->

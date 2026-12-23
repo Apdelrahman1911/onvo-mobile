@@ -53,11 +53,12 @@ def _dismiss_ios_alerts(ui, max_rounds: int = 5, initial_wait: float = 0.0) -> b
             nodes,
             (
                 "Ask App Not to Track",
-                "Don’t Allow",
-                "Don't Allow",
+                "Allow",
                 "Allow Full Access",
                 "Allow Access to All Photos",
                 "Add Photos Only",
+                "Don’t Allow",
+                "Don't Allow",
             ),
             roles={"button"},
         )
@@ -130,6 +131,7 @@ def _pull_to_refresh(ui) -> None:
 
 
 def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
+    _dismiss_ios_alerts(ui, max_rounds=2)
     for _ in range(max_steps):
         nodes = ui.nodes()
         if _is_tab_shell_visible(nodes, ui.viewport_height, lang):
@@ -716,8 +718,12 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if your_story and isinstance(your_story.get("bounds"), dict):
         ysb = your_story["bounds"]
         ring_x = int(ysb.get("x", 16) + ysb.get("width", 64) + 46)
-        ring_y = max(140, int(ysb.get("y", 340) - 38))
-        ui.diag.append(f"story_ring_tap=({ring_x},{ring_y})")
+        # Whole cell (Compose: height >= 50) vs text label under ring (SwiftUI: height < 50)
+        if ysb.get("height", 0) >= 50:
+            ring_y = int(ysb.get("y", 235) + 34)
+        else:
+            ring_y = max(160, int(ysb.get("y", 315) - 38))
+        ui.diag.append(f"story_ring_tap=({ring_x},{ring_y}) ys_h={ysb.get('height')}")
         ui.cmd("pointer.click", x=ring_x, y=ring_y)
         time.sleep(2.2)
         if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en"):
@@ -754,11 +760,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.click_node(share_btn)
         time.sleep(1.5)
         ui.capture(evidence, screenshots, "17-share-sheet")
-        # Switch to Card mode and cycle FREE templates only (never end on a Plus-locked template!)
-        card_seg = find_label_key(ui.nodes(), "share_as_card", "en")
+        # Switch to Card mode (strictly match top segmented control pill, not bottom promo card)
+        sheet_nodes = ui.nodes()
+        top_seg_nodes = [n for n in sheet_nodes if (n.get("bounds") or {}).get("y", 999) < vh_p * 0.25]
+        card_seg = find_label_key(top_seg_nodes, "share_as_card", "en") or find_label_key(sheet_nodes, "share_as_card", "en")
         if card_seg:
             ui.click_node(card_seg)
-            time.sleep(1.8)
+            ui.wait_for_any(lambda ns: find_by_candidates(ns, ("noir", "classic", "save image")), timeout=4.0)
+            time.sleep(1.0)
             ui.capture(evidence, screenshots, "18-share-cards-noir")
             for tpl_name in ("Classic",):
                 tpl_node = find_by_candidates(ui.nodes(), (tpl_name,))
@@ -766,12 +775,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                     ui.click_node(tpl_node)
                     time.sleep(1.2)
             ui.capture(evidence, screenshots, "18-share-cards-studio")
-            # Exercise Save Image on unlocked Classic template (verifies photo permission without opening Plus!)
+            # Exercise Save Image on unlocked Classic template & drain delayed iOS Photos permission alert!
             save_btn = find_label_key(ui.nodes(), "save_image", "en")
             if save_btn:
                 ui.click_node(save_btn)
-                time.sleep(1.5)
-                _dismiss_ios_alerts(ui, max_rounds=2)
+                for _ in range(6):
+                    time.sleep(1.0)
+                    if _dismiss_ios_alerts(ui, max_rounds=3):
+                        break
         _dismiss_overlay_or_back(ui, "en", max_steps=5)
     evidence.finish("pass", "story viewer + share sheet + share card templates + save verified")
 

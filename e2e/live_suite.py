@@ -338,6 +338,64 @@ def _open_settings_from_profile(ui, lang: str = "en") -> bool:
     return False
 
 
+def _dismiss_verify_banner(ui, lang: str = "en") -> bool:
+    """Explicitly dismiss the top VerifyEmailBanner on both Swift and KMP so RTL captures match."""
+    nodes = ui.nodes()
+    banner = find_by_candidates(nodes, ("confirm your email", "أكد بريدك الإلكتروني"))
+    if not banner:
+        return False
+    bb = banner.get("bounds") or {}
+    by = int(bb.get("y", 100))
+    vw, vh = _viewport(ui)
+    # Find close button inside banner vertical band
+    close_cands = [
+        n
+        for n in nodes
+        if is_visible(n)
+        and abs((n.get("bounds") or {}).get("y", 999) - by) < 60
+        and any(t.lower() in ("dismiss", "close", "إغلاق", "تجاهل", "x", "xmark") for t in node_texts(n))
+    ]
+    if close_cands:
+        ui.click_node(close_cands[0])
+        time.sleep(0.9)
+        return True
+    # Fallback: tap the dismiss X circle at the trailing corner of the banner card
+    cx = int(vw - 26) if lang == "en" else 26
+    cy = max(66, by + 6)
+    ui.diag.append(f"dismiss_verify_banner_tap=({cx},{cy})")
+    ui.cmd("pointer.click", x=cx, y=cy)
+    time.sleep(0.9)
+    return True
+
+
+def _ensure_self_profile(ui, lang: str = "en", peer_handle: str = "onvo_peer_9052cd") -> None:
+    """Ensure Profile tab is at Self Profile root (not stuck on a pushed Peer Profile on Android)."""
+    _tap_tab(ui, "tab_profile", lang, settle=1.0)
+    for _ in range(5):
+        nodes = ui.nodes()
+        if find_label_key(nodes, "edit_profile", lang):
+            return
+        # Still on a pushed peer profile or followers sheet
+        back_btn = find_label_key(nodes, "back", lang)
+        if back_btn:
+            ui.click_node(back_btn)
+            time.sleep(0.9)
+            continue
+        if row() == "android":
+            try:
+                ui.cmd("key.back")
+                time.sleep(0.9)
+                continue
+            except Exception:
+                pass
+        vw, vh = _viewport(ui)
+        cx = 28 if lang == "en" else vw - 28
+        cy = 92 if row() == "ios" else int(vh * 0.28)
+        ui.cmd("pointer.click", x=cx, y=cy)
+        time.sleep(0.9)
+    _tap_tab(ui, "tab_profile", lang, settle=1.0)
+
+
 def _find_live_thread_card(nodes: list[dict], viewport_height: int) -> dict | None:
     """Prefer our deterministic [ONVO-QA] posts so Swift and KMP open the exact same thread."""
     for marker in ("[onvo-qa] text-post", "[onvo-qa] peer-post", "[onvo-qa] media-post", "[onvo-qa]"):
@@ -571,11 +629,23 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     _dismiss_overlay_or_back(ui, "en")
     ui.capture(evidence, screenshots, "10-timeline-after-post")
 
-    # 2b. Thread Detail + live engagement (Like / Bookmark / Repost)
-    card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
+    # 2b. Thread Detail + live engagement (always open the deterministic seeded [ONVO-QA] text-post
+    #     with peer like + peer reply so Swift Ref, KMP iOS, and KMP Android render identical content)
+    card = find_by_candidates(ui.nodes(), ("[onvo-qa] text-post",))
+    if not card:
+        _tap_tab(ui, "tab_profile", "en", settle=1.4)
+        for _ in range(3):
+            card = find_by_candidates(ui.nodes(), ("[onvo-qa] text-post",))
+            if card:
+                break
+            vw, vh = _viewport(ui)
+            _swipe(ui, vw // 2, int(vh * 0.76), vw // 2, int(vh * 0.30), duration_ms=340)
+            time.sleep(0.7)
+    if not card:
+        card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
     if card:
         ui.click_node(card)
-        time.sleep(1.8)
+        time.sleep(2.0)
         ui.capture(evidence, screenshots, "11-thread-detail")
         # Like toggle
         like_btn = find_label_key(ui.nodes(), "like", "en")
@@ -584,6 +654,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             time.sleep(0.9)
         ui.capture(evidence, screenshots, "13-thread-engaged")
         _dismiss_overlay_or_back(ui, "en")
+        _ensure_self_profile(ui, "en", peer_handle)
 
     # 2c. Bookmarks screen (top-leading bookmark icon on Timeline)
     _tap_tab(ui, "tab_timeline", "en", settle=1.0)
@@ -669,8 +740,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.capture(evidence, screenshots, "21-discover-category")
         _dismiss_overlay_or_back(ui, "en")
 
-    # 4b. Live user search for peer account
+    # 4b. Live user search for peer account (pull down to reveal SwiftUI .searchable / KMP search bar)
     search_field = find_label_key(ui.nodes(), "search_field", "en")
+    if not search_field:
+        vw, vh = _viewport(ui)
+        _swipe(ui, vw // 2, int(vh * 0.36), vw // 2, int(vh * 0.68), duration_ms=340)
+        time.sleep(0.8)
+        search_field = find_label_key(ui.nodes(), "search_field", "en")
     if search_field:
         ui.set_text(search_field, "onvo_peer")
         time.sleep(2.2)
@@ -701,21 +777,28 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     # Open DM Conversations list (top-trailing paperplane button on Inbox, NEVER top-leading gear!)
     inbox_nodes = ui.nodes()
     vw, vh = _viewport(ui)
-    top_right_dm = [
-        n
-        for n in inbox_nodes
-        if is_visible(n)
-        and vh * 0.06 < (n.get("bounds") or {}).get("y", 999) < vh * 0.34
-        and (n.get("bounds") or {}).get("x", 0) > vw * 0.72
-        and not any(bad in " ".join(node_texts(n)).lower() for bad in ("settings", "preferences", "dismiss", "close"))
-    ]
-    if top_right_dm:
-        top_right_dm.sort(key=lambda n: -(n.get("bounds") or {}).get("y", 0))
-        ui.click_node(top_right_dm[0])
+    dm_btn = find_by_candidates(inbox_nodes, ("messages", "direct messages", "الرسائل"), roles={"button"})
+    if dm_btn and (dm_btn.get("bounds") or {}).get("x", 0) > vw * 0.60:
+        ui.click_node(dm_btn)
         time.sleep(1.6)
     else:
-        # Tap top-trailing paperplane circle cleanly
-        ui.cmd("pointer.click", x=vw - 34, y=int(vh * 0.25))
+        # Derive exact nav-bar Y from the "Inbox" title node (below VerifyEmailBanner, above segment control)
+        inbox_title = find_by_candidates(
+            [n for n in inbox_nodes if is_visible(n) and (n.get("bounds") or {}).get("y", 999) < vh * 0.40],
+            ("inbox",),
+        )
+        nav_y = (
+            int((inbox_title.get("bounds") or {}).get("y", int(vh * 0.25)) + (inbox_title.get("bounds") or {}).get("height", 24) / 2)
+            if inbox_title
+            else int(vh * 0.25)
+        )
+        ui.diag.append(f"dm_paperplane_tap=({vw - 32},{nav_y})")
+        ui.cmd("pointer.click", x=vw - 32, y=nav_y)
+        time.sleep(1.6)
+    # Guard: if Inbox preferences somehow opened instead of Messages, back out and re-tap trailing edge
+    if find_by_candidates(ui.nodes(), ("inbox preferences", "only messages from people")):
+        _dismiss_overlay_or_back(ui, "en", max_steps=2)
+        ui.cmd("pointer.click", x=vw - 28, y=int(vh * 0.25))
         time.sleep(1.6)
     ui.capture(evidence, screenshots, "25-dm-conversations")
 
@@ -766,20 +849,24 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             _dismiss_overlay_or_back(ui, "en")
         _dismiss_overlay_or_back(ui, "en")
 
+    # Ensure we are back on Self Profile root (critical on Android where bottom bar stays visible)
+    _ensure_self_profile(ui, "en", peer_handle)
+
     # Edit Profile button on self profile
-    _tap_tab(ui, "tab_profile", "en", settle=1.0)
     edit_btn = find_label_key(ui.nodes(), "edit_profile", "en")
     if edit_btn:
         ui.click_node(edit_btn)
         time.sleep(1.5)
         ui.capture(evidence, screenshots, "32-profile-edit")
         _dismiss_overlay_or_back(ui, "en")
+        _ensure_self_profile(ui, "en", peer_handle)
     evidence.finish("pass", "self profile + followers + peer profile + edit profile captured")
 
     # =========================================================================
     # DOMAIN 8: Settings, Privacy, Light & Dark Themes, Full Arabic RTL, Plus & Deep Links
     # =========================================================================
     evidence.begin("live-settings-themes-rtl-plus-deeplinks")
+    _ensure_self_profile(ui, "en", peer_handle)
     if _open_settings_from_profile(ui, "en"):
         ui.capture(evidence, screenshots, "33-settings-main")
 
@@ -788,6 +875,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         if acc_row:
             ui.click_node(acc_row)
             time.sleep(1.3)
+            if not ui.wait_for_any(
+                lambda ns: find_by_candidates(ns, ("account", "sign-in", "username", "change password")),
+                timeout=4.0,
+            ):
+                ui.diag.append("account_screen_assert_miss=1")
             ui.capture(evidence, screenshots, "34-settings-account")
             _dismiss_overlay_or_back(ui, "en", max_steps=1)
 
@@ -844,8 +936,10 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             _dismiss_overlay_or_back(ui, "en")
 
     # 8e. Full Arabic RTL Sweep (Dark mode + Arabic)
+    # Synchronize VerifyEmailBanner state on BOTH runners (dismiss it intentionally before RTL sweep)
     if _set_appearance(ui, theme="dark", language="ar", current_lang="en"):
         time.sleep(1.5)
+        _dismiss_verify_banner(ui, "ar")
         ar_nodes = ui.nodes()
         rtl_order = check_rtl_tab_order(ar_nodes, ui.viewport_height)
         has_ar = has_arabic_text(ar_nodes)

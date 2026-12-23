@@ -3,6 +3,8 @@ package me.onvo.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
+internal actual fun floatsTabBarOverContent(): Boolean = false
+
 @Composable
 internal actual fun PlatformOnvoBottomTabBar(
     activeTab: OnvoTab,

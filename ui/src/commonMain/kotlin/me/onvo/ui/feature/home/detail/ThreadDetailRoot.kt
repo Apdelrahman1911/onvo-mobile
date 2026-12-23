@@ -150,14 +150,14 @@ fun ThreadDetailRoot(
                             modifier =
                                 Modifier
                                     .padding(start = OnvoSpacing.sm)
-                                    .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp)
+                                    .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 38.dp)
                                     .clickable(onClick = onBack),
                             contentAlignment = Alignment.Center,
                         ) {
                             CupertinoIcon(
                                 iconCode = CupertinoIcons.chevronBack,
-                                size = 18.dp,
-                                tint = OnvoColor.primary,
+                                size = 19.dp,
+                                tint = OnvoColor.label,
                                 contentDescription = tr("common.back"),
                                 modifier =
                                     Modifier.graphicsLayer {
@@ -173,7 +173,7 @@ fun ThreadDetailRoot(
                                 modifier =
                                     Modifier
                                         .padding(end = OnvoSpacing.sm)
-                                        .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp),
+                                        .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 38.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 PostActionMenuButton(

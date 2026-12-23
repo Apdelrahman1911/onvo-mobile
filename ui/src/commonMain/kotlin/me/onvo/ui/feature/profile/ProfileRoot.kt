@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FrontHand
 import androidx.compose.material.icons.filled.IosShare
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.QrCode2
@@ -64,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -94,13 +94,16 @@ import me.onvo.ui.common.EmptyArt
 import me.onvo.ui.common.EmptyStateView
 import me.onvo.ui.common.ErrorStateView
 import me.onvo.ui.common.ObserveAsEvents
+import me.onvo.ui.common.OnvoSfVectors
 import me.onvo.ui.common.Refreshable
 import me.onvo.ui.common.SkeletonThreadCard
 import me.onvo.ui.common.ToastCenter
+import me.onvo.ui.common.VerifiedBadge
 import me.onvo.ui.common.autoDirection
 import me.onvo.ui.common.ltrHandle
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
+import me.onvo.ui.navigation.LocalTabBarOverlayBottomPadding
 import me.onvo.ui.feature.compose.AskComposer
 import me.onvo.ui.feature.home.ThreadCard
 import me.onvo.ui.feature.media.AvatarViewer
@@ -705,6 +708,7 @@ private fun ProfileLoadedContent(
 ) {
     val user = state.user
     val listState = rememberLazyListState()
+    val tabBarBottom = LocalTabBarOverlayBottomPadding.current
 
     Refreshable(
         isRefreshing = state.isRefreshing,
@@ -718,7 +722,7 @@ private fun ProfileLoadedContent(
                 PaddingValues(
                     start = OnvoSpacing.md,
                     end = OnvoSpacing.md,
-                    bottom = OnvoSpacing.xl,
+                    bottom = OnvoSpacing.xl + tabBarBottom,
                 ),
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         ) {
@@ -876,7 +880,7 @@ private fun ProfileHeader(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = OnvoSpacing.xs)
+                .padding(horizontal = OnvoSpacing.sm)
                 .padding(top = OnvoSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
     ) {
@@ -1077,19 +1081,14 @@ private fun ProfileIdentityBlock(
         ) {
             Text(
                 text = displayName,
-                style = OnvoFont.title3.copy(fontWeight = FontWeight.Bold),
+                style = OnvoFont.title3.copy(fontWeight = FontWeight.Bold).autoDirection(),
                 color = OnvoColor.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (user.isVerified) {
-                Icon(
-                    imageVector = Icons.Filled.Verified,
-                    contentDescription = null,
-                    tint = OnvoColor.verified,
-                    modifier = Modifier.size(18.dp),
-                )
+                VerifiedBadge(size = 18.dp, decorative = true)
             }
             if (plusActive) {
                 PlusBadge()
@@ -1098,7 +1097,7 @@ private fun ProfileIdentityBlock(
 
         Text(
             text = ltrHandle(user.username),
-            style = OnvoFont.subheadline,
+            style = OnvoFont.subheadline.copy(textDirection = TextDirection.Ltr),
             color = OnvoColor.secondaryLabel,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1153,7 +1152,7 @@ private fun ProfileActionButtons(
     onOpenWeb: () -> Unit,
 ) {
     val user = state.user
-    val pillShape = RoundedCornerShape(OnvoRadius.md)
+    val pillShape = RoundedCornerShape(11.dp)
     val softFill = OnvoColor.primary.copy(alpha = 0.07f)
 
     Row(
@@ -1236,10 +1235,10 @@ private fun ProfileActionButtons(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Filled.Language,
+                imageVector = OnvoSfVectors.SafariCompass,
                 contentDescription = openWebLabel,
                 tint = OnvoColor.primary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -1254,7 +1253,7 @@ private fun ProfileActionPill(
     modifier: Modifier = Modifier,
     accessibilityHint: String? = null,
 ) {
-    val shape = RoundedCornerShape(OnvoRadius.md)
+    val shape = RoundedCornerShape(11.dp)
     val backgroundColor = if (filled) OnvoColor.brand else OnvoColor.primary.copy(alpha = 0.07f)
     val textColor = if (filled) Color.White else OnvoColor.primary
 

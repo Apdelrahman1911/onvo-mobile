@@ -212,14 +212,26 @@ def _reset_preferences_and_profile(primary: OnvoClient, peer: OnvoClient) -> Non
 
 def _cleanup_temp_items(primary: OnvoClient, primary_uid: str) -> int:
     removed = 0
-    code, resp = primary.request("GET", f"/users/{primary_uid}/posts?limit=30")
+    ids_to_delete: list[int] = []
+    code, resp = primary.request("GET", f"/users/{primary_uid}/posts?limit=50")
     if code == 200:
         for post in _extract_items(resp):
             body = str(post.get("body") or post.get("text") or post.get("answer") or "")
             msg_id = post.get("message_id") or post.get("id")
-            if TEMP_TAG in body and msg_id:
-                dc, _ = primary.request("DELETE", f"/messages/{msg_id}")
-                if dc in (200, 204):
+            if TEMP_TAG in body and msg_id is not None:
+                try:
+                    ids_to_delete.append(int(msg_id))
+                except (TypeError, ValueError):
+                    pass
+    if ids_to_delete:
+        # v3 hard-delete endpoint is DELETE /v3/messages with {"ids": [int, ...]}
+        dc, _ = primary.request("DELETE", "/messages", {"ids": ids_to_delete})
+        if dc in (200, 204):
+            removed = len(ids_to_delete)
+        else:
+            for mid in ids_to_delete:
+                c1, _ = primary.request("DELETE", "/messages", {"ids": [mid]})
+                if c1 in (200, 204):
                     removed += 1
     return removed
 
@@ -256,13 +268,23 @@ def run_seed() -> None:
     peer.request("POST", "/follows", {"target": int(p_uid)})
     print("Ensured mutual follow between primary and peer")
 
-    # 3. Baseline posts (text + real CDN permit media + OG link card) if missing
-    code, existing_resp = primary.request("GET", f"/users/{p_uid}/posts?limit=20")
+    # 3. Clean stale [E2E-TEMP] posts first so thread counts stay deterministic across runners,
+    #    then ensure baseline posts (text + real CDN permit media + OG link card) exist.
+    cleaned = _cleanup_temp_items(primary, p_uid)
+    if cleaned:
+        print(f"Cleaned {cleaned} stale {TEMP_TAG} posts before seeding")
+
+    code, existing_resp = primary.request("GET", f"/users/{p_uid}/posts?limit=30")
     existing_posts = _extract_items(existing_resp) if code == 200 else []
     existing_bodies = " ".join(str(p.get("body") or p.get("text") or "") for p in existing_posts)
 
     primary_post_id = None
-    if existing_posts:
+    for p in existing_posts:
+        body = str(p.get("body") or p.get("text") or "")
+        if f"{BASELINE_TAG} text-post" in body:
+            primary_post_id = str(p.get("post_id") or p.get("id"))
+            break
+    if not primary_post_id and existing_posts:
         primary_post_id = str(existing_posts[0].get("post_id") or existing_posts[0].get("id"))
 
     if f"{BASELINE_TAG} text-post" not in existing_bodies:
@@ -328,22 +350,30 @@ def run_seed() -> None:
             d = r.get("data", r)
             peer_post_id = str(d.get("post_id") or d.get("id"))
 
-    # Add reply, like, repost, bookmark so thread detail & notifications have live items
+    # Add deterministic reply, like, bookmark on the baseline [ONVO-QA] posts (idempotent)
     if primary_post_id and primary_post_id.isdigit():
         peer.request("POST", "/likes", {"post_id": int(primary_post_id)})
-        peer.request(
-            "POST",
-            f"/posts/{primary_post_id}/replies",
-            {"body": f"{BASELINE_TAG} peer-reply Confirmed live threaded reply from peer account."},
-        )
+        tc, tresp = primary.request("GET", f"/posts/{primary_post_id}")
+        thread_items = _extract_items(tresp) if tc == 200 else []
+        has_peer_reply = any(f"{BASELINE_TAG} peer-reply" in str(m.get("body") or "") for m in thread_items)
+        if not has_peer_reply:
+            peer.request(
+                "POST",
+                f"/posts/{primary_post_id}/replies",
+                {"body": f"{BASELINE_TAG} peer-reply Confirmed live threaded reply from peer account."},
+            )
         primary.request("POST", "/bookmarks", {"post_id": int(primary_post_id)})
     if peer_post_id and peer_post_id.isdigit():
         primary.request("POST", "/likes", {"post_id": int(peer_post_id)})
-        primary.request(
-            "POST",
-            f"/posts/{peer_post_id}/replies",
-            {"body": f"{BASELINE_TAG} primary-reply Replying from primary QA account."},
-        )
+        tc2, tresp2 = peer.request("GET", f"/posts/{peer_post_id}")
+        thread_items2 = _extract_items(tresp2) if tc2 == 200 else []
+        has_primary_reply = any(f"{BASELINE_TAG} primary-reply" in str(m.get("body") or "") for m in thread_items2)
+        if not has_primary_reply:
+            primary.request(
+                "POST",
+                f"/posts/{peer_post_id}/replies",
+                {"body": f"{BASELINE_TAG} primary-reply Replying from primary QA account."},
+            )
 
     # 4. Active stories (24h TTL) via real CDN permit upload + story comment
     sc, sresp = primary.request("GET", "/stories")

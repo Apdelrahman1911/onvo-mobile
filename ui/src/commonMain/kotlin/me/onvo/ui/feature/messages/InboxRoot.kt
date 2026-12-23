@@ -59,6 +59,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.nativra.cupertino.icons.CupertinoIcon
+import io.github.nativra.cupertino.icons.CupertinoIcons
 import io.github.nativra.ui.dialog.AdaptiveAlertDialog
 import io.github.nativra.ui.dialog.uikit.AlertDialogIosActionStyle
 import io.github.nativra.ui.navigation.AdaptiveTopBar
@@ -84,6 +86,7 @@ import me.onvo.ui.feature.compose.AnswerComposer
 import me.onvo.ui.feature.share.ShareSheet
 import me.onvo.ui.feature.share.ShareSheetKind
 import me.onvo.ui.feature.social.ReportSheet
+import me.onvo.ui.navigation.LocalTabBarOverlayBottomPadding
 import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
@@ -187,6 +190,7 @@ fun InboxRoot(
     val backLabel = tr("common.back")
     val isFocusMode = focusMessageId != null
     val isRefreshing = if (state.activeTab == InboxTab.Sent) state.sentRefreshing else state.isRefreshing
+    val tabBarBottom = LocalTabBarOverlayBottomPadding.current
 
     Box(
         modifier = modifier
@@ -314,7 +318,7 @@ fun InboxRoot(
                             start = OnvoSpacing.lg,
                             end = OnvoSpacing.lg,
                             top = 6.dp,
-                            bottom = if (isFocusMode) OnvoSpacing.xl else 88.dp,
+                            bottom = if (isFocusMode) OnvoSpacing.xl else 88.dp + tabBarBottom,
                         ),
                         verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
                     ) {
@@ -518,11 +522,11 @@ fun InboxRoot(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md)
+                    .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md + tabBarBottom)
                     .size(58.dp)
                     .pressScale(fabInteraction)
-                    .onvoGlassCircle(GlassVariant.Tinted(OnvoColor.brand), diameter = 58.dp)
                     .clip(CircleShape)
+                    .background(OnvoColor.brand, CircleShape)
                     .clickable(
                         interactionSource = fabInteraction,
                         indication = null,
@@ -530,11 +534,11 @@ fun InboxRoot(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = tr("inbox.shareProfile"),
+                CupertinoIcon(
+                    iconCode = CupertinoIcons.squareArrowUp,
+                    size = 21.dp,
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    contentDescription = tr("inbox.shareProfile"),
                 )
             }
         }

@@ -155,11 +155,6 @@ fun ComposeSheet(
                     PostVisibility.Followers -> followersLabel
                     PostVisibility.Private -> privateLabel
                 }
-                val visibilityIcon = when (state.visibility) {
-                    PostVisibility.Public -> CupertinoIcons.globe
-                    PostVisibility.Followers -> CupertinoIcons.person2
-                    PostVisibility.Private -> CupertinoIcons.lock
-                }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(OnvoRadius.sm))
@@ -171,28 +166,17 @@ fun ComposeSheet(
                         )
                         .padding(vertical = OnvoSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = tr("compose.visibility"),
-                        style = OnvoFont.subheadline,
-                        color = OnvoColor.secondaryLabel,
-                    )
-                    CupertinoIcon(
-                        iconCode = visibilityIcon,
-                        size = 15.dp,
-                        tint = OnvoColor.brand,
-                        contentDescription = null,
-                    )
-                    Text(
                         text = visibilityLabel,
-                        style = OnvoFont.subheadline,
-                        color = OnvoColor.brand,
+                        style = OnvoFont.body,
+                        color = OnvoColor.label,
                     )
                     CupertinoIcon(
                         iconCode = CupertinoIcons.chevronUpChevronDown,
-                        size = 12.dp,
-                        tint = OnvoColor.brand,
+                        size = 13.dp,
+                        tint = OnvoColor.secondaryLabel,
                         contentDescription = null,
                     )
                 }

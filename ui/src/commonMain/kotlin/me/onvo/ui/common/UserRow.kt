@@ -2,28 +2,39 @@ package me.onvo.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.nativra.cupertino.icons.CupertinoIcon
+import io.github.nativra.cupertino.icons.CupertinoIcons
 import me.onvo.domain.feature.profile.User
-import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
-import me.onvo.ui.theme.OnvoGlassButton
 import me.onvo.ui.theme.OnvoSpacing
+import me.onvo.ui.theme.pressScale
 
 /**
  * Tappable user row matching iOS `UserRow.swift` (search, suggestions, followers, likers).
@@ -40,16 +51,18 @@ fun UserRow(
     bio: String? = null,
     verified: Boolean = false,
     plusActive: Boolean = false,
+    showDisclosure: Boolean = false,
     onClickLabel: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val label = displayName.ifBlank { username }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -61,7 +74,7 @@ fun UserRow(
                         role = Role.Button,
                         onClick = onClick,
                     )
-                    .padding(vertical = OnvoSpacing.xs),
+                    .padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -80,10 +93,11 @@ fun UserRow(
                 ) {
                     Text(
                         text = label,
-                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold).autoDirection(),
                         color = OnvoColor.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (verified) {
                         VerifiedBadge(size = 14.dp, decorative = true)
@@ -103,7 +117,7 @@ fun UserRow(
                 }
                 Text(
                     text = ltrHandle(username),
-                    style = OnvoFont.caption1,
+                    style = OnvoFont.caption1.copy(textDirection = TextDirection.Ltr),
                     color = OnvoColor.secondaryLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -119,6 +133,18 @@ fun UserRow(
                 }
             }
         }
+        if (showDisclosure) {
+            CupertinoIcon(
+                iconCode = CupertinoIcons.chevronRight,
+                size = 11.dp,
+                tint = OnvoColor.tertiaryLabel,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .padding(end = 2.dp)
+                        .graphicsLayer { scaleX = if (isRtl) -1f else 1f },
+            )
+        }
         trailing?.invoke()
     }
 }
@@ -130,6 +156,7 @@ fun UserRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    showDisclosure: Boolean = false,
     onClickLabel: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -142,13 +169,14 @@ fun UserRow(
         bio = subtitle ?: user.bio.takeIf { it.isNotBlank() },
         verified = user.isVerified,
         plusActive = user.hasPlus,
+        showDisclosure = showDisclosure,
         onClickLabel = onClickLabel,
         trailing = trailing,
     )
 }
 
 /**
- * Compact glass follow / requested / following toggle matching iOS `FollowButton`.
+ * Compact capsule follow / requested / following toggle matching iOS `FollowButton` (~31 pt tall).
  */
 @Composable
 fun FollowButton(
@@ -165,16 +193,27 @@ fun FollowButton(
             else -> "search.follow"
         }
     val secondaryStyle = isFollowing || requested
-    val variant = if (secondaryStyle) GlassVariant.Regular else GlassVariant.Tinted(OnvoColor.brand)
+    val containerColor = if (secondaryStyle) OnvoColor.tertiarySystemFill else OnvoColor.brand
     val textColor = if (secondaryStyle) OnvoColor.primary else Color.White
+    val interactionSource = remember { MutableInteractionSource() }
 
-    OnvoGlassButton(
-        onClick = onClick,
-        modifier = modifier,
-        variant = variant,
-        enabled = enabled,
-        paddingHorizontal = 16.dp,
-        paddingVertical = 8.dp,
+    Box(
+        modifier =
+            modifier
+                .height(31.dp)
+                .alpha(if (enabled) 1f else 0.45f)
+                .pressScale(interactionSource)
+                .clip(CircleShape)
+                .background(containerColor, CircleShape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = tr(key),

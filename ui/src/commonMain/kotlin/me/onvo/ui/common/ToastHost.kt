@@ -5,15 +5,22 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
@@ -26,13 +33,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.nativra.ui.dialog.AdaptiveAlertDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import me.onvo.ui.navigation.floatsTabBarOverContent
 import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
@@ -173,12 +186,63 @@ fun OnvoToastHost(modifier: Modifier = Modifier) {
     }
 
     error?.let { active ->
-        AdaptiveAlertDialog(
-            onConfirm = { ToastCenter.dismissError(active.id) },
-            onDismiss = { ToastCenter.dismissError(active.id) },
-            confirmText = tr("common.done"),
-            title = active.title ?: active.message,
-            text = if (active.title != null) active.message else "",
-        )
+        if (floatsTabBarOverContent()) {
+            AdaptiveAlertDialog(
+                onConfirm = { ToastCenter.dismissError(active.id) },
+                onDismiss = { ToastCenter.dismissError(active.id) },
+                confirmText = tr("common.done"),
+                title = active.title ?: active.message,
+                text = if (active.title != null) active.message else "",
+            )
+        } else {
+            Dialog(
+                onDismissRequest = { ToastCenter.dismissError(active.id) },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 32.dp)
+                            .widthIn(min = 240.dp, max = 280.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(OnvoColor.secondarySystemGroupedBackground)
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = active.title ?: active.message,
+                        style = OnvoFont.callout.copy(fontWeight = FontWeight.SemiBold),
+                        color = OnvoColor.label,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (active.title != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = active.message,
+                            style = OnvoFont.footnote,
+                            color = OnvoColor.secondaryLabel,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                                .clip(CircleShape)
+                                .background(OnvoColor.secondarySystemFill)
+                                .clickable(role = Role.Button) { ToastCenter.dismissError(active.id) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = tr("common.done"),
+                            style = OnvoFont.callout.copy(fontWeight = FontWeight.SemiBold),
+                            color = OnvoColor.label,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

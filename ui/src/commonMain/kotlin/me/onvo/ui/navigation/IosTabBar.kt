@@ -23,12 +23,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nativra.ui.ExperimentalNativraUiApi
@@ -40,6 +42,16 @@ import me.onvo.ui.common.tr
 import me.onvo.ui.image.OnvoAsyncImage
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
+
+/**
+ * Extra bottom scroll clearance reserved for the floating iOS Liquid Glass `UITabBar` overlay
+ * (`96.dp` on iOS when the tab bar is shown so lists scroll edge-to-edge behind the pill while
+ * letting the last card clear it; `0.dp` on Android/Desktop where the Material bar sits below).
+ */
+val LocalTabBarOverlayBottomPadding = compositionLocalOf<Dp> { 0.dp }
+
+/** Whether the current platform floats the tab bar transparently over edge-to-edge content. */
+internal expect fun floatsTabBarOverContent(): Boolean
 
 /**
  * The 5 canonical iOS signed-in tabs (`apps/ios/Sources/Features/Shell/AppShell.swift`):

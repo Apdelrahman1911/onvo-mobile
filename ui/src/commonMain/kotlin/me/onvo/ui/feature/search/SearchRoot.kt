@@ -3,6 +3,7 @@
 package me.onvo.ui.feature.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,45 +21,54 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flight
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.SportsEsports
-import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.nativra.cupertino.icons.CupertinoIcon
+import io.github.nativra.cupertino.icons.CupertinoIcons
 import io.github.nativra.ui.ExperimentalNativraUiApi
-import io.github.nativra.ui.navigation.AdaptiveTopBar
-import io.github.nativra.ui.navigation.UIKitNavigationBarConfiguration
 import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.nativra.ui.search.AdaptiveSearchBar
+import me.onvo.ui.common.OnvoSfVectors
+import me.onvo.ui.navigation.LocalTabBarOverlayBottomPadding
+import me.onvo.ui.theme.LocalOnvoIsDark
 import me.onvo.domain.feature.feed.PostCategory
 import me.onvo.domain.feature.feed.PostInteractionStore
 import me.onvo.presentation.feature.search.SearchContract
@@ -117,6 +127,7 @@ private fun DiscoverScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val dismissInteraction = remember { MutableInteractionSource() }
     val title = tr("discover.title")
+    var searchRevealed by remember { mutableStateOf(false) }
 
     Column(
         modifier =
@@ -129,6 +140,8 @@ private fun DiscoverScreen(
                     onClick = { keyboard?.hide() },
                 ),
     ) {
+        // Match Swift DiscoverView.swift (.searchable on List): large bold title going straight
+        // into Topics on landing; pulling down reveals AdaptiveSearchBar just like iOS.
         Text(
             text = title,
             style = OnvoFont.largeTitle.copy(fontWeight = FontWeight.Bold),
@@ -140,26 +153,33 @@ private fun DiscoverScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = OnvoSpacing.lg)
-                    .padding(top = OnvoSpacing.md, bottom = OnvoSpacing.xs),
+                    .padding(top = 42.dp, bottom = OnvoSpacing.xs),
         )
 
-        AdaptiveSearchBar(
-            query = state.query,
-            onQueryChange = { onIntent(SearchContract.Intent.QueryChanged(it)) },
-            placeholder = tr("search.placeholder"),
-            onSearch = { keyboard?.hide() },
-            onCancel = {
-                onIntent(SearchContract.Intent.QueryChanged(""))
-                keyboard?.hide()
-            },
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
-        )
+        if (searchRevealed || state.query.isNotEmpty()) {
+            AdaptiveSearchBar(
+                query = state.query,
+                onQueryChange = { onIntent(SearchContract.Intent.QueryChanged(it)) },
+                placeholder = tr("search.placeholder"),
+                onSearch = { keyboard?.hide() },
+                onCancel = {
+                    searchRevealed = false
+                    onIntent(SearchContract.Intent.QueryChanged(""))
+                    keyboard?.hide()
+                },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
+            )
+        }
 
         if (state.query.trim().isEmpty()) {
-            DiscoverHomeList(state = state, onIntent = onIntent)
+            DiscoverHomeList(
+                state = state,
+                onIntent = onIntent,
+                onRevealSearch = { searchRevealed = true },
+            )
         } else {
             PeopleSearchResults(state = state, onIntent = onIntent)
         }
@@ -170,10 +190,34 @@ private fun DiscoverScreen(
 private fun DiscoverHomeList(
     state: SearchContract.State,
     onIntent: (SearchContract.Intent) -> Unit,
+    onRevealSearch: () -> Unit,
 ) {
+    val tabBarBottom = LocalTabBarOverlayBottomPadding.current
+    val listState = rememberLazyListState()
+    val revealConnection =
+        remember(listState, onRevealSearch) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (
+                        source == NestedScrollSource.UserInput &&
+                        available.y > 24f &&
+                        listState.firstVisibleItemIndex == 0 &&
+                        listState.firstVisibleItemScrollOffset == 0
+                    ) {
+                        onRevealSearch()
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = OnvoSpacing.xl),
+        state = listState,
+        modifier = Modifier.fillMaxSize().nestedScroll(revealConnection),
+        contentPadding = PaddingValues(bottom = OnvoSpacing.xl + tabBarBottom),
     ) {
         item(key = "topics_header") {
             DiscoverSectionHeader(title = tr("discover.topics"))
@@ -183,12 +227,19 @@ private fun DiscoverHomeList(
                 onOpenCategory = { slug -> onIntent(SearchContract.Intent.CategoryClicked(slug)) },
             )
         }
+        item(key = "topics_divider") {
+            HorizontalDivider(
+                color = OnvoColor.separator,
+                thickness = 0.5.dp,
+                modifier = Modifier.padding(top = OnvoSpacing.lg),
+            )
+        }
         when {
             state.suggested.isNotEmpty() -> {
                 item(key = "suggested_header") {
                     DiscoverSectionHeader(
                         title = tr("search.suggested"),
-                        modifier = Modifier.padding(top = OnvoSpacing.lg),
+                        modifier = Modifier.padding(top = OnvoSpacing.md),
                     )
                 }
                 items(state.suggested, key = { "suggested:${it.id}" }) { user ->
@@ -196,6 +247,7 @@ private fun DiscoverHomeList(
                         user = user,
                         isCurrentUser = user.id == state.currentUserId,
                         isWorking = user.id in state.pendingFollowIds,
+                        showDisclosure = true,
                         onOpenProfile = {
                             onIntent(SearchContract.Intent.UserClicked(user.username.ifBlank { user.id }))
                         },
@@ -258,15 +310,17 @@ private fun PeopleSearchResults(
             )
         }
         else -> {
+            val tabBarBottom = LocalTabBarOverlayBottomPadding.current
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = OnvoSpacing.xl),
+                contentPadding = PaddingValues(bottom = OnvoSpacing.xl + tabBarBottom),
             ) {
                 items(state.results, key = { "result:${it.id}" }) { user ->
                     ControlledFollowableUserRow(
                         user = user,
                         isCurrentUser = user.id == state.currentUserId,
                         isWorking = user.id in state.pendingFollowIds,
+                        showDisclosure = true,
                         onOpenProfile = {
                             onIntent(SearchContract.Intent.UserClicked(user.username.ifBlank { user.id }))
                         },
@@ -290,7 +344,7 @@ private fun DiscoverSectionHeader(
 ) {
     Text(
         text = title,
-        style = OnvoFont.footnote.copy(fontWeight = FontWeight.SemiBold),
+        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
         color = OnvoColor.secondaryLabel,
         modifier =
             modifier
@@ -307,7 +361,7 @@ private fun FeaturedCategoriesGrid(
     val spacing = 10.dp
     val minTileWidth = 135.dp
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.lg),
+        modifier = modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.md),
     ) {
         val columns = ((maxWidth + spacing) / (minTileWidth + spacing)).toInt().coerceAtLeast(2)
         val rows = PostCategory.featured.chunked(columns)
@@ -339,41 +393,62 @@ private fun CategoryTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalOnvoIsDark.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = RoundedCornerShape(16.dp)
+    val tileFill = if (isDark) Color(0xFF171528) else OnvoColor.brand.copy(alpha = 0.09f)
+    val tileBorder = if (isDark) Color(0xFF282342) else Color.Transparent
+
     Row(
-        modifier =
-            modifier
-                .heightIn(min = 54.dp)
-                .clip(shape)
-                .background(OnvoColor.brand.copy(alpha = 0.09f), shape)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = OnvoSpacing.sm),
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(
-            imageVector = category.toIcon(),
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 50.dp)
+                    .clip(shape)
+                    .background(tileFill, shape)
+                    .then(
+                        if (isDark) Modifier.border(0.75.dp, tileBorder, shape) else Modifier,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = category.toIcon(),
+                contentDescription = null,
+                tint = OnvoColor.label,
+                modifier = Modifier.size(21.dp),
+            )
+            Text(
+                text = tr("topic.${category.slug}"),
+                style = OnvoFont.subheadline.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
+                color = OnvoColor.label,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        CupertinoIcon(
+            iconCode = CupertinoIcons.chevronRight,
+            size = 11.dp,
+            tint = OnvoColor.tertiaryLabel,
             contentDescription = null,
-            tint = OnvoColor.label,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = tr("topic.${category.slug}"),
-            style = OnvoFont.subheadline.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
-            color = OnvoColor.label,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.graphicsLayer { scaleX = if (isRtl) -1f else 1f },
         )
     }
 }
 
 private fun PostCategory.toIcon(): ImageVector =
     when (this) {
-        PostCategory.Technology -> Icons.Outlined.Memory
-        PostCategory.Business -> Icons.Outlined.ShowChart
+        PostCategory.Technology -> OnvoSfVectors.Cpu
+        PostCategory.Business -> OnvoSfVectors.ChartLineUptrend
         PostCategory.Health -> Icons.Outlined.FavoriteBorder
-        PostCategory.Entertainment -> Icons.Outlined.Movie
-        PostCategory.Sports -> Icons.Outlined.SportsSoccer
+        PostCategory.Entertainment -> OnvoSfVectors.Film
+        PostCategory.Sports -> OnvoSfVectors.Sportscourt
         PostCategory.Food -> Icons.Outlined.Restaurant
         PostCategory.Education -> Icons.Outlined.School
         PostCategory.Science -> Icons.Outlined.Science

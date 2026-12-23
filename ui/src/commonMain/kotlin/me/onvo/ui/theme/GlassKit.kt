@@ -95,8 +95,8 @@ fun Modifier.onvoGlass(
                         )
                     } else {
                         listOf(
-                            Color.White.copy(alpha = 0.90f),
-                            Color.Black.copy(alpha = 0.08f),
+                            Color.White.copy(alpha = 0.92f),
+                            Color.Black.copy(alpha = 0.12f),
                         )
                     },
                 start = Offset.Zero,

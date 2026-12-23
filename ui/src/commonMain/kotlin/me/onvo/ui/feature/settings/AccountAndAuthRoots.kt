@@ -150,7 +150,7 @@ fun YourAccountRoot(
                                     enabled = !state.savingGender,
                                     role = Role.DropdownList,
                                 ) { genderMenuOpen = true }
-                                .padding(horizontal = OnvoSpacing.lg, vertical = 12.dp),
+                                .padding(horizontal = OnvoSpacing.lg, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -162,13 +162,13 @@ fun YourAccountRoot(
                         Text(
                             text = selectedGenderLabel,
                             style = OnvoFont.body,
-                            color = OnvoColor.secondaryLabel,
+                            color = OnvoColor.label,
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(5.dp))
                         CupertinoIcon(
-                            iconCode = CupertinoIcons.chevronDown,
-                            size = 12.dp,
-                            tint = OnvoColor.tertiaryLabel,
+                            iconCode = CupertinoIcons.chevronUpChevronDown,
+                            size = 13.dp,
+                            tint = OnvoColor.secondaryLabel,
                         )
                     }
                     AdaptiveDropDown(

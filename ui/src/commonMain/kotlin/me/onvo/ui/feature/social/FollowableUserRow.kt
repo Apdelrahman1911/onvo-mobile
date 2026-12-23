@@ -89,6 +89,7 @@ fun ControlledFollowableUserRow(
     onOpenProfile: () -> Unit,
     onToggleFollow: () -> Unit,
     modifier: Modifier = Modifier,
+    showDisclosure: Boolean = false,
 ) {
     val cancelHint = tr("privacy.cancel")
     UserRow(
@@ -98,6 +99,7 @@ fun ControlledFollowableUserRow(
         verified = user.isVerified,
         plusActive = user.hasPlus,
         bio = user.bio.takeIf { it.isNotBlank() },
+        showDisclosure = showDisclosure,
         onClick = onOpenProfile,
         modifier = modifier,
         trailing =

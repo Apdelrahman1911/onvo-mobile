@@ -72,6 +72,7 @@ import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.resolve
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
+import me.onvo.ui.navigation.LocalTabBarOverlayBottomPadding
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoRadius
@@ -107,6 +108,7 @@ fun NotificationsRoot(
 
     val title = tr("notif.title")
     val settingsLabel = tr("settingsNav.notifications")
+    val tabBarBottom = LocalTabBarOverlayBottomPadding.current
 
     LaunchedEffect(viewModel) {
         viewModel.onIntent(NotificationsContract.Intent.OnAppear)
@@ -204,7 +206,7 @@ fun NotificationsRoot(
                         start = OnvoSpacing.lg,
                         end = OnvoSpacing.lg,
                         top = 6.dp,
-                        bottom = OnvoSpacing.xl,
+                        bottom = OnvoSpacing.xl + tabBarBottom,
                     ),
                     verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
                 ) {
@@ -410,7 +412,7 @@ private fun FilterChipBar(
                         if (isSelected) OnvoColor.brand else OnvoColor.label.copy(alpha = 0.06f),
                     )
                     .clickable(role = Role.Tab) { onSelect(filter) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 13.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

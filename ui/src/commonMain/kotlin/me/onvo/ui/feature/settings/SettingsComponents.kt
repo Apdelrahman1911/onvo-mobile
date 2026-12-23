@@ -33,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -102,50 +104,57 @@ internal fun SettingsScaffold(
     Scaffold(
         containerColor = OnvoColor.systemGroupedBackground,
         topBar = {
-            AdaptiveTopBar(
-                title = {
-                    Text(
-                        text = title,
-                        style = OnvoFont.headline,
-                        color = OnvoColor.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    if (onBack != null && !useDoneAction) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = backLabel,
-                                tint = OnvoColor.label,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    materialActions()
-                    if (onBack != null && useDoneAction) {
-                        TextButton(onClick = onBack) {
+            Column {
+                AdaptiveTopBar(
+                    title = {
+                        if (title.isNotEmpty()) {
                             Text(
-                                text = doneLabel,
-                                style = OnvoFont.body,
-                                color = OnvoColor.brand,
+                                text = title,
+                                style = OnvoFont.headline,
+                                color = OnvoColor.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = OnvoColor.systemGroupedBackground,
-                        titleContentColor = OnvoColor.label,
-                        navigationIconContentColor = OnvoColor.label,
-                        actionIconContentColor = OnvoColor.brand,
-                    ),
-                iosTitle = title,
-                iosLeadingItems = leadingIos,
-                iosTrailingItems = trailingIos,
-            )
+                    },
+                    navigationIcon = {
+                        if (onBack != null && !useDoneAction) {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = backLabel,
+                                    tint = OnvoColor.label,
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        materialActions()
+                        if (onBack != null && useDoneAction) {
+                            TextButton(onClick = onBack) {
+                                Text(
+                                    text = doneLabel,
+                                    style = OnvoFont.body,
+                                    color = OnvoColor.brand,
+                                )
+                            }
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = OnvoColor.systemGroupedBackground,
+                            titleContentColor = OnvoColor.label,
+                            navigationIconContentColor = OnvoColor.label,
+                            actionIconContentColor = OnvoColor.brand,
+                        ),
+                    iosTitle = title,
+                    iosLeadingItems = leadingIos,
+                    iosTrailingItems = trailingIos,
+                )
+                if (title.isNotEmpty()) {
+                    HorizontalDivider(thickness = 0.5.dp, color = OnvoColor.separator)
+                }
+            }
         },
     ) { innerPadding ->
         Box(
@@ -166,22 +175,23 @@ internal fun SettingsGroupCard(
     modifier: Modifier = Modifier,
     header: String? = null,
     footer: String? = null,
+    shape: Shape = RoundedCornerShape(22.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (!header.isNullOrBlank()) {
             Text(
-                text = header.uppercase(),
-                style = OnvoFont.footnote,
+                text = header,
+                style = OnvoFont.subheadline.copy(fontWeight = FontWeight.Medium),
                 color = OnvoColor.secondaryLabel,
-                modifier = Modifier.padding(start = OnvoSpacing.lg, end = OnvoSpacing.lg, bottom = 6.dp),
+                modifier = Modifier.padding(start = OnvoSpacing.lg, end = OnvoSpacing.lg, bottom = 7.dp),
             )
         }
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(OnvoRadius.lg))
+                    .clip(shape)
                     .background(OnvoColor.secondarySystemGroupedBackground),
             content = content,
         )
@@ -190,7 +200,7 @@ internal fun SettingsGroupCard(
                 text = footer,
                 style = OnvoFont.footnote,
                 color = OnvoColor.secondaryLabel,
-                modifier = Modifier.padding(start = OnvoSpacing.lg, end = OnvoSpacing.lg, top = 6.dp),
+                modifier = Modifier.padding(start = OnvoSpacing.lg, end = OnvoSpacing.lg, top = 7.dp),
             )
         }
     }
@@ -221,7 +231,7 @@ internal fun SettingsNavRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = OnvoSpacing.lg, vertical = 12.dp),
+                .padding(horizontal = OnvoSpacing.lg, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (cupertinoIcon != null) {

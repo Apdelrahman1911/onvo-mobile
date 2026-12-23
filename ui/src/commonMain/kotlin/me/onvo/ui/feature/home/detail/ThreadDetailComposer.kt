@@ -108,12 +108,12 @@ internal fun ThreadDetailComposer(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             IdentityAvatarButton(
                 isAnonymous = isAnonymous,
                 onToggle = onToggleAnonymous,
-                size = 34.dp,
+                size = 38.dp,
             )
 
             Box(
@@ -155,7 +155,7 @@ internal fun ThreadDetailComposer(
                             variant = GlassVariant.Tinted(OnvoColor.brand),
                             diameter = 38.dp,
                         ).pressScale(sendInteraction)
-                        .alpha(if (canSend) 1f else 0.45f)
+                        .alpha(if (canSend) 1f else 0.72f)
                         .clickable(
                             interactionSource = sendInteraction,
                             indication = null,

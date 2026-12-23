@@ -2,11 +2,8 @@
 
 package me.onvo.ui.navigation
 
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +64,8 @@ private const val WEB_BASE_URL = "https://onvo.me"
  *   `person.crop.circle` / `person.crop.circle.fill` SF Symbol fallback while loading or absent.
  * - Native RTL direction (`semanticContentAttribute`) and `accessibilityLabel` on every item.
  */
+internal actual fun floatsTabBarOverContent(): Boolean = true
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal actual fun PlatformOnvoBottomTabBar(
@@ -121,7 +120,7 @@ internal actual fun PlatformOnvoBottomTabBar(
             }.also { tabBar.delegate = it }
         }
     val host = remember(tabBar) { OnvoTabBarHost(tabBar) }
-    var measuredHeightDp by remember(tabBar) { mutableStateOf(49.dp) }
+    var measuredHeightDp by remember(tabBar) { mutableStateOf(83.dp) }
 
     DisposableEffect(host) {
         host.onMeasuredHeight = { h -> measuredHeightDp = h.dp }
@@ -161,16 +160,19 @@ internal actual fun PlatformOnvoBottomTabBar(
 
         val tint = selectedColor.toUiColor()
         tabBar.tintColor = tint
+        tabBar.unselectedItemTintColor = tint
 
         val existing = tabBar.items?.filterIsInstance<UITabBarItem>()
         val items =
             if (existing != null && existing.size == 5) {
                 existing
             } else {
+                // SwiftUI TabView applies .symbolVariant(.fill) to all tab items (filled silhouettes
+                // on both selected and unselected tabs). Match Swift Ref 1:1.
                 listOf(
                     UITabBarItem(
                         title = timelineLabel,
-                        image = UIImage.systemImageNamed("house"),
+                        image = UIImage.systemImageNamed("house.fill"),
                         tag = 0L,
                     ).apply {
                         selectedImage = UIImage.systemImageNamed("house.fill")
@@ -178,7 +180,7 @@ internal actual fun PlatformOnvoBottomTabBar(
                     },
                     UITabBarItem(
                         title = discoverLabel,
-                        image = UIImage.systemImageNamed("safari"),
+                        image = UIImage.systemImageNamed("safari.fill"),
                         tag = 1L,
                     ).apply {
                         selectedImage = UIImage.systemImageNamed("safari.fill")
@@ -186,7 +188,7 @@ internal actual fun PlatformOnvoBottomTabBar(
                     },
                     UITabBarItem(
                         title = inboxLabel,
-                        image = UIImage.systemImageNamed("tray"),
+                        image = UIImage.systemImageNamed("tray.fill"),
                         tag = 2L,
                     ).apply {
                         selectedImage = UIImage.systemImageNamed("tray.fill")
@@ -194,7 +196,7 @@ internal actual fun PlatformOnvoBottomTabBar(
                     },
                     UITabBarItem(
                         title = notificationsLabel,
-                        image = UIImage.systemImageNamed("bell"),
+                        image = UIImage.systemImageNamed("bell.fill"),
                         tag = 3L,
                     ).apply {
                         selectedImage = UIImage.systemImageNamed("bell.fill")
@@ -202,7 +204,7 @@ internal actual fun PlatformOnvoBottomTabBar(
                     },
                     UITabBarItem(
                         title = profileLabel,
-                        image = UIImage.systemImageNamed("person.crop.circle"),
+                        image = UIImage.systemImageNamed("person.crop.circle.fill"),
                         tag = 4L,
                     ).apply {
                         selectedImage = UIImage.systemImageNamed("person.crop.circle.fill")
@@ -247,7 +249,6 @@ internal actual fun PlatformOnvoBottomTabBar(
         factory = { host },
         modifier =
             modifier
-                .windowInsetsPadding(WindowInsets.navigationBars)
                 .fillMaxWidth()
                 .height(measuredHeightDp),
         properties =
@@ -328,9 +329,14 @@ private class OnvoTabBarHost(
         val proposed = bounds.useContents { CGSizeMake(size.width, size.height) }
         if (proposed.useContents { width <= 0.0 }) return
         val fitted = bar.sizeThatFits(proposed).useContents { height }
-        if (fitted > 0.0 && abs(fitted - lastHeight) >= 0.5) {
-            lastHeight = fitted
-            onMeasuredHeight?.invoke(fitted)
+        val bottomInset = safeAreaInsets.useContents { bottom }
+        // UITabBar on iOS 26 returns its intrinsic pill height (~62 pt) or bar height (~49 pt);
+        // ensure the host spans down to the physical screen edge so the floating pill sits inside
+        // safeAreaInsets.bottom at the exact same vertical position as SwiftUI's TabView.
+        val desired = maxOf(fitted, 49.0 + bottomInset)
+        if (desired > 0.0 && abs(desired - lastHeight) >= 0.5) {
+            lastHeight = desired
+            onMeasuredHeight?.invoke(desired)
             bar.setFrame(bounds)
             bar.layoutIfNeeded()
         }

@@ -2,11 +2,11 @@ package me.onvo.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MarkEmailUnread
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.alpha
+import io.github.nativra.cupertino.icons.CupertinoIcon
+import io.github.nativra.cupertino.icons.CupertinoIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -140,20 +140,31 @@ fun VerifyEmailBanner(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         ) {
+            val tileShape = RoundedCornerShape(OnvoRadius.md)
             Box(
                 modifier =
                     Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(OnvoRadius.md))
-                        .background(OnvoColor.brand.copy(alpha = 0.16f)),
+                        .clip(tileShape)
+                        .background(OnvoColor.brand.copy(alpha = 0.14f))
+                        .border(0.75.dp, OnvoColor.brand.copy(alpha = 0.24f), tileShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (sent) Icons.Rounded.Verified else Icons.Rounded.MarkEmailUnread,
-                    contentDescription = null,
-                    tint = if (sent) OnvoColor.green else OnvoColor.brand,
-                    modifier = Modifier.size(20.dp),
-                )
+                if (sent) {
+                    CupertinoIcon(
+                        iconCode = CupertinoIcons.checkmarkSealFill,
+                        size = 18.dp,
+                        tint = OnvoColor.green,
+                        contentDescription = null,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.MarkEmailUnread,
+                        contentDescription = null,
+                        tint = OnvoColor.brand,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
 
             Column(
@@ -175,34 +186,36 @@ fun VerifyEmailBanner(
 
                 if (!sent) {
                     Spacer(Modifier.height(4.dp))
-                    Button(
-                        onClick = {
-                            if (sending) return@Button
-                            sending = true
-                            scope.launch {
-                                when (val result = onResend()) {
-                                    is AppResult.Success -> sent = true
-                                    is AppResult.Failure -> {
-                                        val msg = result.error.userMessage()
-                                        ToastCenter.error(msg ?: trNow("verifyBanner.error"))
+                    Box(
+                        modifier =
+                            Modifier
+                                .alpha(if (sending) 0.55f else 1f)
+                                .clip(CircleShape)
+                                .background(OnvoColor.brand)
+                                .clickable(
+                                    enabled = !sending,
+                                    role = Role.Button,
+                                ) {
+                                    if (sending) return@clickable
+                                    sending = true
+                                    scope.launch {
+                                        when (val result = onResend()) {
+                                            is AppResult.Success -> sent = true
+                                            is AppResult.Failure -> {
+                                                val msg = result.error.userMessage()
+                                                ToastCenter.error(msg ?: trNow("verifyBanner.error"))
+                                            }
+                                        }
+                                        sending = false
                                     }
                                 }
-                                sending = false
-                            }
-                        },
-                        enabled = !sending,
-                        shape = CircleShape,
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = OnvoColor.brand,
-                                contentColor = Color.White,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                        modifier = Modifier.height(28.dp),
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = resendLabel,
                             style = OnvoFont.footnote.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White,
                         )
                     }
                 }

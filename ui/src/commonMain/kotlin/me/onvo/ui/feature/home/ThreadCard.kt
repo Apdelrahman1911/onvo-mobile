@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -305,7 +306,7 @@ private fun QuestionRow(
                 Box(modifier = Modifier.weight(1f)) {
                     Text(
                         text = senderName,
-                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold).autoDirection(),
                         color = OnvoColor.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -380,7 +381,7 @@ private fun AnswerRow(
                 ) {
                     Text(
                         text = post.displayName,
-                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold).autoDirection(),
                         color = OnvoColor.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -397,7 +398,7 @@ private fun AnswerRow(
                     if (post.authorUsername.isNotBlank()) {
                         Text(
                             text = ltrHandle(post.authorUsername),
-                            style = OnvoFont.subheadline,
+                            style = OnvoFont.subheadline.copy(textDirection = TextDirection.Ltr),
                             color = OnvoColor.secondaryLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

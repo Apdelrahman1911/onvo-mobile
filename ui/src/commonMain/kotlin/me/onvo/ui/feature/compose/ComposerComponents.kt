@@ -306,14 +306,14 @@ internal fun ComposerCatalogButton(
             ) {
                 CupertinoIcon(
                     iconCode = CupertinoIcons.tvMusicNote,
-                    size = 18.dp,
-                    tint = OnvoColor.brand,
+                    size = 17.dp,
+                    tint = OnvoColor.label,
                     contentDescription = null,
                 )
                 Text(
                     text = tr("media.catalog"),
                     style = OnvoFont.subheadline,
-                    color = OnvoColor.brand,
+                    color = OnvoColor.label,
                 )
             }
         }

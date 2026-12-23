@@ -95,7 +95,7 @@ fun SettingsRoot(
     }
 
     SettingsScaffold(
-        title = tr("settings.title"),
+        title = "",
         onBack = onBack,
         useDoneAction = true,
     ) { modifier ->
@@ -103,9 +103,16 @@ fun SettingsRoot(
             modifier =
                 modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.md),
+                    .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.xs),
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.xl),
         ) {
+            Text(
+                text = tr("settings.title"),
+                style = OnvoFont.largeTitle,
+                color = OnvoColor.label,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+
             // Section 1: Profile, Account, Appearance
             SettingsGroupCard {
                 SettingsNavRow(

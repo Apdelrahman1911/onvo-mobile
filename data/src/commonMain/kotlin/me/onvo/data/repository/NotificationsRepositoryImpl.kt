@@ -267,16 +267,27 @@ internal fun NotificationV3Dto.toDomain(destinationPresent: Boolean = false): Ap
     val actorIdResolved = firstActor?.id.clean() ?: actorId.clean()
     val actualUsername = firstActor?.username.clean()
     val isGuest = mappedActors.isEmpty() && actorIdResolved == null
-    val route = if (destinationPresent) parseDestination(destination) else when (kind) {
-        NotificationKind.NewFollower -> when {
-            actualUsername != null -> NotificationDestination.Profile(username = actualUsername)
-            actorIdResolved != null -> NotificationDestination.Profile(userId = actorIdResolved)
-            else -> null
+    val route = if (destinationPresent) {
+        parseDestination(destination)
+    } else {
+        when (kind) {
+            NotificationKind.NewFollower -> when {
+                actualUsername != null -> NotificationDestination.Profile(username = actualUsername)
+                actorIdResolved != null -> NotificationDestination.Profile(userId = actorIdResolved)
+                else -> null
+            }
+            NotificationKind.StoryLike,
+            NotificationKind.StoryView,
+            NotificationKind.StoryReply,
+            -> targetId.clean()?.let(NotificationDestination::Story)
+            NotificationKind.PostLike,
+            NotificationKind.PostReply,
+            NotificationKind.Repost,
+            NotificationKind.Bookmark,
+            -> targetId.clean()?.let { NotificationDestination.Post(it) }
+            NotificationKind.MessageReceived -> targetId.clean()?.let(NotificationDestination::Inbox)
+            NotificationKind.System -> null
         }
-        // The legacy story namespace is unambiguous; the exact loader validates expiry.
-        NotificationKind.StoryLike, NotificationKind.StoryView, NotificationKind.StoryReply -> targetId.clean()?.let(NotificationDestination::Story)
-        // An old engagement target could mean either post or message: never guess.
-        else -> null
     }
     val suppressPreview =
         kind == NotificationKind.StoryView ||
@@ -318,12 +329,13 @@ internal fun NotificationV3Dto.toDomain(destinationPresent: Boolean = false): Ap
 
 private fun parseDestination(value: JsonElement?): NotificationDestination? {
     val obj = value as? JsonObject ?: return null
-    fun field(key: String) = (obj[key] as? JsonPrimitive)?.contentOrNull.clean()
+    fun field(vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { k -> (obj[k] as? JsonPrimitive)?.contentOrNull.clean() }
     return when (field("type")) {
-        "post" -> field("post_id")?.let { NotificationDestination.Post(it, field("message_id")) }
+        "post" -> field("post_id", "postId")?.let { NotificationDestination.Post(it, field("message_id", "messageId")) }
         "profile" -> field("username")?.let { NotificationDestination.Profile(username = it) }
-        "story" -> field("story_id")?.let(NotificationDestination::Story)
-        "inbox" -> field("message_id")?.let(NotificationDestination::Inbox)
+        "story" -> field("story_id", "storyId")?.let(NotificationDestination::Story)
+        "inbox" -> field("message_id", "messageId")?.let(NotificationDestination::Inbox)
         else -> null
     }
 }

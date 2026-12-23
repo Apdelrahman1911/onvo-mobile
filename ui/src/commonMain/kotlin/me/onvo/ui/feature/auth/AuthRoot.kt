@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -159,126 +161,152 @@ fun AuthRoot(
     ) {
         OnvoBackdrop(modifier = Modifier.fillMaxSize())
 
-        Column(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val compactHeight = maxHeight < 700.dp
+            val fieldHeight = if (compactHeight) 46.dp else 54.dp
+            val wordmarkHeight = if (compactHeight) 38.dp else 54.dp
+            val sectionSpacing = if (compactHeight) OnvoSpacing.md else OnvoSpacing.xl
+            val innerSpacing = if (compactHeight) 8.dp else OnvoSpacing.md
+            val providerGap = if (compactHeight) 8.dp else 10.dp
+
             Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(scrollState),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
                     modifier =
                         Modifier
-                            .widthIn(max = 440.dp)
+                            .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = OnvoSpacing.xl)
-                            .padding(top = 8.dp, bottom = OnvoSpacing.xl)
-                            .animateContentSize(
-                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            ),
-                    verticalArrangement = Arrangement.spacedBy(OnvoSpacing.xl),
+                            .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AuthHeader(mode = state.mode)
-
-                    GlassContainer(
-                        modifier = Modifier.fillMaxWidth(),
-                        spacing = 14.dp,
+                    Column(
+                        modifier =
+                            Modifier
+                                .widthIn(max = 440.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = OnvoSpacing.xl)
+                                .padding(
+                                    top = if (compactHeight) 4.dp else 8.dp,
+                                    bottom = if (compactHeight) OnvoSpacing.sm else OnvoSpacing.xl,
+                                )
+                                .animateContentSize(
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                ),
+                        verticalArrangement = Arrangement.spacedBy(sectionSpacing),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
+                        AuthHeader(
+                            mode = state.mode,
+                            wordmarkHeight = wordmarkHeight,
+                            topPadding = if (compactHeight) OnvoSpacing.sm else OnvoSpacing.lg,
+                        )
+
+                        GlassContainer(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            spacing = if (compactHeight) 10.dp else 14.dp,
                         ) {
-                            AuthProviders(
-                                state = state,
-                                onApple = { viewModel.onIntent(AuthIntent.AppleClicked) },
-                                onGoogle = { viewModel.onIntent(AuthIntent.GoogleClicked) },
-                                onTwitter = { viewModel.onIntent(AuthIntent.TwitterClicked) },
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(innerSpacing),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                AuthProviders(
+                                    state = state,
+                                    buttonHeight = fieldHeight,
+                                    verticalGap = providerGap,
+                                    onApple = { viewModel.onIntent(AuthIntent.AppleClicked) },
+                                    onGoogle = { viewModel.onIntent(AuthIntent.GoogleClicked) },
+                                    onTwitter = { viewModel.onIntent(AuthIntent.TwitterClicked) },
+                                )
 
-                            AuthDivider()
+                                AuthDivider()
 
-                            AuthFields(
-                                state = state,
-                                focusedField = focusedField,
-                                onFocusChanged = { field, isFocused ->
-                                    if (isFocused) {
-                                        focusedField = field
-                                    } else if (focusedField == field) {
-                                        focusedField = null
+                                AuthFields(
+                                    state = state,
+                                    fieldHeight = fieldHeight,
+                                    verticalGap = providerGap,
+                                    focusedField = focusedField,
+                                    onFocusChanged = { field, isFocused ->
+                                        if (isFocused) {
+                                            focusedField = field
+                                        } else if (focusedField == field) {
+                                            focusedField = null
+                                        }
+                                    },
+                                    onIntent = viewModel::onIntent,
+                                )
+
+                                AuthSubmitButton(
+                                    state = state,
+                                    minHeight = fieldHeight,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        viewModel.onIntent(AuthIntent.SubmitClicked)
+                                    },
+                                )
+
+                                if (state.mode == AuthMode.Login) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .heightIn(min = if (compactHeight) 30.dp else 36.dp)
+                                                .clip(CircleShape)
+                                                .clickable(
+                                                    enabled = !state.isBusy,
+                                                    role = Role.Button,
+                                                ) {
+                                                    focusManager.clearFocus()
+                                                    showForgot = true
+                                                }.padding(horizontal = OnvoSpacing.md),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = tr("auth.login.forgot"),
+                                            style = OnvoFont.footnote.copy(fontWeight = FontWeight.Medium),
+                                            color = OnvoColor.secondaryLabel,
+                                        )
                                     }
-                                },
-                                onIntent = viewModel::onIntent,
-                            )
-
-                            AuthSubmitButton(
-                                state = state,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    viewModel.onIntent(AuthIntent.SubmitClicked)
-                                },
-                            )
-
-                            if (state.mode == AuthMode.Login) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .heightIn(min = 36.dp)
-                                            .clip(CircleShape)
-                                            .clickable(
-                                                enabled = !state.isBusy,
-                                                role = Role.Button,
-                                            ) {
-                                                focusManager.clearFocus()
-                                                showForgot = true
-                                            }.padding(horizontal = OnvoSpacing.md),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = tr("auth.login.forgot"),
-                                        style = OnvoFont.footnote.copy(fontWeight = FontWeight.Medium),
-                                        color = OnvoColor.secondaryLabel,
-                                    )
                                 }
-                            }
 
-                            if (state.mode == AuthMode.Signup) {
-                                AuthTermsHint(onOpenUrl = onOpenUrl)
+                                if (state.mode == AuthMode.Signup) {
+                                    AuthTermsHint(onOpenUrl = onOpenUrl)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            AnimatedVisibility(
-                visible = focusedField == null,
-                enter = fadeIn(animationSpec = tween(durationMillis = 200)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 200)),
-            ) {
-                AuthFooter(
-                    mode = state.mode,
-                    isBusy = state.isBusy,
-                    onToggleMode = {
-                        focusManager.clearFocus()
-                        viewModel.onIntent(AuthIntent.ToggleMode)
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = OnvoSpacing.xl)
-                            .padding(top = OnvoSpacing.xs, bottom = OnvoSpacing.sm),
-                )
+                AnimatedVisibility(
+                    visible = focusedField == null,
+                    enter = fadeIn(animationSpec = tween(durationMillis = 200)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                ) {
+                    AuthFooter(
+                        mode = state.mode,
+                        isBusy = state.isBusy,
+                        onToggleMode = {
+                            focusManager.clearFocus()
+                            viewModel.onIntent(AuthIntent.ToggleMode)
+                        },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = OnvoSpacing.xl)
+                                .padding(
+                                    top = if (compactHeight) 2.dp else OnvoSpacing.xs,
+                                    bottom = if (compactHeight) 4.dp else OnvoSpacing.sm,
+                                ),
+                    )
+                }
             }
         }
 
@@ -304,17 +332,21 @@ fun AuthRoot(
 }
 
 @Composable
-private fun AuthHeader(mode: AuthMode) {
+private fun AuthHeader(
+    mode: AuthMode,
+    wordmarkHeight: Dp = 54.dp,
+    topPadding: Dp = OnvoSpacing.lg,
+) {
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = OnvoSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+                .padding(top = topPadding),
+        verticalArrangement = Arrangement.spacedBy(if (wordmarkHeight < 46.dp) OnvoSpacing.sm else OnvoSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         OnvoWordmark(
-            modifier = Modifier.height(54.dp),
+            modifier = Modifier.height(wordmarkHeight),
             tint = OnvoColor.primary,
             contentDescription = BRAND_APP_NAME,
         )
@@ -365,8 +397,8 @@ private fun AuthHelpMenu(
         ) {
             CupertinoIcon(
                 iconCode = CupertinoIcons.ellipsis,
-                size = 17.dp,
-                tint = OnvoColor.primary,
+                size = 19.dp,
+                tint = OnvoColor.label,
                 contentDescription = menuLabel,
             )
         }
@@ -452,6 +484,8 @@ private fun AuthHelpMenu(
 @Composable
 private fun AuthProviders(
     state: AuthUiState,
+    buttonHeight: Dp = 54.dp,
+    verticalGap: Dp = 10.dp,
     onApple: () -> Unit,
     onGoogle: () -> Unit,
     onTwitter: () -> Unit,
@@ -499,12 +533,13 @@ private fun AuthProviders(
     } else {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(verticalGap),
         ) {
             FullWidthProviderButton(
                 title = appleLabel,
                 kind = AuthLoadAction.Apple,
                 state = state,
+                buttonHeight = buttonHeight,
                 onClick = onApple,
             ) {
                 Icon(
@@ -518,6 +553,7 @@ private fun AuthProviders(
                 title = googleLabel,
                 kind = AuthLoadAction.Google,
                 state = state,
+                buttonHeight = buttonHeight,
                 onClick = onGoogle,
             ) {
                 GoogleLogo(modifier = Modifier.size(19.dp))
@@ -526,6 +562,7 @@ private fun AuthProviders(
                 title = xLabel,
                 kind = AuthLoadAction.Twitter,
                 state = state,
+                buttonHeight = buttonHeight,
                 onClick = onTwitter,
             ) {
                 XLogo(modifier = Modifier.size(19.dp), tint = OnvoColor.primary)
@@ -539,6 +576,7 @@ private fun FullWidthProviderButton(
     title: String,
     kind: AuthLoadAction,
     state: AuthUiState,
+    buttonHeight: Dp = 54.dp,
     onClick: () -> Unit,
     logo: @Composable () -> Unit,
 ) {
@@ -549,7 +587,7 @@ private fun FullWidthProviderButton(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(buttonHeight)
                 .alpha(if (dimmed) 0.5f else 1f)
                 .pressScale(interactionSource)
                 .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
@@ -673,6 +711,8 @@ private fun AuthDivider() {
 @Composable
 private fun AuthFields(
     state: AuthUiState,
+    fieldHeight: Dp = 54.dp,
+    verticalGap: Dp = 10.dp,
     focusedField: AuthField?,
     onFocusChanged: (AuthField, Boolean) -> Unit,
     onIntent: (AuthIntent) -> Unit,
@@ -681,7 +721,7 @@ private fun AuthFields(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(verticalGap),
     ) {
         if (state.mode == AuthMode.Signup) {
             GlassTextField(
@@ -690,6 +730,7 @@ private fun AuthFields(
                 onValueChange = { onIntent(AuthIntent.UsernameChanged(it)) },
                 iconCode = CupertinoIcons.at,
                 active = focusedField == AuthField.Username,
+                fieldHeight = fieldHeight,
                 onFocusChanged = { onFocusChanged(AuthField.Username, it) },
                 keyboardOptions =
                     KeyboardOptions(
@@ -706,6 +747,7 @@ private fun AuthFields(
                 onValueChange = { onIntent(AuthIntent.EmailChanged(it)) },
                 iconCode = CupertinoIcons.envelope,
                 active = focusedField == AuthField.Email,
+                fieldHeight = fieldHeight,
                 onFocusChanged = { onFocusChanged(AuthField.Email, it) },
                 keyboardOptions =
                     KeyboardOptions(
@@ -722,6 +764,7 @@ private fun AuthFields(
                 onValueChange = { onIntent(AuthIntent.DisplayNameChanged(it)) },
                 iconCode = CupertinoIcons.personCropRectangle,
                 active = focusedField == AuthField.DisplayName,
+                fieldHeight = fieldHeight,
                 onFocusChanged = { onFocusChanged(AuthField.DisplayName, it) },
                 keyboardOptions =
                     KeyboardOptions(
@@ -739,6 +782,7 @@ private fun AuthFields(
                 onValueChange = { onIntent(AuthIntent.IdentifierChanged(it)) },
                 iconCode = CupertinoIcons.person,
                 active = focusedField == AuthField.Identifier,
+                fieldHeight = fieldHeight,
                 onFocusChanged = { onFocusChanged(AuthField.Identifier, it) },
                 keyboardOptions =
                     KeyboardOptions(
@@ -763,6 +807,7 @@ private fun AuthFields(
             value = state.password,
             showPassword = state.showPassword,
             active = focusedField == AuthField.Password,
+            fieldHeight = fieldHeight,
             onValueChange = { onIntent(AuthIntent.PasswordChanged(it)) },
             onToggleVisibility = { onIntent(AuthIntent.TogglePasswordVisibility) },
             onFocusChanged = { onFocusChanged(AuthField.Password, it) },
@@ -781,11 +826,12 @@ private fun GlassTextField(
     onValueChange: (String) -> Unit,
     iconCode: Int,
     active: Boolean,
+    fieldHeight: Dp = 54.dp,
     onFocusChanged: (Boolean) -> Unit,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions,
 ) {
-    GlassFieldChrome(active = active) {
+    GlassFieldChrome(active = active, fieldHeight = fieldHeight) {
         Box(
             modifier = Modifier.width(22.dp),
             contentAlignment = Alignment.Center,
@@ -833,6 +879,7 @@ private fun GlassPasswordField(
     value: String,
     showPassword: Boolean,
     active: Boolean,
+    fieldHeight: Dp = 54.dp,
     onValueChange: (String) -> Unit,
     onToggleVisibility: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
@@ -840,7 +887,7 @@ private fun GlassPasswordField(
 ) {
     val toggleLabel = tr(if (showPassword) "auth.password.hide" else "auth.password.show")
 
-    GlassFieldChrome(active = active) {
+    GlassFieldChrome(active = active, fieldHeight = fieldHeight) {
         Box(
             modifier = Modifier.width(22.dp),
             contentAlignment = Alignment.Center,
@@ -899,7 +946,7 @@ private fun GlassPasswordField(
         ) {
             CupertinoIcon(
                 iconCode = if (showPassword) CupertinoIcons.eyeSlash else CupertinoIcons.eye,
-                size = 15.dp,
+                size = 18.dp,
                 tint = OnvoColor.secondaryLabel,
                 contentDescription = toggleLabel,
             )
@@ -910,6 +957,7 @@ private fun GlassPasswordField(
 @Composable
 private fun GlassFieldChrome(
     active: Boolean,
+    fieldHeight: Dp = 54.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val borderColor by animateColorAsState(
@@ -922,7 +970,7 @@ private fun GlassFieldChrome(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(fieldHeight)
                 .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
                 .border(width = 1.5.dp, color = borderColor, shape = CircleShape)
                 .padding(horizontal = 16.dp),
@@ -935,6 +983,7 @@ private fun GlassFieldChrome(
 @Composable
 private fun AuthSubmitButton(
     state: AuthUiState,
+    minHeight: Dp = 54.dp,
     onClick: () -> Unit,
 ) {
     val isDark = OnvoColor.systemBackground.luminance() < 0.5f
@@ -956,7 +1005,7 @@ private fun AuthSubmitButton(
             Modifier
                 .fillMaxWidth()
                 .padding(top = OnvoSpacing.xs)
-                .heightIn(min = 54.dp)
+                .heightIn(min = minHeight)
                 .alpha(if (dimmed) 0.5f else 1f)
                 .pressScale(interactionSource)
                 .clip(CircleShape)

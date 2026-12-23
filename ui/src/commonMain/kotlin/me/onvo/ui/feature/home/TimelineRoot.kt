@@ -64,6 +64,7 @@ import me.onvo.ui.feature.social.ReportSheet
 import me.onvo.ui.feature.social.SuggestedCarousel
 import me.onvo.ui.feature.stories.StoriesRow
 import me.onvo.ui.navigation.LocalHomeTabReselect
+import me.onvo.ui.navigation.LocalTabBarOverlayBottomPadding
 import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoSpacing
@@ -147,6 +148,8 @@ fun TimelineRoot(
         }
     }
 
+    val tabBarBottom = LocalTabBarOverlayBottomPadding.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -171,7 +174,7 @@ fun TimelineRoot(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         top = OnvoSpacing.xs,
-                        bottom = ComposeFabSize + OnvoSpacing.xl,
+                        bottom = ComposeFabSize + OnvoSpacing.xl + tabBarBottom,
                     ),
                     verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
                 ) {
@@ -264,7 +267,7 @@ fun TimelineRoot(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md),
+                .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md + tabBarBottom),
         )
     }
 

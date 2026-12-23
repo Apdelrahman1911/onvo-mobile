@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -128,10 +129,10 @@ internal fun ReceivedQuestionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(OnvoRadius.lg))
+            .clip(RoundedCornerShape(20.dp))
             .background(opaqueCardFill)
             .alpha(if (isBlocked) 0.6f else 1f)
-            .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.md),
+            .padding(horizontal = OnvoSpacing.lg, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
     ) {
         // Header: 38dp avatar + name/verified/blocked/time + handle (@username or #revealedId).
@@ -304,24 +305,26 @@ internal fun ReceivedQuestionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         ) {
-            FilledTonalButton(
-                onClick = onReply,
-                shape = RoundedCornerShape(OnvoRadius.md),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = OnvoColor.brand.copy(alpha = 0.14f),
-                    contentColor = OnvoColor.brand,
-                ),
+            Row(
+                modifier = Modifier
+                    .height(30.dp)
+                    .clip(CircleShape)
+                    .background(OnvoColor.brand.copy(alpha = 0.14f), CircleShape)
+                    .clickable(onClick = onReply)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Reply,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    tint = OnvoColor.brand,
+                    modifier = Modifier.size(15.dp),
                 )
-                Spacer(Modifier.width(5.dp))
                 Text(
                     text = tr("inbox.reply"),
-                    style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    style = OnvoFont.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = OnvoColor.brand,
                 )
             }
 

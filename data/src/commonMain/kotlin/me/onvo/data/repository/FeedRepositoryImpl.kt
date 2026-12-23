@@ -236,17 +236,17 @@ class FeedRepositoryImpl(
         val allUnspecified = dtos.all { it.isRoot == null }
         val fallbackRoot =
             if (explicitRoot == null && heuristicRoot == null && allUnspecified) {
-                val known =
-                    rootId.takeIf { it.isNotBlank() && it != postIdForRoute }?.let { knownId ->
-                        posts.firstOrNull { it.id == knownId && !it.isAnonymous }
-                    }
                 val anonAsk = posts.firstOrNull { it.isAnonymous && it.replyToId == null }
                 val publishedAnswer =
                     anonAsk?.let { ask ->
                         posts.firstOrNull { it.replyToId == ask.id && !it.isAnonymous }
                     }
                 val topLevelAuthored = posts.firstOrNull { it.replyToId == null && !it.isAnonymous }
-                known ?: publishedAnswer ?: topLevelAuthored ?: posts.firstOrNull()
+                val known =
+                    rootId.takeIf { it.isNotBlank() && it != postIdForRoute }?.let { knownId ->
+                        posts.firstOrNull { it.id == knownId && !it.isAnonymous }
+                    }
+                publishedAnswer ?: topLevelAuthored ?: known ?: posts.firstOrNull()
             } else {
                 null
             }

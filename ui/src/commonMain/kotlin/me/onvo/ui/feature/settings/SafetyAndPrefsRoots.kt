@@ -252,12 +252,15 @@ fun BlockedWordsRoot(
                         .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(OnvoSpacing.xl),
             ) {
-                SettingsGroupCard(footer = tr("settings.safety.blockedWordsDesc")) {
+                SettingsGroupCard(
+                    footer = tr("settings.safety.blockedWordsDesc"),
+                    shape = CircleShape,
+                ) {
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(start = OnvoSpacing.lg, end = OnvoSpacing.sm, top = 4.dp, bottom = 4.dp),
+                                .padding(start = OnvoSpacing.lg, end = OnvoSpacing.sm, top = 5.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.weight(1f)) {
@@ -297,9 +300,9 @@ fun BlockedWordsRoot(
                 }
 
                 if (state.words.isNotEmpty()) {
-                    SettingsGroupCard {
+                    SettingsGroupCard(shape = RoundedCornerShape(22.dp)) {
                         FlowRow(
-                            modifier = Modifier.fillMaxWidth().padding(OnvoSpacing.md),
+                            modifier = Modifier.fillMaxWidth().padding(OnvoSpacing.lg),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {

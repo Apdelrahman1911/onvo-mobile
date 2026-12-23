@@ -22,7 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -265,49 +267,57 @@ private fun SignedInShell(
                 )
             }
 
-            AdaptiveScaffold(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .then(
-                            if (showVerifyBanner) {
-                                Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                containerColor = OnvoColor.systemBackground,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    if (topLevel.activeStackDepth == 1) {
-                        OnvoBottomTabBar(
-                            activeTab = activeTab,
-                            inboxBadge = status?.counts?.inboxBadge ?: 0,
-                            notificationBadge = status?.counts?.notificationBadge ?: 0,
-                            avatarUrl = status?.user?.avatarUrl,
-                            onSelectTab = { tab ->
-                                if (tab == OnvoTab.Notifications) {
-                                    statusRepository.markNotificationsSeen()
-                                }
-                                if (tab == activeTab) {
-                                    val popped = topLevel.popToTabRoot(tab.route)
-                                    if (!popped && tab == OnvoTab.Timeline) {
-                                        homeReselectTicks.tryEmit(Unit)
-                                    }
-                                } else {
-                                    topLevel.switchTopLevel(tab.route)
-                                }
-                            },
-                        )
+            val showBottomBar = topLevel.activeStackDepth == 1
+            val floatsOverContent = floatsTabBarOverContent()
+            val selectTab: (OnvoTab) -> Unit = { tab ->
+                if (tab == OnvoTab.Notifications) {
+                    statusRepository.markNotificationsSeen()
+                }
+                if (tab == activeTab) {
+                    val popped = topLevel.popToTabRoot(tab.route)
+                    if (!popped && tab == OnvoTab.Timeline) {
+                        homeReselectTicks.tryEmit(Unit)
                     }
-                },
-            ) { innerPadding ->
-                Box(
+                } else {
+                    topLevel.switchTopLevel(tab.route)
+                }
+            }
+
+            CompositionLocalProvider(
+                LocalTabBarOverlayBottomPadding provides
+                    if (showBottomBar && floatsOverContent) 96.dp else 0.dp,
+            ) {
+                AdaptiveScaffold(
                     modifier =
                         Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                ) {
+                            .weight(1f)
+                            .then(
+                                if (showVerifyBanner) {
+                                    Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    containerColor = OnvoColor.systemBackground,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    bottomBar = {
+                        if (showBottomBar && !floatsOverContent) {
+                            OnvoBottomTabBar(
+                                activeTab = activeTab,
+                                inboxBadge = status?.counts?.inboxBadge ?: 0,
+                                notificationBadge = status?.counts?.notificationBadge ?: 0,
+                                avatarUrl = status?.user?.avatarUrl,
+                                onSelectTab = selectTab,
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding),
+                    ) {
                     val render: @Composable (OnvoRoute) -> Unit = { route ->
                         RenderShellRoute(
                             route = route,
@@ -395,7 +405,18 @@ private fun SignedInShell(
                                 entry<ForgotPassword> { }
                             },
                     )
+                    if (showBottomBar && floatsOverContent) {
+                        OnvoBottomTabBar(
+                            activeTab = activeTab,
+                            inboxBadge = status?.counts?.inboxBadge ?: 0,
+                            notificationBadge = status?.counts?.notificationBadge ?: 0,
+                            avatarUrl = status?.user?.avatarUrl,
+                            onSelectTab = selectTab,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
+            }
             }
         }
 

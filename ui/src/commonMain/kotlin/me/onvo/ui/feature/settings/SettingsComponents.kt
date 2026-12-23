@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -250,14 +251,17 @@ internal fun SettingsNavRow(
             )
             Spacer(Modifier.width(OnvoSpacing.md))
         }
+        val hasTrailingValue = !trailingValue.isNullOrBlank()
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = if (hasTrailingValue) Modifier else Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Text(
                 text = title,
                 style = OnvoFont.body,
                 color = OnvoColor.label,
+                maxLines = if (hasTrailingValue) 1 else Int.MAX_VALUE,
+                softWrap = !hasTrailingValue,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -267,14 +271,16 @@ internal fun SettingsNavRow(
                 )
             }
         }
-        if (!trailingValue.isNullOrBlank()) {
-            Spacer(Modifier.width(OnvoSpacing.sm))
+        if (hasTrailingValue) {
+            Spacer(Modifier.width(OnvoSpacing.md))
             Text(
-                text = trailingValue,
+                text = trailingValue.orEmpty(),
                 style = OnvoFont.body,
                 color = OnvoColor.secondaryLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.width(OnvoSpacing.sm))

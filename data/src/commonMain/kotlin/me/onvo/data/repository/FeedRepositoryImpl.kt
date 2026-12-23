@@ -672,7 +672,7 @@ internal fun MessageDtoV3.toPost(defaultIsRoot: Boolean = false): Post? {
         flagged = flagged,
         flaggedReason = flaggedReason,
         visibility = parseVisibility(visibility),
-        isRoot = postId != null && (isRoot ?: (defaultIsRoot || counts.views != null || question != null)),
+        isRoot = postId != null && (isRoot ?: (defaultIsRoot || counts.views != null)),
         question = question?.toPost()?.copy(isRoot = false),
         repostedBy = repostedBy?.let { Reposter(it.id.orEmpty(), it.username.orEmpty(), it.avatarUrl, it.isVerified) },
         repostedAt = repostedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },

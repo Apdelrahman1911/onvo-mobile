@@ -108,7 +108,7 @@ fun SettingsRoot(
         ) {
             Text(
                 text = tr("settings.title"),
-                style = OnvoFont.largeTitle,
+                style = OnvoFont.largeTitle.copy(fontWeight = FontWeight.Bold),
                 color = OnvoColor.label,
                 modifier = Modifier.padding(top = 2.dp),
             )

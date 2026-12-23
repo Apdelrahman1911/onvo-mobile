@@ -2,22 +2,33 @@
 
 package me.onvo.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nativra.ui.tabs.AdaptiveTabItem
-import io.github.nativra.ui.tabs.AdaptiveTabRow
 
 /**
- * Shared iOS-styled segmented picker backed by Nativra [AdaptiveTabRow].
- *
- * Uses native `UISegmentedControl` (~32 pt compact height) on iOS and a high-contrast Material
- * fallback on Android/Desktop:
- * - Light mode: `tertiarySystemFill` track + crisp `#FFFFFF` selected pill
- * - Dark mode: `tertiarySystemFill` track + lifted `#545458` selected pill (matching UIKit dark
- *   `UISegmentedControl` thumb contrast so the active segment never blends into the track)
+ * Shared iOS-styled segmented picker mirroring iOS 26 capsule `PickerStyle.segmented`:
+ * - Compact 32 pt pill height with zero vertical label clipping
+ * - Light mode: `tertiarySystemFill` track + crisp `#FFFFFF` lifted pill
+ * - Dark mode: `tertiarySystemFill` track + lifted `#545458` pill matching UIKit dark contrast
  */
 @Composable
 fun OnvoSegmentedControl(
@@ -29,15 +40,49 @@ fun OnvoSegmentedControl(
 ) {
     val isDark = LocalOnvoIsDark.current
     val indicatorColor = if (isDark) Color(0xFF545458) else Color.White
-    AdaptiveTabRow(
-        selectedTabIndex = selectedTabIndex,
-        tabs = tabs,
-        onTabSelected = onTabSelected,
-        equalWidth = equalWidth,
-        containerColor = OnvoColor.tertiarySystemFill,
-        indicatorColor = indicatorColor,
-        selectedContentColor = OnvoColor.label,
-        unselectedContentColor = OnvoColor.secondaryLabel,
-        modifier = modifier.height(34.dp),
-    )
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(OnvoColor.tertiarySystemFill)
+                .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEachIndexed { index, item ->
+            val selected = index == selectedTabIndex
+            Box(
+                modifier =
+                    Modifier
+                        .then(if (equalWidth) Modifier.weight(1f) else Modifier)
+                        .height(30.dp)
+                        .then(
+                            if (selected) {
+                                Modifier
+                                    .shadow(elevation = if (isDark) 1.dp else 2.dp, shape = CircleShape)
+                                    .background(indicatorColor, CircleShape)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .clip(CircleShape)
+                        .clickable(role = Role.Tab) { onTabSelected(index) }
+                        .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = item.label,
+                    style =
+                        OnvoFont.footnote.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                    color = if (selected) OnvoColor.label else OnvoColor.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

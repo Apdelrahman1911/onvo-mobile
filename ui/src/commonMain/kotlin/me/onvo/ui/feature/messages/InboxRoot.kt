@@ -522,8 +522,11 @@ fun InboxRoot(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md + tabBarBottom)
-                    .size(58.dp)
+                    .padding(
+                        end = OnvoSpacing.lg,
+                        bottom = if (tabBarBottom > 0.dp) tabBarBottom - 4.dp else OnvoSpacing.md,
+                    )
+                    .size(54.dp)
                     .pressScale(fabInteraction)
                     .clip(CircleShape)
                     .background(OnvoColor.brand, CircleShape)

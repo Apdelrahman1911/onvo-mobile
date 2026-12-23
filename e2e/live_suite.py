@@ -148,22 +148,30 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
         for key in ("done", "cancel", "back", "ok_alert"):
             btn = find_label_key(nodes, key, lang)
             if btn:
+                # Never confuse VerifyEmailBanner's trailing Dismiss/Close X with a navigation back button!
+                bb = btn.get("bounds") or {}
+                vw_cur, _ = _viewport(ui)
+                if key == "back" and bb.get("y", 999) < 195 and (
+                    (lang == "en" and bb.get("x", 0) > vw_cur * 0.65)
+                    or (lang == "ar" and bb.get("x", 999) < vw_cur * 0.35)
+                ):
+                    continue
                 ui.click_node(btn)
                 time.sleep(1.0)
                 break
         else:
             vw, vh = _viewport(ui)
-            has_banner = bool(find_by_candidates(nodes, ("confirm your email", "أكد بريدك الإلكتروني")))
+            has_banner = bool(find_by_candidates(nodes, ("confirm your email", "بريدك الإلكتروني")))
             back_y = 232 if (row() == "ios" and has_banner) else 92
             back_x = 36 if lang == "en" else vw - 36
-            # First try top-leading back circle (accounting for VerifyEmailBanner offset), then swipe down sheet
+            # First try top-leading back circle (accounting for VerifyEmailBanner offset)
             ui.cmd("pointer.click", x=back_x, y=back_y)
             time.sleep(0.9)
             if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
-                if row() == "ios" and has_banner:
-                    # Also try secondary nav-bar Y in case banner height differed slightly
-                    ui.cmd("pointer.click", x=back_x, y=218)
-                    time.sleep(0.8)
+                if row() == "ios":
+                    # Interactive iOS left-edge swipe reliably pops NavigationStack regardless of nav-bar Y
+                    _swipe(ui, 8, vh // 2, int(vw * 0.84), vh // 2, duration_ms=320)
+                    time.sleep(0.9)
             if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
                 _swipe(ui, vw // 2, int(vh * 0.16), vw // 2, int(vh * 0.88), duration_ms=360)
                 time.sleep(1.0)
@@ -349,31 +357,37 @@ def _open_settings_from_profile(ui, lang: str = "en") -> bool:
 def _dismiss_verify_banner(ui, lang: str = "en") -> bool:
     """Explicitly dismiss the top VerifyEmailBanner on both Swift and KMP so RTL captures match."""
     nodes = ui.nodes()
-    banner = find_by_candidates(nodes, ("confirm your email", "أكد بريدك الإلكتروني"))
+    # Match both Arabic with shadda ("أكّد بريدك الإلكتروني") and without ("أكد بريدك الإلكتروني")
+    banner = find_by_candidates(nodes, ("confirm your email", "بريدك الإلكتروني"))
     if not banner:
         return False
     bb = banner.get("bounds") or {}
     by = int(bb.get("y", 100))
-    vw, vh = _viewport(ui)
-    # Find close button inside banner vertical band
+    vw, _ = _viewport(ui)
     close_cands = [
         n
         for n in nodes
         if is_visible(n)
-        and abs((n.get("bounds") or {}).get("y", 999) - by) < 60
+        and abs((n.get("bounds") or {}).get("y", 999) - by) < 70
         and any(t.lower() in ("dismiss", "close", "إغلاق", "تجاهل", "x", "xmark") for t in node_texts(n))
     ]
     if close_cands:
         ui.click_node(close_cands[0])
         time.sleep(0.9)
         return True
-    # Fallback: tap the dismiss X circle at the trailing corner of the banner card
-    cx = int(vw - 26) if lang == "en" else 26
-    cy = max(66, by + 6)
+    cx = int(vw - 32) if lang == "en" else 32
+    cy = max(72, by + 12)
     ui.diag.append(f"dismiss_verify_banner_tap=({cx},{cy})")
     ui.cmd("pointer.click", x=cx, y=cy)
     time.sleep(0.9)
     return True
+
+
+def _scroll_to_top(ui, swipes: int = 2) -> None:
+    vw, vh = _viewport(ui)
+    for _ in range(swipes):
+        _swipe(ui, vw // 2, int(vh * 0.36), vw // 2, int(vh * 0.82), duration_ms=300)
+        time.sleep(0.5)
 
 
 def _ensure_self_profile(ui, lang: str = "en", peer_handle: str = "onvo_peer_9052cd") -> None:
@@ -856,7 +870,8 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     # DOMAIN 7: Profiles & Social Graph
     # =========================================================================
     evidence.begin("live-profile-social")
-    _tap_tab(ui, "tab_profile", "en", settle=1.6)
+    _ensure_self_profile(ui, "en", peer_handle)
+    _scroll_to_top(ui, swipes=2)
     ui.capture(evidence, screenshots, "29-profile-self")
 
     # Followers sheet
@@ -979,6 +994,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         _tap_tab(ui, "tab_notifications", "ar", settle=1.3)
         ui.capture(evidence, screenshots, "47-rtl-notifications")
         _tap_tab(ui, "tab_profile", "ar", settle=1.3)
+        _scroll_to_top(ui, swipes=2)
         ui.capture(evidence, screenshots, "48-rtl-profile")
         if _open_settings_from_profile(ui, "ar"):
             ui.capture(evidence, screenshots, "51-rtl-settings")

@@ -317,7 +317,7 @@ fun InboxRoot(
                         contentPadding = PaddingValues(
                             start = OnvoSpacing.lg,
                             end = OnvoSpacing.lg,
-                            top = 6.dp,
+                            top = 10.dp,
                             bottom = if (isFocusMode) OnvoSpacing.xl else 88.dp + tabBarBottom,
                         ),
                         verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
@@ -524,7 +524,7 @@ fun InboxRoot(
                     .align(Alignment.BottomEnd)
                     .padding(
                         end = OnvoSpacing.lg,
-                        bottom = if (tabBarBottom > 0.dp) tabBarBottom - 4.dp else OnvoSpacing.md,
+                        bottom = if (tabBarBottom > 0.dp) tabBarBottom + 2.dp else OnvoSpacing.md,
                     )
                     .size(54.dp)
                     .pressScale(fabInteraction)

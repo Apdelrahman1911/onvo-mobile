@@ -260,14 +260,17 @@ fun TimelineRoot(
             }
         }
 
-        // Bottom-trailing floating compose FAB (58x58 tinted glass circle, exact iOS parity).
+        // Bottom-trailing floating compose FAB (54x54 tinted circle, exact iOS parity).
         ComposeFloatingButton(
             onClick = {
                 if (onOpenCompose != null) onOpenCompose() else showCompose = true
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = OnvoSpacing.lg, bottom = OnvoSpacing.md + tabBarBottom),
+                .padding(
+                    end = OnvoSpacing.lg,
+                    bottom = if (tabBarBottom > 0.dp) tabBarBottom - 4.dp else OnvoSpacing.md,
+                ),
         )
     }
 
@@ -354,7 +357,7 @@ private fun TimelineHeaderBar(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .pressScale(appearanceInteraction)
-                .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 34.dp)
+                .onvoGlassCircle(variant = GlassVariant.Regular, diameter = 36.dp)
                 .semantics {
                     contentDescription = appearanceLabel
                     role = Role.Button
@@ -366,11 +369,11 @@ private fun TimelineHeaderBar(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            CupertinoIcon(
-                iconCode = CupertinoIcons.sliderHorizontal3,
-                size = 16.dp,
-                tint = OnvoColor.primary,
+            androidx.compose.material3.Icon(
+                imageVector = me.onvo.ui.common.OnvoSfVectors.SliderHorizontal3,
                 contentDescription = null,
+                tint = OnvoColor.primary,
+                modifier = Modifier.size(18.dp),
             )
         }
     }

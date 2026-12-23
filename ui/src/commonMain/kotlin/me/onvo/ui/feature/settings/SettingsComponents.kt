@@ -1,5 +1,8 @@
 package me.onvo.ui.feature.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -27,11 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -314,18 +320,57 @@ internal fun SettingsToggleRow(
             color = OnvoColor.label,
             modifier = Modifier.weight(1f).padding(end = OnvoSpacing.md),
         )
-        AdaptiveSwitch(
+        OnvoIosSwitch(
             checked = checked,
-            onCheckedChange = if (enabled) onCheckedChange else null,
             enabled = enabled,
-            colors =
-                SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = OnvoColor.brand,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = OnvoColor.systemFill,
-                    uncheckedBorderColor = Color.Transparent,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+/**
+ * Crisp iOS-exact UISwitch (51x31 capsule, soft filled grey OFF track with ZERO black outline,
+ * brand purple ON track, 27dp elevated white circular thumb). Avoids Nativra/Material3's dark
+ * outlined OFF switch border on Skiko iOS.
+ */
+@Composable
+private fun OnvoIosSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val isDark = me.onvo.ui.theme.LocalOnvoIsDark.current
+    val offTrack = if (isDark) Color(0xFF39393D) else Color(0xFFE5E5EA)
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) OnvoColor.brand else offTrack,
+        label = "onvo_switch_track",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 2.dp,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 450f),
+        label = "onvo_switch_thumb",
+    )
+    Box(
+        modifier =
+            Modifier
+                .size(width = 51.dp, height = 31.dp)
+                .clip(CircleShape)
+                .background(trackColor, CircleShape)
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onClick = { onCheckedChange(!checked) },
                 ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .padding(start = thumbOffset)
+                    .size(27.dp)
+                    .shadow(elevation = 2.dp, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(Color.White, CircleShape),
         )
     }
 }

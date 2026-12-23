@@ -225,44 +225,30 @@ def _find_input_fields(nodes: list[dict]) -> tuple[dict | None, dict | None]:
 
 
 def _open_appearance_sheet(ui, lang: str = "en") -> bool:
-    """Open Appearance & Language sheet from Timeline toolbar (preferred) or Settings."""
+    """Open Appearance & Language sheet reliably via Settings -> Appearance & language (or Timeline toolbar)."""
     _dismiss_overlay_or_back(ui, lang, max_steps=6)
     _tap_tab(ui, "tab_timeline", lang, settle=1.2)
     nodes = ui.nodes()
     btn = find_label_key(nodes, "appearance", lang)
-    if not btn:
-        # Top-trailing icon button on Timeline nav bar (slider.horizontal.3; sits at y~225 under VerifyEmailBanner)
-        vw, vh = _viewport(ui)
-        top_btns = [
-            n
-            for n in nodes
-            if is_visible(n)
-            and node_role(n) in {"button", "image"}
-            and (n.get("bounds") or {}).get("y", 999) < vh * 0.34
-            and (n.get("bounds") or {}).get("y", 0) > vh * 0.06
-            and (n.get("bounds") or {}).get("x", 0) > (vw * 0.65 if lang == "en" else 0)
-            and (n.get("bounds") or {}).get("x", 999) < (vw if lang == "en" else vw * 0.35)
-        ]
-        if top_btns:
-            top_btns.sort(
-                key=lambda n: (-(n.get("bounds") or {}).get("y", 0), -(n.get("bounds") or {}).get("x", 0) if lang == "en" else (n.get("bounds") or {}).get("x", 0)),
-            )
-            btn = top_btns[0]
     if btn:
-        ui.click_node(btn)
-        time.sleep(1.1)
-        if ui.wait_for_any(
-            lambda ns: find_label_key(ns, "theme_light", lang)
-            or find_label_key(ns, "arabic", lang),
-            timeout=6.0,
-        ):
-            return True
-    # Fallback: open Settings from Profile and tap "Appearance & language" row
+        bb = btn.get("bounds") or {}
+        # Guard against accidentally matching VerifyEmailBanner text/dismiss buttons
+        if bb.get("y", 999) < ui.viewport_height * 0.36:
+            ui.click_node(btn)
+            time.sleep(1.1)
+            if ui.wait_for_any(
+                lambda ns: find_label_key(ns, "theme_light", lang)
+                or find_label_key(ns, "arabic", lang),
+                timeout=5.0,
+            ):
+                return True
+    # Deterministic fallback: Profile -> Settings -> Appearance & language (never collides with VerifyEmailBanner!)
+    _ensure_self_profile(ui, lang)
     if _open_settings_from_profile(ui, lang):
         row_btn = find_label_key(ui.nodes(), "appearance", lang)
         if row_btn:
             ui.click_node(row_btn)
-            time.sleep(1.1)
+            time.sleep(1.2)
             return bool(
                 ui.wait_for_any(
                     lambda ns: find_label_key(ns, "theme_light", lang)
@@ -307,8 +293,7 @@ def _set_appearance(ui, *, theme: str | None = None, language: str | None = None
     if done:
         ui.click_node(done)
         time.sleep(1.2)
-    else:
-        _dismiss_overlay_or_back(ui, target_lang)
+    _dismiss_overlay_or_back(ui, target_lang, max_steps=6)
     return True
 
 
@@ -607,13 +592,21 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     time.sleep(2.5)
     _dismiss_ios_alerts(ui, max_rounds=3)
     persisted = bool(
-        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=45.0)
+        ui.wait_for_any(
+            lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en")
+            and bool(find_by_candidates(ns, ("your story", "قصتك", "[onvo-qa]", "bookmarks"))),
+            timeout=45.0,
+        )
     )
+    if not persisted:
+        persisted = bool(
+            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=15.0)
+        )
     if not persisted:
         ui.capture(evidence, screenshots, "06-cold-restart-failed")
         evidence.finish("fail", "Cold restart lost authenticated session")
         raise RuntimeError("Session did not persist across cold restart")
-    time.sleep(2.0)
+    time.sleep(2.5)
     ui.capture(evidence, screenshots, "06-cold-restart-session")
     evidence.finish("pass", "live login + invalid-error + forgot + signup + cold-restart session persisted")
 
@@ -658,13 +651,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         cands = [n for n in comp_nodes if is_visible(n) and node_role(n) in text_roles]
         text_area = cands[0] if cands else None
     if text_area:
-        ui.set_text(text_area, "[E2E-TEMP] Live cross-runner post check https://onvo.me")
-        time.sleep(0.8)
+        ui.set_text(text_area, "[E2E-TEMP] Live cross-runner post check https://onvo.me", dismiss_kbd=False)
+        time.sleep(0.9)
         ui.capture(evidence, screenshots, "09-composer-with-text")
         post_btn = find_label_key(ui.nodes(), "post_submit", "en")
         if post_btn:
             ui.click_node(post_btn)
-            time.sleep(2.2)
+            time.sleep(2.4)
     _dismiss_overlay_or_back(ui, "en")
     ui.capture(evidence, screenshots, "10-timeline-after-post")
 
@@ -685,6 +678,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if card:
         ui.click_node(card)
         time.sleep(2.0)
+        if not find_by_candidates(ui.nodes(), ("post", "write a reply", "replies", "reposts")):
+            cb = card.get("bounds") or {}
+            if "x" in cb and "y" in cb:
+                ui.cmd("pointer.click", x=int(cb["x"] + cb.get("width", 120) / 2), y=int(cb["y"] + cb.get("height", 30) / 2))
+                time.sleep(2.0)
         ui.capture(evidence, screenshots, "11-thread-detail")
         # Like toggle
         like_btn = find_label_key(ui.nodes(), "like", "en")
@@ -710,35 +708,48 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     # =========================================================================
     evidence.begin("live-stories-share-cards")
     _tap_tab(ui, "tab_timeline", "en", settle=1.2)
-    # Tap the first OTHER user's story avatar ring in StoriesRow (avoid "Your story" add-story sheet)
+    # Tap the 2nd story avatar circle (first OTHER user's story right next to "Your story")
     t_nodes = ui.nodes()
     vw, vh = _viewport(ui)
-    story_hit = find_by_candidates(
-        t_nodes,
-        ("onvo qa peer", peer_handle, "atma_4", "_derogatory", "vya"),
-    )
-    if story_hit and (story_hit.get("bounds") or {}).get("y", 999) < vh * 0.48:
-        sb = story_hit.get("bounds") or {}
-        # Tap avatar circle slightly above the username label
-        ui.cmd("pointer.click", x=int(sb.get("x", 120) + sb.get("width", 40) / 2), y=max(140, int(sb.get("y", 330) - 32)))
-        time.sleep(2.0)
-        ui.capture(evidence, screenshots, "15-story-viewer")
-        # Open replies sheet if present
-        reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment"))
+    your_story = find_by_candidates(t_nodes, ("your story", "قصتك"))
+    story_opened = False
+    if your_story and isinstance(your_story.get("bounds"), dict):
+        ysb = your_story["bounds"]
+        ring_x = int(ysb.get("x", 16) + ysb.get("width", 64) + 46)
+        ring_y = max(140, int(ysb.get("y", 340) - 38))
+        ui.diag.append(f"story_ring_tap=({ring_x},{ring_y})")
+        ui.cmd("pointer.click", x=ring_x, y=ring_y)
+        time.sleep(2.2)
+        if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en"):
+            story_opened = True
+    if not story_opened:
+        story_hit = find_by_candidates(
+            t_nodes,
+            ("onvo qa peer", peer_handle, "infiniteaura", "luffy", "atma_4", "_derogatory", "vya"),
+        )
+        if story_hit and (story_hit.get("bounds") or {}).get("y", 999) < vh * 0.52:
+            sb = story_hit.get("bounds") or {}
+            ui.cmd("pointer.click", x=int(sb.get("x", 120) + sb.get("width", 40) / 2), y=max(140, int(sb.get("y", 330) - 34)))
+            time.sleep(2.2)
+            story_opened = True
+    ui.capture(evidence, screenshots, "15-story-viewer")
+    if story_opened:
+        # Open replies sheet if present (tap reply/comment button or bottom reply bar)
+        reply_btn = find_by_candidates(ui.nodes(), ("replies", "comments", "reply", "comment", "reply to"))
         if reply_btn:
             ui.click_node(reply_btn)
-            time.sleep(1.2)
+            time.sleep(1.3)
             ui.capture(evidence, screenshots, "16-story-replies-sheet")
             _dismiss_overlay_or_back(ui, "en")
-        # Close story viewer
         _dismiss_overlay_or_back(ui, "en", max_steps=4)
-    else:
-        ui.diag.append("story_ring_fallback_capture")
-        ui.capture(evidence, screenshots, "15-story-viewer")
 
-    # Open ShareSheet from Profile Share button
-    _tap_tab(ui, "tab_profile", "en", settle=1.3)
-    share_btn = find_label_key(ui.nodes(), "share", "en")
+    # Open ShareSheet from Self Profile header's Share button (always scroll to top first!)
+    _ensure_self_profile(ui, "en", peer_handle)
+    _scroll_to_top(ui, swipes=2)
+    p_nodes = ui.nodes()
+    _, vh_p = _viewport(ui)
+    header_nodes = [n for n in p_nodes if (n.get("bounds") or {}).get("y", 999) < vh_p * 0.65]
+    share_btn = find_label_key(header_nodes, "share", "en") or find_label_key(p_nodes, "share", "en")
     if share_btn:
         ui.click_node(share_btn)
         time.sleep(1.5)
@@ -749,11 +760,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.click_node(card_seg)
             time.sleep(1.8)
             ui.capture(evidence, screenshots, "18-share-cards-noir")
-            for tpl_name in ("Mono", "Classic"):
+            for tpl_name in ("Classic",):
                 tpl_node = find_by_candidates(ui.nodes(), (tpl_name,))
                 if tpl_node:
                     ui.click_node(tpl_node)
-                    time.sleep(1.0)
+                    time.sleep(1.2)
             ui.capture(evidence, screenshots, "18-share-cards-studio")
             # Exercise Save Image on unlocked Classic template (verifies photo permission without opening Plus!)
             save_btn = find_label_key(ui.nodes(), "save_image", "en")
@@ -776,6 +787,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if tech_tile:
         ui.click_node(tech_tile)
         time.sleep(1.8)
+        if _is_tab_shell_visible(ui.nodes(), ui.viewport_height, "en"):
+            tb = tech_tile.get("bounds") or {}
+            if "x" in tb and "y" in tb:
+                ui.cmd("pointer.click", x=int(tb["x"] + tb.get("width", 120) / 2), y=int(tb["y"] + tb.get("height", 44) / 2))
+                time.sleep(1.8)
         ui.capture(evidence, screenshots, "21-discover-category")
         _dismiss_overlay_or_back(ui, "en")
 
@@ -1007,15 +1023,28 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if row() == "ios":
         from e2e import x86sim
         dl_ok = x86sim.open_url(f"onvo://u/{peer_handle}")
+        if dl_ok:
+            time.sleep(1.5)
+            # Accept iOS "Open in 'ONVO'?" system confirmation dialog so the deep link actually routes!
+            snap = ui.cmd("tree.snapshot", limit=2500, force_refresh=True, scope="all")
+            ui.snapshot_id = snap.get("snapshot_id", "")
+            ui.last_snapshot = snap
+            ui.last_nodes = snap.get("nodes") or []
+            open_btn = find_by_candidates(ui.last_nodes, ("open", "فتح"), roles={"button"})
+            if open_btn:
+                ui.diag.append("deeplink_accept_open_alert=1")
+                ui.click_node(open_btn)
+                time.sleep(2.2)
     else:
         from e2e import android
         dl_ok = android.open_url(f"onvo://u/{peer_handle}", app_id())
     if dl_ok:
-        time.sleep(2.0)
+        time.sleep(1.8)
         ui.capture(evidence, screenshots, "52-deeplink-profile")
-        _dismiss_overlay_or_back(ui, "en")
+        _dismiss_overlay_or_back(ui, "en", max_steps=6)
 
     # 8g. Sign out back to Auth
+    _ensure_self_profile(ui, "en", peer_handle)
     if _open_settings_from_profile(ui, "en"):
         # Scroll to bottom of Settings to reveal Sign Out
         vw, vh = _viewport(ui)

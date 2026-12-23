@@ -31,6 +31,7 @@ import me.onvo.presentation.feature.settings.SettingsPrefsUiState
 import me.onvo.presentation.feature.settings.SettingsPrefsViewModel
 import me.onvo.presentation.feature.settings.SettingsViewModel
 import me.onvo.ui.common.ObserveAsEvents
+import me.onvo.ui.common.OnvoSfVectors
 import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.tr
 import me.onvo.ui.theme.OnvoColor
@@ -125,7 +126,7 @@ fun SettingsRoot(
                 SettingsNavRow(
                     title = tr("settingsNav.account"),
                     subtitle = tr("settingsNav.accountDesc"),
-                    vectorIcon = Icons.Outlined.Key,
+                    vectorIcon = OnvoSfVectors.KeyVertical,
                     onClick = onNavigateAccount,
                 )
                 SettingsRowDivider(startInset = 50.dp)

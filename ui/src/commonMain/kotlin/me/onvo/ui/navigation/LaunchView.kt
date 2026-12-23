@@ -19,7 +19,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.github.nativra.ui.progress.AdaptiveCircularProgressIndicator
@@ -121,17 +124,30 @@ fun LaunchView(modifier: Modifier = Modifier) {
     ) {
         OnvoBackdrop(modifier = Modifier.fillMaxSize())
 
+        val haloBrand = OnvoColor.brand
         Box(
             modifier =
                 Modifier
-                    .size(320.dp)
+                    .size(420.dp)
                     .graphicsLayer {
                         scaleX = haloScale
                         scaleY = haloScale
-                        alpha = haloAlpha
                     }
-                    .blur(100.dp)
-                    .background(OnvoColor.brand, CircleShape),
+                    .drawBehind {
+                        drawCircle(
+                            brush =
+                                Brush.radialGradient(
+                                    colorStops =
+                                        arrayOf(
+                                            0.0f to haloBrand.copy(alpha = haloAlpha),
+                                            0.45f to haloBrand.copy(alpha = haloAlpha * 0.45f),
+                                            1.0f to Color.Transparent,
+                                        ),
+                                    center = Offset(size.width / 2f, size.height / 2f),
+                                    radius = size.minDimension / 2f,
+                                ),
+                        )
+                    },
         )
 
         OnvoWordmark(

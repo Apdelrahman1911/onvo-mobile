@@ -55,6 +55,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -153,7 +156,7 @@ private fun DiscoverScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = OnvoSpacing.lg)
-                    .padding(top = 72.dp, bottom = OnvoSpacing.xs),
+                    .padding(top = 60.dp, bottom = OnvoSpacing.xs),
         )
 
         if (searchRevealed || state.query.isNotEmpty()) {
@@ -399,8 +402,14 @@ private fun CategoryTile(
     val tileFill = if (isDark) Color(0xFF171528) else OnvoColor.brand.copy(alpha = 0.09f)
     val tileBorder = if (isDark) Color(0xFF282342) else Color.Transparent
 
+    val titleText = tr("topic.${category.slug}")
     Row(
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier
+            .semantics(mergeDescendants = true) {
+                contentDescription = titleText
+                role = Role.Button
+            }
+            .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

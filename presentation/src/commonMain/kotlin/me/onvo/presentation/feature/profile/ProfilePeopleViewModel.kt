@@ -72,6 +72,7 @@ class ProfilePeopleViewModel(
     fun open(
         id: String,
         following: Boolean,
+        isOwnProfileHint: Boolean = false,
     ) {
         if (id == userId) return
         jobs.values.forEach { it.cancel() }
@@ -79,11 +80,16 @@ class ProfilePeopleViewModel(
         requests.clear()
         val identity = ++generation
         userId = id
-        _state.value = ProfilePeopleState(following = following)
+        _state.value = ProfilePeopleState(following = following, isOwnProfile = isOwnProfileHint)
         viewModelScope.launch {
-            val currentId = repository.currentUser.firstOrNull()?.user?.id
+            val cachedId = repository.currentUser.firstOrNull()?.user?.id
+            val currentId =
+                cachedId
+                    ?: withContext(dispatchers.io) {
+                        (repository.fetchCurrentUser() as? me.onvo.core.result.AppResult.Success)?.value?.user?.id
+                    }
             if (identity == generation) {
-                _state.update { it.copy(isOwnProfile = currentId != null && currentId == id) }
+                _state.update { it.copy(isOwnProfile = isOwnProfileHint || (currentId != null && currentId == id)) }
             }
         }
         load()

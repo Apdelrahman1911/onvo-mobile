@@ -1,6 +1,7 @@
 package me.onvo.ui.feature.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,9 +51,11 @@ import me.onvo.ui.common.UserRow
 import me.onvo.ui.common.tr
 import me.onvo.ui.common.trNow
 import me.onvo.ui.feature.social.FollowableUserRow
+import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoSpacing
+import me.onvo.ui.theme.onvoGlass
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -67,13 +72,14 @@ fun FollowList(
     userId: String,
     username: String = "",
     initialFollowing: Boolean = false,
+    isOwnProfile: Boolean = false,
     onOpenProfile: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfilePeopleViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(userId, initialFollowing) {
-        viewModel.open(userId, initialFollowing)
+    LaunchedEffect(userId, initialFollowing, isOwnProfile) {
+        viewModel.open(userId, initialFollowing, isOwnProfile)
     }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -109,10 +115,11 @@ fun FollowList(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(OnvoColor.systemGroupedBackground)
+                .background(OnvoColor.systemBackground)
+                .statusBarsPadding()
                 .navigationBarsPadding(),
     ) {
-        // Header bar: centered segmented switcher (220dp) + trailing Done button (matches FollowList.swift).
+        // Header bar: centered segmented switcher (220dp) + trailing glass Done pill (matches FollowList.swift).
         Box(
             modifier =
                 Modifier
@@ -133,14 +140,19 @@ fun FollowList(
                         .width(220.dp)
                         .align(Alignment.Center),
             )
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.CenterEnd),
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = tr("common.done"),
-                    style = OnvoFont.callout.copy(fontWeight = FontWeight.SemiBold),
-                    color = OnvoColor.brand,
+                    style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = OnvoColor.label,
                 )
             }
         }

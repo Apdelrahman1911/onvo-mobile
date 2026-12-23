@@ -47,6 +47,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -238,6 +242,7 @@ fun ShareSheet(
         onDismissRequest = onDismiss,
         adaptiveSheetState = sheetState,
         containerColor = OnvoColor.systemGroupedBackground,
+        dragHandle = null,
     ) {
         Column(
             modifier = Modifier
@@ -372,7 +377,7 @@ private fun ShareModeSegmentedPicker(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = OnvoSpacing.lg)
-            .clip(RoundedCornerShape(OnvoRadius.md))
+            .clip(CircleShape)
             .background(OnvoColor.tertiarySystemFill)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -390,16 +395,16 @@ private fun ShareModeSegmentedPicker(
                     .then(
                         if (selected) {
                             Modifier
-                                .shadow(2.dp, RoundedCornerShape(OnvoRadius.sm))
+                                .shadow(2.dp, CircleShape)
                                 .background(
                                     OnvoColor.secondarySystemGroupedBackground,
-                                    RoundedCornerShape(OnvoRadius.sm),
+                                    CircleShape,
                                 )
                         } else {
                             Modifier
                         },
                     )
-                    .clip(RoundedCornerShape(OnvoRadius.sm))
+                    .clip(CircleShape)
                     .clickable { onSelect(itemMode) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -595,12 +600,18 @@ private fun TemplateThumbItem(
     val thumbShape = RoundedCornerShape(11.dp)
     val interactionSource = remember { MutableInteractionSource() }
 
+    val labelText = tr(template.titleKey)
     Column(
         modifier = Modifier
             .pressScale(interactionSource)
+            .semantics(mergeDescendants = true) {
+                contentDescription = labelText
+                role = Role.Button
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -871,9 +882,14 @@ private fun LinkCircleButton(
     Column(
         modifier = Modifier
             .pressScale(interactionSource)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                role = Role.Button
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

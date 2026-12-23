@@ -104,12 +104,18 @@ internal actual fun PlatformOnvoBottomTabBar(
             profileAvatarImage = null
             return@LaunchedEffect
         }
-        profileAvatarImage =
+        val loaded =
             withContext(Dispatchers.Default) {
-                NSData.dataWithContentsOfURL(url)
-                    ?.let { UIImage.imageWithData(it) }
-                    ?.let { renderCircularTabIcon(it, TAB_AVATAR_SIDE_PT) }
+                fun fetchOnce(): UIImage? =
+                    NSData.dataWithContentsOfURL(url)
+                        ?.let { UIImage.imageWithData(it) }
+                        ?.let { renderCircularTabIcon(it, TAB_AVATAR_SIDE_PT) }
+                fetchOnce() ?: run {
+                    kotlinx.coroutines.delay(400)
+                    fetchOnce()
+                }
             }
+        profileAvatarImage = loaded
     }
 
     val tabBar = remember { createConfiguredTabBar() }

@@ -244,7 +244,8 @@ private fun SignedInShell(
         currentRoute is SettingsAutoArchive ||
         currentRoute is SettingsSessions ||
         currentRoute is SettingsOgLinkCard ||
-        currentRoute is SettingsChangePassword
+        currentRoute is SettingsChangePassword ||
+        currentRoute is Followers
     val showVerifyBanner = status?.user?.let { !it.emailVerified && !verifyDismissed } == true && !isSettingsOrModal
 
     CompositionLocalProvider(
@@ -699,6 +700,7 @@ private fun RenderShellRoute(
             FollowList(
                 userId = route.userId,
                 initialFollowing = route.showFollowing,
+                isOwnProfile = route.userId == userId || route.userId == status?.user?.id,
                 onOpenProfile = { handle -> push(Profile(username = handle)) },
                 onDismiss = pop,
             )

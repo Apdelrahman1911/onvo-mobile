@@ -205,7 +205,7 @@ fun NotificationsRoot(
                     contentPadding = PaddingValues(
                         start = OnvoSpacing.lg,
                         end = OnvoSpacing.lg,
-                        top = 6.dp,
+                        top = 12.dp,
                         bottom = OnvoSpacing.xl + tabBarBottom,
                     ),
                     verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),

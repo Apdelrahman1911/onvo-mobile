@@ -186,6 +186,8 @@ fun PremiumRoot(
                 }
             }
 
+            PremiumFeatureList()
+
             // Custom Link Card (OG) entry point under Plus (replaces iOS dead/orphaned editor)
             SettingsGroupCard {
                 SettingsNavRow(
@@ -202,8 +204,6 @@ fun PremiumRoot(
                     },
                 )
             }
-
-            PremiumFeatureList()
 
             Spacer(Modifier.height(OnvoSpacing.md))
         }
@@ -437,7 +437,7 @@ private fun BuySubscriptionRegion(
             OnvoGlassButton(
                 onClick = onSubscribe,
                 variant = GlassVariant.Tinted(OnvoColor.brand),
-                enabled = state.canSubscribe,
+                enabled = !state.working,
                 paddingVertical = 14.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {

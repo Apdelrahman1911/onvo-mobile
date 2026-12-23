@@ -390,7 +390,7 @@ private fun StoryRingCell(
         }
         Text(
             text = group.authorUsername.ifBlank { displayName },
-            style = OnvoFont.caption2,
+            style = OnvoFont.caption2.copy(textDirection = androidx.compose.ui.text.style.TextDirection.ContentOrLtr),
             color = OnvoColor.label,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

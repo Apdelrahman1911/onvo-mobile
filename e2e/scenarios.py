@@ -159,7 +159,7 @@ class UI:
                 best = n
         return best if best_dist <= 90 else None
 
-    def set_text(self, node: dict, value: str, *, is_password: bool = False) -> None:
+    def set_text(self, node: dict, value: str, *, is_password: bool = False, dismiss_kbd: bool = True) -> None:
         client_error = _client_error_type()
 
         def _try_insert(target_node: dict, *, replace: bool = True) -> bool:
@@ -192,13 +192,15 @@ class UI:
             # 1. Direct scoped text.insert with replace=True, then replace=False if empty
             if _try_insert(node, replace=True) or _try_insert(node, replace=False):
                 time.sleep(0.35)
-                self.dismiss_keyboard()
+                if dismiss_kbd:
+                    self.dismiss_keyboard()
                 return
 
             # 2. Dismiss any occluding keyboard, focus field via element.click / pointer.click,
             #    re-snapshot, and insert (retry once in case an auth/sheet spring was still settling).
             for _attempt in range(2):
-                self.dismiss_keyboard()
+                if dismiss_kbd:
+                    self.dismiss_keyboard()
                 try:
                     self.click_node(node)
                 except (client_error, RuntimeError):
@@ -214,7 +216,8 @@ class UI:
                 match = self._refind_by_bounds(fresh, node)
                 if match and (_try_insert(match, replace=True) or _try_insert(match, replace=False)):
                     time.sleep(0.35)
-                    self.dismiss_keyboard()
+                    if dismiss_kbd:
+                        self.dismiss_keyboard()
                     return
                 if match:
                     node = match
@@ -225,7 +228,8 @@ class UI:
             except (client_error, RuntimeError):
                 self.cmd("text.insert", text=value, replace=True)
             time.sleep(0.35)
-            self.dismiss_keyboard()
+            if dismiss_kbd:
+                self.dismiss_keyboard()
         finally:
             if toggled_reveal:
                 hide_eye = find_by_candidates(self.nodes(), ("hide password", "hide"))

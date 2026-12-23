@@ -184,4 +184,70 @@ internal object OnvoSfVectors {
             }
         }.build()
     }
+
+    /** SF Symbol `slider.horizontal.3`: 3 horizontal slider tracks with circular thumb knobs. */
+    val SliderHorizontal3: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SfSliderHorizontal3",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            listOf(
+                // Top track + right knob
+                "M3.5 6.5 H13",
+                "M18 6.5 H20.5",
+                "M15.5 4.2 A2.3 2.3 0 1 0 15.5 8.8 A2.3 2.3 0 1 0 15.5 4.2 Z",
+                // Middle track + left knob
+                "M3.5 12 H6",
+                "M11 12 H20.5",
+                "M8.5 9.7 A2.3 2.3 0 1 0 8.5 14.3 A2.3 2.3 0 1 0 8.5 9.7 Z",
+                // Bottom track + right-center knob
+                "M3.5 17.5 H12",
+                "M17 17.5 H20.5",
+                "M14.5 15.2 A2.3 2.3 0 1 0 14.5 19.8 A2.3 2.3 0 1 0 14.5 15.2 Z",
+            ).forEach { path ->
+                addPath(
+                    pathData = addPathNodes(path),
+                    fill = null,
+                    stroke = strokeBrush,
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+    }
+
+    /** SF Symbol `key` (vertical): circular bow at top, straight shaft down, two teeth on right. */
+    val KeyVertical: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SfKeyVertical",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            listOf(
+                // Circular key bow at top
+                "M12 3 A4.5 4.5 0 1 0 12 12 A4.5 4.5 0 1 0 12 3 Z",
+                // Vertical shaft
+                "M12 12 V21",
+                // Bottom tooth
+                "M12 19.5 H15.8",
+                // Upper tooth
+                "M12 16 H14.8",
+            ).forEach { path ->
+                addPath(
+                    pathData = addPathNodes(path),
+                    fill = null,
+                    stroke = strokeBrush,
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+    }
 }

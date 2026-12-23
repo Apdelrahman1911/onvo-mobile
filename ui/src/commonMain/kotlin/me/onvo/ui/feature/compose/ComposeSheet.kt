@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -112,10 +112,11 @@ fun ComposeSheet(
         onAction = { viewModel.onIntent(ComposeContract.Intent.Submit) },
         skipPartiallyExpanded = true,
     ) {
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 240.dp, max = 480.dp)
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(OnvoSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
@@ -127,7 +128,7 @@ fun ComposeSheet(
                 textStyle = OnvoFont.title3,
                 enabled = !state.isPosting,
                 autofocus = true,
-                minLines = 4,
+                minLines = 1,
             )
 
             ComposerMediaPreview(
@@ -327,6 +328,7 @@ fun ComposeSheet(
                 limit = state.charLimit,
                 visible = state.showCharCounter,
             )
+        }
         }
     }
 

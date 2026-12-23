@@ -146,10 +146,15 @@ fun ThreadFeed(
                 )
             }
             state.hasLoadedOnce -> {
-                EmptyStateView(
-                    art = emptyArt,
-                    title = emptyTitle,
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmptyStateView(
+                        art = emptyArt,
+                        title = emptyTitle,
+                    )
+                }
             }
             else -> {
                 LazyColumn(

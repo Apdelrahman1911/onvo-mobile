@@ -163,7 +163,8 @@ fun ForgotPasswordRoot(
                         .widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.lg),
+                        .padding(horizontal = OnvoSpacing.lg)
+                        .padding(top = 28.dp, bottom = OnvoSpacing.lg),
             ) { step ->
                 when (step) {
                     ForgotPasswordStep.Request ->
@@ -487,6 +488,9 @@ private fun BrandPrimaryButton(
     val active = enabled && !working
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(OnvoRadius.lg)
+    // Match iOS SwiftUI `.buttonStyle(.borderedProminent)` disabled fill (neutral light grey)
+    val bgColor = if (enabled || working) OnvoColor.brand else OnvoColor.systemFill
+    val fgColor = if (enabled || working) Color.White else OnvoColor.tertiaryLabel
 
     Box(
         modifier =
@@ -494,10 +498,9 @@ private fun BrandPrimaryButton(
                 .fillMaxWidth()
                 .padding(vertical = OnvoSpacing.xs)
                 .height(50.dp)
-                .alpha(if (active) 1f else 0.45f)
                 .pressScale(interactionSource)
                 .clip(shape)
-                .background(OnvoColor.brand, shape = shape)
+                .background(bgColor, shape = shape)
                 .clickable(
                     enabled = active,
                     interactionSource = interactionSource,
@@ -514,14 +517,14 @@ private fun BrandPrimaryButton(
             if (working) {
                 AdaptiveCircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = Color.White,
+                    color = fgColor,
                     strokeWidth = 2.dp,
                 )
             }
             Text(
                 text = if (working) pendingTitle else title,
                 style = OnvoFont.body.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
+                color = fgColor,
                 textAlign = TextAlign.Center,
             )
         }

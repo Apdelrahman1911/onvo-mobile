@@ -258,6 +258,7 @@ fun dataModule(demoMode: Boolean = false): Module =
                 http = get(),
                 baseUrlProvider = get(),
                 fileReader = get(),
+                statusRepository = get(),
             )
         }
         single<MediaCatalog> { MediaCatalogImpl(get()) }

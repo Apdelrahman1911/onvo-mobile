@@ -1127,10 +1127,10 @@ private fun SheetEmptyState(
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = OnvoSpacing.xxl, horizontal = OnvoSpacing.lg),
+            .fillMaxSize()
+            .padding(horizontal = OnvoSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm, Alignment.CenterVertically),
     ) {
         CupertinoIcon(
             iconCode = iconCode,
@@ -1140,8 +1140,8 @@ private fun SheetEmptyState(
         )
         Text(
             text = label,
-            style = OnvoFont.subheadline,
-            color = OnvoColor.secondaryLabel,
+            style = OnvoFont.headline.copy(fontWeight = FontWeight.SemiBold),
+            color = OnvoColor.label,
             textAlign = TextAlign.Center,
         )
     }

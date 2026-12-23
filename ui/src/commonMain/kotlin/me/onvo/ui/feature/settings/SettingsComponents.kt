@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,7 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -55,7 +55,6 @@ import io.github.nativra.cupertino.icons.CupertinoIcons
 import io.github.nativra.ui.ExperimentalNativraUiApi
 import io.github.nativra.ui.navigation.AdaptiveTopBar
 import io.github.nativra.ui.navigation.UIKitUIBarButtonItem
-import io.github.nativra.ui.toggle.AdaptiveSwitch
 import io.github.nativra.ui.uikit.UIKitImage
 import me.onvo.core.error.AppError
 import me.onvo.ui.common.tr
@@ -169,7 +168,8 @@ internal fun SettingsScaffold(
                 Modifier
                     .fillMaxSize()
                     .background(OnvoColor.systemGroupedBackground)
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .imePadding(),
         ) {
             content(Modifier.fillMaxSize())
         }

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nativra.ui.tabs.AdaptiveTabItem
+import me.onvo.ui.navigation.floatsTabBarOverContent
 
 /**
  * Shared iOS-styled segmented picker mirroring iOS 26 capsule `PickerStyle.segmented`:
@@ -53,11 +54,12 @@ fun OnvoSegmentedControl(
     ) {
         tabs.forEachIndexed { index, item ->
             val selected = index == selectedTabIndex
+            val minPillHeight = if (floatsTabBarOverContent()) 30.dp else 36.dp
             Box(
                 modifier =
                     Modifier
                         .then(if (equalWidth) Modifier.weight(1f) else Modifier)
-                        .height(30.dp)
+                        .heightIn(min = minPillHeight)
                         .then(
                             if (selected) {
                                 Modifier
@@ -69,7 +71,7 @@ fun OnvoSegmentedControl(
                         )
                         .clip(CircleShape)
                         .clickable(role = Role.Tab) { onTabSelected(index) }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

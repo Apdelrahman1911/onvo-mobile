@@ -479,10 +479,12 @@ private fun SignedInShell(
                 url = "$ONVO_WEB_BASE/$handle",
                 onDismiss = { shareProfileUser = null },
                 kind = ShareSheetKind.Profile,
+                text = if (user.username.isNotBlank()) "@${user.username}" else "",
                 avatarUrl = user.avatarUrl,
                 displayName = user.fullName.ifBlank { user.username },
                 username = user.username,
                 verified = user.isVerified,
+                bodyText = user.bio.ifBlank { null },
                 plusActive = status?.user?.plusActive == true,
                 onOpenPremium = {
                     shareProfileUser = null

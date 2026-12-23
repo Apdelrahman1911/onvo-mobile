@@ -128,6 +128,63 @@ internal fun StatusV3Dto.toCurrentUser(): CurrentUser {
     )
 }
 
+internal fun AppStatus.toCurrentUser(): CurrentUser {
+    val statusUser = user
+    val domainUser =
+        User(
+            id = statusUser.id,
+            username = statusUser.username.stripAtPrefix(),
+            fullName = statusUser.displayName.orEmpty(),
+            firstName = "",
+            bio = "",
+            avatarUrl = statusUser.avatarUrl,
+            coverUrl = null,
+            isVerified = statusUser.isVerified,
+            hasPlus = statusUser.plusActive,
+            postsCount = 0,
+            followersCount = "0",
+            followingCount = "0",
+            socialLinks = persistentListOf(),
+            isBlocked = false,
+            isMuted = false,
+            isFollowing = false,
+            isFollowedBy = false,
+        )
+    return CurrentUser(
+        user = domainUser,
+        email = "",
+        phone = null,
+        permissions =
+            UserPermissions(
+                canPostStory = statusUser.plusActive,
+                canSendAnonymousReply = statusUser.plusActive,
+                canExtendMedia = statusUser.plusActive,
+                isPlusSubscriber = statusUser.plusActive,
+            ),
+        counts =
+            UserCounts(
+                messages = counts.unreadMessages,
+                archives = 0,
+                sent = 0,
+                notifications = counts.unreadNotifications + counts.pendingFollowRequests,
+            ),
+        settings =
+            UserSettings(
+                onlyRegisteredCanMessage = false,
+                onlyVerifiedCanMessage = false,
+                filterProfanity = false,
+                countryFilter = null,
+                hideStoryViews = false,
+                notifyOnNewQuestion = true,
+                notifyOnFollower = true,
+                notifyOnReply = true,
+                notifyOnRecommendation = true,
+                notifyOnStoryLike = true,
+                notifyOnStoryView = true,
+            ),
+    )
+}
+
 /**
  * Map an RN `link.t` shortcode (`SocialIcons.jsx:64-81`) to the canonical
  * [SocialLinkKind]. Unknown shortcodes fall back to [SocialLinkKind.Website]

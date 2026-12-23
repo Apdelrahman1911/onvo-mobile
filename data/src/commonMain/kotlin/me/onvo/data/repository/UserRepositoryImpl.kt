@@ -13,6 +13,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -39,6 +40,7 @@ import me.onvo.domain.feature.profile.User
 import me.onvo.domain.repository.FollowState
 import me.onvo.domain.repository.FollowerAction
 import me.onvo.domain.repository.SocialLinkInput
+import me.onvo.domain.repository.StatusRepository
 import me.onvo.domain.repository.UserRepository
 import me.onvo.domain.session.SessionScopedCache
 
@@ -65,6 +67,7 @@ class UserRepositoryImpl(
     private val http: HttpClient,
     @Suppress("unused") private val baseUrlProvider: me.onvo.data.config.BaseUrlProvider,
     @Suppress("unused") private val fileReader: me.onvo.platform.storage.LocalFileReader,
+    private val statusRepository: StatusRepository? = null,
 ) : UserRepository,
     SessionScopedCache {
     private val json =
@@ -75,7 +78,14 @@ class UserRepositoryImpl(
         }
 
     private val _currentUser = MutableStateFlow<CurrentUser?>(null)
-    override val currentUser: Flow<CurrentUser?> = _currentUser.asStateFlow()
+    override val currentUser: Flow<CurrentUser?> =
+        if (statusRepository != null) {
+            combine(_currentUser, statusRepository.status) { cached, status ->
+                cached ?: status?.toCurrentUser()
+            }
+        } else {
+            _currentUser.asStateFlow()
+        }
 
     /**
      * Drop the cached signed-in user on logout. Without this, the previous account's profile lingers

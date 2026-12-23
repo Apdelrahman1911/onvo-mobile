@@ -156,7 +156,7 @@ private fun DiscoverScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = OnvoSpacing.lg)
-                    .padding(top = 48.dp, bottom = OnvoSpacing.xs),
+                    .padding(top = 56.dp, bottom = OnvoSpacing.xs),
         )
 
         if (searchRevealed || state.query.isNotEmpty()) {

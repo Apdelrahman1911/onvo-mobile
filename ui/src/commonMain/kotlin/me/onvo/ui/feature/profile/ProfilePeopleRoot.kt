@@ -137,7 +137,7 @@ fun FollowList(
                 equalWidth = true,
                 modifier =
                     Modifier
-                        .width(220.dp)
+                        .width(204.dp)
                         .align(Alignment.Center),
             )
             Box(
@@ -193,8 +193,10 @@ fun FollowList(
                                     avatarUrl = user.avatarUrl,
                                     displayName = user.fullName.ifBlank { user.username },
                                     username = user.username,
+                                    bio = user.bio.ifBlank { null },
                                     verified = user.isVerified,
                                     plusActive = user.hasPlus,
+                                    showDisclosure = true,
                                     onClick = { onOpenProfile(user.username.ifBlank { user.id }) },
                                     trailing = {
                                         TextButton(

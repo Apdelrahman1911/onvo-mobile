@@ -1,17 +1,17 @@
 package me.onvo.ui.navigation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,9 +35,11 @@ import me.onvo.domain.settings.ThemePreference
 import me.onvo.ui.common.AppLocale
 import me.onvo.ui.common.toAppLocale
 import me.onvo.ui.common.tr
+import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
 import me.onvo.ui.theme.OnvoFont
 import me.onvo.ui.theme.OnvoSpacing
+import me.onvo.ui.theme.onvoGlass
 import org.koin.compose.koinInject
 
 /**
@@ -82,6 +84,7 @@ fun AppearanceSheet(
         onDismissRequest = onDismiss,
         adaptiveSheetState = sheetState,
         containerColor = OnvoColor.systemGroupedBackground,
+        dragHandle = null,
     ) {
         Column(
             modifier =
@@ -89,33 +92,36 @@ fun AppearanceSheet(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = OnvoSpacing.lg)
-                    .padding(bottom = OnvoSpacing.xl),
+                    .padding(top = OnvoSpacing.md, bottom = OnvoSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg),
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = tr("appearance.theme"),
+                    text = tr("appearance.title"),
                     style = OnvoFont.headline,
                     color = OnvoColor.label,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .onvoGlass(variant = GlassVariant.Regular, shape = CircleShape)
+                            .clickable(onClick = onDismiss)
+                            .padding(horizontal = OnvoSpacing.lg, vertical = OnvoSpacing.sm),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = tr("common.done"),
-                            style = OnvoFont.body.copy(fontWeight = FontWeight.SemiBold),
-                            color = OnvoColor.brand,
-                        )
-                    }
+                    Text(
+                        text = tr("common.done"),
+                        style = OnvoFont.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                        color = OnvoColor.label,
+                    )
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
                 Text(
-                    text = tr("appearance.theme").uppercase(),
+                    text = tr("appearance.theme"),
                     style = OnvoFont.footnote.copy(fontWeight = FontWeight.Medium),
                     color = OnvoColor.secondaryLabel,
                     modifier = Modifier.padding(horizontal = OnvoSpacing.xs),
@@ -142,7 +148,7 @@ fun AppearanceSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
                 Text(
-                    text = tr("appearance.language").uppercase(),
+                    text = tr("appearance.language"),
                     style = OnvoFont.footnote.copy(fontWeight = FontWeight.Medium),
                     color = OnvoColor.secondaryLabel,
                     modifier = Modifier.padding(horizontal = OnvoSpacing.xs),

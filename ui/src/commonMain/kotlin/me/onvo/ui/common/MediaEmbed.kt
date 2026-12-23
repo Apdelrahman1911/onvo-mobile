@@ -101,11 +101,12 @@ fun MediaEmbed(
 
         resolvedUrl != null && isImageOrVideo -> {
             val shape = RoundedCornerShape(OnvoRadius.lg)
+            val embedHeight = if (isVideo) 220.dp else maxHeight.coerceAtMost(280.dp)
             Box(
                 modifier =
                     modifier
                         .fillMaxWidth()
-                        .height(if (isVideo) maxHeight * 0.7f else maxHeight)
+                        .height(embedHeight)
                         .clip(shape)
                         .border(width = 1.dp, color = OnvoColor.primary.copy(alpha = 0.06f), shape = shape),
             ) {

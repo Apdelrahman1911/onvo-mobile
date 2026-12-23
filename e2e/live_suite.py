@@ -153,9 +153,17 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 4) -> None:
                 break
         else:
             vw, vh = _viewport(ui)
-            # First try top-leading back circle, then swipe down sheet
-            ui.cmd("pointer.click", x=36, y=92)
-            time.sleep(0.8)
+            has_banner = bool(find_by_candidates(nodes, ("confirm your email", "أكد بريدك الإلكتروني")))
+            back_y = 232 if (row() == "ios" and has_banner) else 92
+            back_x = 36 if lang == "en" else vw - 36
+            # First try top-leading back circle (accounting for VerifyEmailBanner offset), then swipe down sheet
+            ui.cmd("pointer.click", x=back_x, y=back_y)
+            time.sleep(0.9)
+            if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
+                if row() == "ios" and has_banner:
+                    # Also try secondary nav-bar Y in case banner height differed slightly
+                    ui.cmd("pointer.click", x=back_x, y=218)
+                    time.sleep(0.8)
             if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
                 _swipe(ui, vw // 2, int(vh * 0.16), vw // 2, int(vh * 0.88), duration_ms=360)
                 time.sleep(1.0)
@@ -389,8 +397,9 @@ def _ensure_self_profile(ui, lang: str = "en", peer_handle: str = "onvo_peer_905
             except Exception:
                 pass
         vw, vh = _viewport(ui)
-        cx = 28 if lang == "en" else vw - 28
-        cy = 92 if row() == "ios" else int(vh * 0.28)
+        has_banner = bool(find_by_candidates(nodes, ("confirm your email", "أكد بريدك الإلكتروني")))
+        cx = 36 if lang == "en" else vw - 36
+        cy = (232 if has_banner else 92) if row() == "ios" else int(vh * 0.28)
         ui.cmd("pointer.click", x=cx, y=cy)
         time.sleep(0.9)
     _tap_tab(ui, "tab_profile", lang, settle=1.0)

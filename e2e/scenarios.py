@@ -124,13 +124,15 @@ class UI:
             time.sleep(0.35)
         except (client_error, RuntimeError):
             pass
-        # Also tap safe non-interactive header space (y ~ 18%, below status bar, over subtitle)
-        # so SwiftUI's `.onTapGesture { focused = nil }` and Compose's `clearFocus()` both fire.
+        # Also tap safe non-interactive header space (y ~ 8.5%, over the ONVO wordmark/top header)
+        # so SwiftUI's `.onTapGesture { focused = nil }` and Compose's `clearFocus()` both fire
+        # without ever hitting "Continue with Apple" on compact Android viewports.
         vp = self.last_snapshot.get("viewport") or {}
         vw = int(vp.get("width") or 402)
         vh = int(vp.get("height") or 874)
+        safe_y = int(vh * 0.085) if row() == "android" else int(vh * 0.16)
         try:
-            self.cmd("pointer.click", x=vw // 2, y=int(vh * 0.18))
+            self.cmd("pointer.click", x=vw // 2, y=safe_y)
             time.sleep(0.45)
         except (client_error, RuntimeError):
             pass

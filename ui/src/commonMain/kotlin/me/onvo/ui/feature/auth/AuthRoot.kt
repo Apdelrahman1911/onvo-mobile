@@ -99,6 +99,7 @@ import me.onvo.ui.common.ToastCenter
 import me.onvo.ui.common.XLogo
 import me.onvo.ui.common.tr
 import me.onvo.ui.navigation.PlatformBackHandler
+import me.onvo.ui.navigation.floatsTabBarOverContent
 import me.onvo.ui.theme.GlassContainer
 import me.onvo.ui.theme.GlassVariant
 import me.onvo.ui.theme.OnvoColor
@@ -161,14 +162,14 @@ fun AuthRoot(
     ) {
         OnvoBackdrop(modifier = Modifier.fillMaxSize())
 
+        // Measure full non-IME height so opening the keyboard never flips compactHeight mid-focus!
         BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .imePadding(),
+                    .statusBarsPadding(),
         ) {
-            val compactHeight = maxHeight < 700.dp
+            val compactHeight = !floatsTabBarOverContent() && maxHeight < 700.dp
             val fieldHeight = if (compactHeight) 46.dp else 54.dp
             val wordmarkHeight = if (compactHeight) 38.dp else 54.dp
             val sectionSpacing = if (compactHeight) OnvoSpacing.md else OnvoSpacing.xl
@@ -176,7 +177,7 @@ fun AuthRoot(
             val providerGap = if (compactHeight) 8.dp else 10.dp
 
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(

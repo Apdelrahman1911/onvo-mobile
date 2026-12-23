@@ -286,7 +286,7 @@ internal fun NotificationV3Dto.toDomain(destinationPresent: Boolean = false): Ap
             NotificationKind.Bookmark,
             -> targetId.clean()?.let { NotificationDestination.Post(it) }
             NotificationKind.MessageReceived -> targetId.clean()?.let(NotificationDestination::Inbox)
-            NotificationKind.System -> null
+            else -> null
         }
     }
     val suppressPreview =

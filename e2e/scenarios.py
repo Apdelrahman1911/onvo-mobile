@@ -193,21 +193,29 @@ class UI:
                 self.dismiss_keyboard()
                 return
 
-            # 2. Dismiss any occluding keyboard, tap field center, re-snapshot, and insert.
-            self.dismiss_keyboard()
-            bounds = node.get("bounds") or {}
-            if "x" in bounds and "y" in bounds:
-                cx = int(bounds["x"] + bounds.get("width", 20) / 2)
-                cy = int(bounds["y"] + bounds.get("height", 20) / 2)
-                self.cmd("pointer.click", x=cx, y=cy)
-                time.sleep(0.5)
-
-            fresh = self.nodes()
-            match = self._refind_by_bounds(fresh, node)
-            if match and (_try_insert(match, replace=True) or _try_insert(match, replace=False)):
-                time.sleep(0.35)
+            # 2. Dismiss any occluding keyboard, focus field via element.click / pointer.click,
+            #    re-snapshot, and insert (retry once in case an auth/sheet spring was still settling).
+            for _attempt in range(2):
                 self.dismiss_keyboard()
-                return
+                try:
+                    self.click_node(node)
+                except (client_error, RuntimeError):
+                    pass
+                bounds = node.get("bounds") or {}
+                if "x" in bounds and "y" in bounds:
+                    cx = int(bounds["x"] + bounds.get("width", 20) / 2)
+                    cy = int(bounds["y"] + bounds.get("height", 20) / 2)
+                    self.cmd("pointer.click", x=cx, y=cy)
+                time.sleep(0.6)
+
+                fresh = self.nodes()
+                match = self._refind_by_bounds(fresh, node)
+                if match and (_try_insert(match, replace=True) or _try_insert(match, replace=False)):
+                    time.sleep(0.35)
+                    self.dismiss_keyboard()
+                    return
+                if match:
+                    node = match
 
             # 3. Focused-field fallback
             try:

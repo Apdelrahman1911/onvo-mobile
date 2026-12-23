@@ -490,11 +490,12 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 signin_switch = find_label_key(ui.nodes(), "sign_in_switch", "en")
             if signin_switch:
                 ui.click_node(signin_switch)
-                time.sleep(settle)
+                time.sleep(settle + 0.8)
             # Scroll back up on compact Android viewports so login fields & Sign in are visible
             if not find_label_key(ui.nodes(), "sign_in_submit", "en"):
                 vw, vh = _viewport(ui)
                 _swipe(ui, vw // 2, int(vh * 0.30), vw // 2, int(vh * 0.78), duration_ms=320)
+                time.sleep(0.6)
 
         # 1c. Invalid credentials error UI
         _dismiss_ios_alerts(ui, max_rounds=3)
@@ -509,6 +510,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         if pw_field:
             ui.set_text(pw_field, "WrongPass!000", is_password=True)
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
+        if not submit and row() == "android":
+            # Dismiss Android IME if it covers the Sign in button on compact 640dp viewport
+            try:
+                ui.cmd("key.back")
+                time.sleep(0.6)
+            except Exception:
+                pass
+            submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
         if submit:
             ui.click_node(submit)
             time.sleep(2.8)
@@ -526,6 +535,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         if pw_field:
             ui.set_text(pw_field, password, is_password=True)
         submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
+        if not submit and row() == "android":
+            try:
+                ui.cmd("key.back")
+                time.sleep(0.6)
+            except Exception:
+                pass
+            submit = find_label_key(ui.nodes(), "sign_in_submit", "en")
         if not submit:
             evidence.finish("fail", "Missing Sign in submit button")
             raise RuntimeError("Missing sign in submit button")

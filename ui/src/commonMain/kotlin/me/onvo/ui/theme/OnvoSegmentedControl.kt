@@ -73,7 +73,7 @@ fun OnvoSegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = item.label,
+                    text = item.label.orEmpty(),
                     style =
                         OnvoFont.footnote.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,

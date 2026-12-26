@@ -159,6 +159,10 @@ def _viewport(ui) -> tuple[int, int]:
 def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
     nodes = ui.nodes()
     node = _find_bottom_tab(nodes, key, ui.viewport_height, lang)
+    if not node:
+        _dismiss_overlay_or_back(ui, lang, max_steps=4)
+        nodes = ui.nodes()
+        node = _find_bottom_tab(nodes, key, ui.viewport_height, lang)
     if node:
         ui.click_node(node)
         time.sleep(settle)
@@ -238,17 +242,20 @@ def _dismiss_overlay_or_back(ui, lang: str = "en", max_steps: int = 5) -> None:
     _dismiss_ios_alerts(ui, max_rounds=2)
     for _ in range(max_steps):
         nodes = ui.nodes()
-        if _is_tab_shell_visible(nodes, ui.viewport_height, lang):
-            # Make sure no top modal Close/Cancel covers the tab shell
-            for key in ("done", "cancel"):
-                btn = find_label_key(nodes, key, lang)
-                if btn and (btn.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.22:
-                    ui.click_node(btn)
-                    time.sleep(0.9)
-                    break
-            else:
-                return
+        eff_h = _effective_height(nodes, ui.viewport_height)
+        # First check for a top-area modal Close/Done/Cancel button (e.g., Share sheet X button)
+        top_close = None
+        for key in ("done", "cancel"):
+            btn = find_label_key(nodes, key, lang)
+            if btn and (btn.get("bounds") or {}).get("y", 999) < eff_h * 0.24:
+                top_close = btn
+                break
+        if top_close:
+            ui.click_node(top_close)
+            time.sleep(0.9)
             continue
+        if _is_tab_shell_visible(nodes, eff_h, lang):
+            return
         _step_back(ui, lang)
 
 

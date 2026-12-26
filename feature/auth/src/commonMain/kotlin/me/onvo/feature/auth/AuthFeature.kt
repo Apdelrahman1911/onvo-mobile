@@ -1,7 +1,6 @@
 package me.onvo.feature.auth
 
 import androidx.compose.runtime.Composable
-import me.onvo.feature.auth.links.AuthorizeRoot
 import me.onvo.feature.auth.links.AuthorizeViewModel
 import me.onvo.feature.auth.links.ResetPasswordRoot
 import me.onvo.feature.auth.links.ResetPasswordViewModel
@@ -44,7 +43,7 @@ object AuthFeature : Feature {
         sheet<Sheet.ResetPassword>(SheetStyle.Cover) { ResetPasswordRoot(it.token) }
         sheet<Sheet.RecoverPassword>(SheetStyle.Cover) { ResetPasswordRoot(token = null, identifier = it.email) }
         sheet<Sheet.VerifyEmail>(SheetStyle.Fitted) { VerifyEmailRoot(it.token) }
-        sheet<Sheet.Authorize>(SheetStyle.Fitted) { AuthorizeRoot(it.url) }
+        // Sheet.Authorize is owned by AgentsFeature (keeps the single SheetScope registration).
     }
 
     override val slots = mapOf<Slot, @Composable () -> Unit>(

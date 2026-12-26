@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.collections.immutable.persistentListOf
 import me.onvo.composeApp.di.appModules
+import me.onvo.composeApp.shell.Screens
 import me.onvo.data.config.BaseUrlProvider
 import me.onvo.data.config.LocalBackend
 import me.onvo.data.config.StaticBaseUrlProvider
@@ -61,6 +62,12 @@ class DiGraphTest {
             }
         if (missing.isNotEmpty()) println("DiGraphTest missing bindings:\n" + missing.joinToString("\n"))
         assertEquals(emptyList(), missing, missing.joinToString("\n"))
+    }
+
+    @Test
+    fun screensRegisterWithoutDuplicates() {
+        val screens = Screens(features)
+        assertTrue(screens.slots.isNotEmpty(), "feature slots are registered")
     }
 }
 

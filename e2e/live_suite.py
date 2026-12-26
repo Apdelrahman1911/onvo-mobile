@@ -103,11 +103,25 @@ def _is_welcome_visible(nodes: list[dict]) -> bool:
     return find_by_candidates(nodes, _WELCOME_MARKERS) is not None
 
 
+def _effective_height(nodes: list[dict], viewport_height: int) -> int:
+    max_bottom = 0
+    for node in nodes:
+        b = node.get("bounds")
+        if isinstance(b, dict):
+            bottom = int(b.get("y", 0)) + int(b.get("height", 0))
+            if bottom > max_bottom:
+                max_bottom = bottom
+    if 300 <= max_bottom < viewport_height:
+        return max_bottom
+    return viewport_height
+
+
 def _find_bottom_tab(nodes: list[dict], key: str, viewport_height: int, lang: str = "en") -> dict | None:
     exact = _EXACT_TAB_LABELS.get(lang, _EXACT_TAB_LABELS["en"]).get(key, set())
     alt = _EXACT_TAB_LABELS["ar" if lang == "en" else "en"].get(key, set())
     allowed = exact | alt
-    min_y = viewport_height * 0.76
+    eff_h = _effective_height(nodes, viewport_height)
+    min_y = eff_h * 0.72
     for node in nodes:
         if not is_visible(node):
             continue
@@ -115,8 +129,12 @@ def _find_bottom_tab(nodes: list[dict], key: str, viewport_height: int, lang: st
         if bounds.get("y", 0) < min_y:
             continue
         texts = [t.lower().strip() for t in node_texts(node)]
-        if any(t in allowed for t in texts):
-            return node
+        for t in texts:
+            if t in allowed or any(
+                t.startswith(lbl + ",") or t.startswith(lbl + " ") or t.startswith(lbl + "\n")
+                for lbl in allowed
+            ):
+                return node
     return None
 
 
@@ -532,6 +550,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     time.sleep(2.2)
     _dismiss_ios_alerts(ui, max_rounds=3)
+    # Dismiss optional "Confirm your email" reminder card if shown above the Home header
+    later_btn = find_by_candidates(ui.nodes(), ("later", "لاحقًا", "لاحقا"))
+    if later_btn and (later_btn.get("bounds") or {}).get("y", 999) < _viewport(ui)[1] * 0.45:
+        ui.click_node(later_btn)
+        time.sleep(0.8)
     ui.capture(evidence, screenshots, "05-home-authenticated")
 
     # 1d. Cold restart session persistence check (Keychain / EncryptedPrefs)

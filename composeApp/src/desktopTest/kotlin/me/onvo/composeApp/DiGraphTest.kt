@@ -57,7 +57,8 @@ class DiGraphTest {
                     .exceptionOrNull()
                     ?.let { "${definition.primaryType.simpleName}: ${generateSequence(it) { error -> error.cause }.last().message}" }
             }
-        assertEquals(emptyList(), missing)
+        if (missing.isNotEmpty()) println("DiGraphTest missing bindings:\n" + missing.joinToString("\n"))
+        assertEquals(emptyList(), missing, missing.joinToString("\n"))
     }
 }
 

@@ -22,7 +22,7 @@ enum class PasswordStrength { None, Short, Weak, Good, Strong;
             val guesses = common + known.flatMap { it.lowercase().split('@', '.', '_', '-', '+') }.filter { it.length >= FEW_LETTERS }
             // What is left once the parts that everybody tries first are gone.
             val rest = guesses.fold(lower) { left, guess -> left.replace(guess, "") }
-            if (rest.length < FEW_LETTERS || lower.toSet().size < FEW_LETTERS || isRun(lower)) return Weak
+            if (rest.length < FEW_LETTERS || rest.all(Char::isDigit) || lower.toSet().size < FEW_LETTERS || isRun(lower)) return Weak
             val kinds = listOf(
                 password.any(Char::isLowerCase),
                 password.any(Char::isUpperCase),

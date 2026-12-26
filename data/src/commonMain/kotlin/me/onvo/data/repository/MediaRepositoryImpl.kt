@@ -134,7 +134,7 @@ class MediaRepositoryImpl(
         val requestScope = this
         val sessionGuard = launch(start = CoroutineStart.UNDISPATCHED) {
             SessionGeneration.state.first { it != key.session }
-            requestScope.cancel(CancellationException("Account changed"))
+            requestScope.cancel("Account changed")
         }
         try {
             requireSession(key.session)

@@ -23,6 +23,7 @@ import me.onvo.feature.player.session.PlayFailure
 import me.onvo.feature.player.session.PlayFailureException
 import me.onvo.feature.player.session.PlayLaunch
 import me.onvo.feature.player.session.PlayLauncher
+import me.onvo.feature.player.session.PlayParts
 import me.onvo.feature.player.session.PlayPreferences
 import me.onvo.feature.player.session.toPlayGame
 import me.onvo.feature.player.voice.UnavailableVoiceTransport
@@ -242,7 +243,7 @@ private class MemoryDocumentStore : DocumentStore {
     ): DocumentMeta {
         val current = map[key]
         if (current != null && current.meta.revision != revision) {
-            throw PlayError("conflict", "Document revision mismatch")
+            throw PlayError("conflict")
         }
         revCounter += 1
         val meta =
@@ -261,7 +262,7 @@ private class MemoryDocumentStore : DocumentStore {
         revision: String,
     ) {
         val current = map[key] ?: return
-        if (current.meta.revision != revision) throw PlayError("conflict", "Document revision mismatch")
+        if (current.meta.revision != revision) throw PlayError("conflict")
         map.remove(key)
     }
 }
@@ -271,24 +272,24 @@ private class IosOfflinePlayService : PlayService {
     override val accountDocuments: DocumentStore? = null
     override val sharedDocuments: DocumentStore? = null
 
-    override suspend fun me(): RoomPerson = throw PlayError("offline", "Online rooms unavailable")
+    override suspend fun me(): RoomPerson = throw PlayError.offline
 
     override suspend fun people(room: String): List<RoomSeatProfile> = emptyList()
 
     override suspend fun rooms(): List<RoomListing> = emptyList()
 
-    override suspend fun benefits(): RoomBenefits = throw PlayError("offline", "Online rooms unavailable")
+    override suspend fun benefits(): RoomBenefits = throw PlayError.offline
 
-    override suspend fun info(room: String): RoomListing = throw PlayError("offline", "Online rooms unavailable")
+    override suspend fun info(room: String): RoomListing = throw PlayError.offline
 
     override suspend fun create(
         options: RoomOptions,
         progress: (RoomWait) -> Unit,
-    ): RoomLink = throw PlayError("offline", "Online rooms unavailable")
+    ): RoomLink = throw PlayError.offline
 
     override suspend fun join(
         room: String,
         options: RoomJoinOptions,
         progress: (RoomWait) -> Unit,
-    ): RoomLink = throw PlayError("offline", "Online rooms unavailable")
+    ): RoomLink = throw PlayError.offline
 }

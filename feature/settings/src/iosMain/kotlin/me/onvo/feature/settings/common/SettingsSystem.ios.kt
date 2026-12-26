@@ -19,7 +19,7 @@ internal actual val settingsSystemModule: Module =
             val code = (bundle.objectForInfoDictionaryKey("CFBundleVersion") as? String) ?: "1"
             val os = "iOS ${UIDevice.currentDevice.systemVersion}"
             object : SettingsSystem {
-                override val app = AppVersion(name = name, code = code, os = os)
+                override val app = AppVersion(name = name, build = code, device = os)
 
                 override fun writeMail(
                     address: String,

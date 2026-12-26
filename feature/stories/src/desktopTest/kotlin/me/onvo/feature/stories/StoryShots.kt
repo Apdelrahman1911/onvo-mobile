@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.lang.reflect.Proxy
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.time.Clock
@@ -56,6 +57,8 @@ import me.onvo.feature.stories.viewer.StoryPlayback
 import me.onvo.feature.stories.viewer.StoryScreen
 import me.onvo.feature.stories.viewer.StoryStop
 import me.onvo.feature.stories.viewer.StoryViewerState
+import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.Navigator
 import me.onvo.testkit.SampleImages
 import me.onvo.testkit.ShotSpec
 import me.onvo.testkit.samples.SamplePerson
@@ -261,12 +264,17 @@ class StoryShots {
 
     // The sheets
 
+    private val nowhere =
+        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Navigator::class.java)) { _, method, _ -> error(method.name) } as Navigator
+
     private fun sheet(
         name: String,
         specs: List<ShotSpec> = standardShots,
         content: @Composable androidx.compose.foundation.layout.ColumnScope.(String) -> Unit,
     ) = shoot(name, specs, theme = { spec, inside -> OnvoTheme(spec.isDark, spec.language) { inside() } }) {
-        Column(Modifier.fillMaxSize().background(OnvoTheme.colors.sheet)) { content(me.onvo.design.theme.LocalLanguage.current) }
+        CompositionLocalProvider(LocalNavigator provides nowhere) {
+            Column(Modifier.fillMaxSize().background(OnvoTheme.colors.sheet)) { content(me.onvo.design.theme.LocalLanguage.current) }
+        }
     }
 
     private fun comment(

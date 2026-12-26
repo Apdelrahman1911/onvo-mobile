@@ -1,11 +1,13 @@
 package me.onvo.feature.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.lang.reflect.Proxy
 import kotlin.test.Test
 import me.onvo.design.theme.LocalLanguage
 import me.onvo.design.theme.OnvoTheme
@@ -15,6 +17,8 @@ import me.onvo.domain.games.GameRef
 import me.onvo.domain.games.GameShareKind
 import me.onvo.feature.chat.composer.Composer
 import me.onvo.feature.chat.messages.ChatRow
+import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.Navigator
 import me.onvo.testkit.ShotSpec
 import me.onvo.testkit.extremeShots
 import me.onvo.testkit.samples.Samples
@@ -23,6 +27,9 @@ import me.onvo.testkit.standardShots
 
 /** Pictures of every state, to look at. */
 class ChatPictures {
+    private val nowhere =
+        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Navigator::class.java)) { _, method, _ -> error(method.name) } as Navigator
+
     private fun picture(
         name: String,
         specs: List<ShotSpec> = standardShots,
@@ -30,7 +37,9 @@ class ChatPictures {
         state: SampleChats.() -> ChatState,
     ) = shoot(name, specs, theme = { spec, content -> OnvoTheme(spec.isDark, spec.language) { content() } }) {
         val language = LocalLanguage.current
-        Picture(remember { SampleChats(language).state() }, write)
+        CompositionLocalProvider(LocalNavigator provides nowhere) {
+            Picture(remember { SampleChats(language).state() }, write)
+        }
     }
 
     @Test

@@ -245,11 +245,24 @@ class RoomChatModel(
         room: RoomSnapshot?,
     ) {
         if (seats == current.value.blockedSeats) return
+        val added = seats - current.value.blockedSeats
         change {
             copy(
                 blockedSeats = seats.toImmutableSet(),
                 floating = floating.filter { it.message.from !in seats }.toImmutableList(),
             )
+        }
+        if (added.isNotEmpty()) {
+            var changed = false
+            for ((conversation, count) in unreadCounts.toMap()) {
+                val blockedCount = current.value.entries.count { !it.isMine && it.conversation == conversation && it.message.from in added }
+                if (blockedCount > 0) {
+                    val next = (count - blockedCount).coerceAtLeast(0)
+                    if (next == 0) unreadCounts.remove(conversation) else unreadCounts[conversation] = next
+                    changed = true
+                }
+            }
+            if (changed) publishUnread()
         }
         if (room != null) update(room)
     }

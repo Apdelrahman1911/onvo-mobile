@@ -2,7 +2,6 @@ package me.onvo.feature.chat.messages
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -37,7 +36,16 @@ internal fun Modifier.messageGestures(
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                val isHeld =
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+                            if (!change.pressed) return@withTimeoutOrNull false
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull false
+                        }
+                    } == null
+                if (!isHeld) return@awaitEachGesture
                 val bounds = place[0]?.takeIf { it.isAttached }?.place() ?: return@awaitEachGesture
                 haptics.thud()
                 held(bounds)

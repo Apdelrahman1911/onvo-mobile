@@ -57,6 +57,6 @@ class StoryTouchTest {
         assertEquals(414.dp, tablet.card.width)
         assertTrue(tablet.hasArrows)
         val landscape = StoryLayout.of(DpSize(880.dp, 380.dp), 64.dp)
-        assertTrue(landscape.card.height == 316.dp && landscape.hasArrows)
+        assertTrue(landscape.card.height == 380.dp && landscape.isBeside && landscape.hasArrows)
     }
 }

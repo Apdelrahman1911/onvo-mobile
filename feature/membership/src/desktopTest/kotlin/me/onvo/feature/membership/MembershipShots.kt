@@ -117,8 +117,10 @@ class MembershipShots {
     }
 
     @Test
-    fun gates() = shot("gates", standardShots + extremeShots) {
-        CompositionLocalProvider(LocalNavigator provides nowhere) { Gates() }
+    fun gates() {
+        shot("gates", standardShots + extremeShots) {
+            CompositionLocalProvider(LocalNavigator provides nowhere) { Gates() }
+        }
     }
 
     /** Only drawn, never tapped. */

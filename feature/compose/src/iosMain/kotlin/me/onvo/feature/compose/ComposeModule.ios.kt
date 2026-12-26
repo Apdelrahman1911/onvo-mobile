@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package me.onvo.feature.compose
 
 import coil3.PlatformContext

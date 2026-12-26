@@ -303,4 +303,4 @@ class RoomControlModelTest {
     }
 }
 
-private const val ROOM = "1f0c9a52-7c1e-4b0a-9d3f-2a6b8c4d5e6f"
+private const val ROOM = "1f0c9a527c1e4b0a9d3f"

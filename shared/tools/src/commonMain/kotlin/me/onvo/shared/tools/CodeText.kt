@@ -34,5 +34,5 @@ object CodeText {
         return parts.ifEmpty { listOf(Part.Words(text)) }
     }
 
-    private val fence = Regex("(?:^|\\n)```([A-Za-z0-9+#-]*)[ \\t]*\\n(.*?)\\n```(?=\\n|$)", RegexOption.DOT_MATCHES_ALL)
+    private val fence = Regex("(?:^|\\n)```([A-Za-z0-9+#-]*)[ \\t]*\\n([\\s\\S]*?)\\n```(?=\\n|$)")
 }

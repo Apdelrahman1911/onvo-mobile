@@ -102,8 +102,8 @@ class FakePlayCenter : PlayCenter {
         isHost: Boolean = false,
     ) {
         val game = requests.last().gameId
-        nowPlaying.value = NowPlaying(game, game, null, roomId = room, roomName = room, isHost = isHost)
         roomEntry.value = RoomEntryStatus.Idle
+        nowPlaying.value = NowPlaying(game, game, null, roomId = room, roomName = room, isHost = isHost)
     }
 
     fun refuse(

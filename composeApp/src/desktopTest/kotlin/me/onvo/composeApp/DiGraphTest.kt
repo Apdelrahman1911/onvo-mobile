@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.persistentListOf
 import me.onvo.composeApp.di.appModules
 import me.onvo.data.config.BaseUrlProvider
 import me.onvo.data.config.LocalBackend
@@ -78,10 +79,10 @@ private class SampleParameters : ParametersHolder() {
         type == Int::class.java || type == Integer::class.java -> 1
         type == Long::class.java || type == java.lang.Long::class.java -> 1L
         type.isEnum -> type.enumConstants.first()
-        List::class.java.isAssignableFrom(type) -> emptyList<Any>()
+        List::class.java.isAssignableFrom(type) -> persistentListOf<Any>()
         type.fields.any { it.name == "INSTANCE" } -> type.getField("INSTANCE").get(null)
         type.isSealed -> type.permittedSubclasses.firstNotNullOfOrNull(::sample)
-        type.methods.any { it.name == "component1" } -> record(type)
+        type.methods.any { it.name == "component1" } || type.name == "me.onvo.feature.studio.handoff.Handoff" -> record(type)
         else -> null
     }
 

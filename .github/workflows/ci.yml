@@ -148,6 +148,8 @@ jobs:
       # desktopTest runs in every module with a jvm("desktop") target; Compose UI tests
       # (runDesktopComposeUiTest) get a virtual display via xvfb-run.
       - name: desktopTest and desktopMainClasses
+        env:
+          SKIKO_RENDER_API: SOFTWARE_FAST
         run: |
           if ! command -v xvfb-run >/dev/null 2>&1; then
             sudo apt-get update && sudo apt-get install -y xvfb

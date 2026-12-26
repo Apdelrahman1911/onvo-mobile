@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.EntryProviderScope
 import kotlin.time.Clock
+import me.onvo.core.dispatcher.AppCoroutineScope
 import me.onvo.design.text.tr
 import me.onvo.domain.account.CountryRule
 import me.onvo.domain.account.DailySchedule
@@ -55,7 +56,7 @@ object SettingsFeature : Feature {
             settingsSystemModule,
             module {
                 single<OwnerCheck> { DeviceOwnerCheck(get()) }
-                single { AccountExit(get(), get(), get(), get(), get()) }
+                single { AccountExit(get(), get(), get(), get(), get<AppCoroutineScope>().scope) }
                 viewModel { SettingsHomeViewModel(get(), get(), get(), get(), get(), get(), get(), Clock.System) }
                 viewModel { AccountViewModel(get(), get()) }
                 viewModel { ContactEditorViewModel(get(), get(), get(), get()) }
@@ -63,7 +64,7 @@ object SettingsFeature : Feature {
                 viewModel { PreferencesViewModel(get(), get()) }
                 viewModel { NotificationAccessViewModel(get(), get()) }
                 viewModel { (kind: DailySchedule.Kind) -> SchedulesViewModel(kind, get(), get<SettingsSystem>()::utcOffsetMinutes) }
-                viewModel { (channel: CountryRule.Channel) -> CountryRuleViewModel(channel, get(), get(), get()) }
+                viewModel { (channel: CountryRule.Channel) -> CountryRuleViewModel(channel, get(), get(), get<AppCoroutineScope>().scope) }
                 viewModel { BlockedAccountsViewModel(get()) }
                 viewModel { BlockedWordsViewModel(get()) }
                 viewModel { SessionsViewModel(get()) }

@@ -72,8 +72,8 @@ internal data class GlassTone(
                 if (colors.isDark) {
                     GlassTone(
                         isLight = false,
-                        limit = 0.22f,
-                        lift = 0.09f,
+                        limit = 0.16f,
+                        lift = 0.06f,
                         saturation = 1.5f,
                         tint = Color.Transparent,
                         tintAmount = 0f,

@@ -236,7 +236,7 @@ class ChatViewModel(
 
     /** After leaving a group or blocking somebody there is nothing to keep. */
     private fun keepDraft() {
-        val now = state.value.thread ?: return
+        val now = thread?.state?.value ?: state.value.thread ?: return
         if (now.phase != ChatThreadState.Phase.Gone && now.lock != ChatLock.Blocked) writing.value?.flush()
     }
 
@@ -249,11 +249,11 @@ class ChatViewModel(
     private suspend fun followReceipts(thread: ChatThread) {
         combine(thread.state.map { it.unread }, isReading) { unread, reading -> unread.takeIf { reading } }
             .distinctUntilChanged()
-            .filterNotNull()
-            .collectLatest {
+            .collectLatest { unread ->
+                if (unread == null) return@collectLatest
                 // A chat that opens further up stands at its end for a moment.
                 delay(SEEN_AFTER)
-                viewModelScope.launch { thread.markRead(it) }
+                viewModelScope.launch { thread.markRead(unread) }
             }
     }
 

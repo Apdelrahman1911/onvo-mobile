@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.readValue
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSError
@@ -112,6 +113,7 @@ private class OnvoWebPageDelegate(
         }
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didStartProvisionalNavigation: WKNavigation?,
@@ -121,6 +123,7 @@ private class OnvoWebPageDelegate(
         state.progress = 0.2f
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFinishNavigation: WKNavigation?,
@@ -133,6 +136,7 @@ private class OnvoWebPageDelegate(
         state.canGoForward = webView.canGoForward
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailNavigation: WKNavigation?,
@@ -142,6 +146,7 @@ private class OnvoWebPageDelegate(
         if (withError.code != -999L) state.problem = WebProblem.Unreachable
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailProvisionalNavigation: WKNavigation?,

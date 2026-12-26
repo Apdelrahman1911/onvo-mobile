@@ -1,6 +1,8 @@
 package me.onvo.feature.settings.common
 
-import java.util.TimeZone
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 import org.koin.core.module.Module
 
 /** What the pages of the settings need from this device. */
@@ -21,7 +23,7 @@ interface SettingsSystem {
     fun is24Hour(): Boolean
 
     /** How far the clock of this device is east of UTC, right now. */
-    fun utcOffsetMinutes(): Int = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
+    fun utcOffsetMinutes(): Int = TimeZone.currentSystemDefault().offsetAt(Clock.System.now()).totalSeconds / 60
 }
 
 data class AppVersion(

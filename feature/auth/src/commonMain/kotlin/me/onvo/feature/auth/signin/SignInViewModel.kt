@@ -215,6 +215,7 @@ class SignInViewModel(
     }
 
     private suspend fun finish(way: String, isNew: Boolean = false, keep: Pair<String, Secret>? = null) {
+        names.stop()
         update { copy(isDone = true, password = Secret(), newPassword = Secret(), code = Secret()) }
         memory.lastWay = way
         memory.forgetFace()
@@ -337,6 +338,7 @@ class SignInViewModel(
         val login = pending ?: return
         val wanted = AuthRules.identifier(now.handle)
         update { copy(handle = wanted) }
+        names.stop()
         if (wanted == now.givenHandle) return install(login)
         if (!AuthRules.isUsername(wanted)) return refuse(Problem.UsernameInvalid, SignInStep.Handle)
         when (val answer = busy { auth.chooseUsername(login, wanted) }) {

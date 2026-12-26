@@ -52,11 +52,15 @@ class StoryViewerViewModelTest {
         target: Sheet.Story = Sheet.Story("1", listOf("1", "2", "3")),
         session: FakeSession = FakeSession(),
         check: suspend TestScope.(StoryViewerViewModel) -> Unit,
-    ) = runTest(dispatcher) {
-        val model = StoryViewerViewModel(target, stories, session, follows, desk, drafts, { currentTime }, calendar())
-        backgroundScope.launch { model.effects.collect { effects += it } }
-        runCurrent()
-        check(model)
+    ) {
+        val testDispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+        runTest(testDispatcher) {
+            val model = StoryViewerViewModel(target, stories, session, follows, desk, drafts, { currentTime }, calendar())
+            backgroundScope.launch { model.effects.collect { effects += it } }
+            runCurrent()
+            check(model)
+        }
     }
 
     private fun StoryViewerViewModel.current() = state.value.playback?.current

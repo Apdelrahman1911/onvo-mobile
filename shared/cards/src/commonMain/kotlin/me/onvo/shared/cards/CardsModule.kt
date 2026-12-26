@@ -12,6 +12,18 @@ val cardsModule =
     module {
         single {
             val scope = CoroutineScope(SupervisorJob() + get<DispatcherProvider>().main)
+            RoomErrands(
+                scope = scope,
+                play = get(),
+                games = get(),
+                rooms = get(),
+                invites = get(),
+                outbox = { get<ChatsRepository>().outbox },
+                session = get(),
+            )
+        }
+        single {
+            val scope = CoroutineScope(SupervisorJob() + get<DispatcherProvider>().main)
             CardServices(
                 session = get(),
                 games = get(),
@@ -22,16 +34,7 @@ val cardsModule =
                 chats = get(),
                 people = get(),
                 follows = get(),
-                errands =
-                    RoomErrands(
-                        scope = scope,
-                        play = get(),
-                        games = get(),
-                        rooms = get(),
-                        invites = get(),
-                        outbox = { get<ChatsRepository>().outbox },
-                        session = get(),
-                    ),
+                errands = get(),
                 network = get(),
                 clipboard = get(),
                 scope = scope,

@@ -4,9 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -144,8 +147,9 @@ class ChatScreenTest {
         assertTrue(intents.none { it is ChatIntent.Act })
     }
 
-    /** A message is one element for TalkBack, so its words are in the description. */
-    private fun SkikoComposeUiTest.bubble(text: String) = onNodeWithContentDescription(text, substring = true)
+    /** A message is one element for TalkBack, so its words are in the description (exclude live-region announcements). */
+    private fun SkikoComposeUiTest.bubble(text: String) =
+        onNode(hasContentDescription(text, substring = true) and SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
 
     private fun SkikoComposeUiTest.visibleNumbers() = (1..60).filter { number ->
         runCatching { onNodeWithContentDescription("Message number $number,", substring = true).assertIsDisplayed() }.isSuccess

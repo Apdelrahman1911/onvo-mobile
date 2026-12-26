@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 
 internal actual val layersAreCopies: Boolean = false
+internal actual val supportsDropShadow: Boolean = true
 
 internal actual fun createGlassEffect(
     quality: GlassQuality,

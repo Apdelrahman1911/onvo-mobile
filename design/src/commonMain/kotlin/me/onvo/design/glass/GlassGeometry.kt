@@ -121,7 +121,7 @@ internal class GlassGeometry(
             rimStroke = Stroke(2 * 0.9.dp.toPx())
             edgeStroke = Stroke(2 * 0.5.dp.toPx())
             shadow =
-                if (radii == null || !hasShadow) {
+                if (radii == null || !hasShadow || !supportsDropShadow) {
                     null
                 } else {
                     shadows.createDropShadowPainter(

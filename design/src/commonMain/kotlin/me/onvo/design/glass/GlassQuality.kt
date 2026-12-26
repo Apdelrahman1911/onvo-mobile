@@ -27,6 +27,9 @@ internal expect fun systemGlassQuality(): GlassQuality
 /** False for a screenshot into a bitmap, which cannot draw effects. */
 internal expect fun DrawScope.canDrawEffects(): Boolean
 
+/** False on headless CPU software Skiko where native drop-shadow + ClipOp.Difference segfaults. */
+internal expect val supportsDropShadow: Boolean
+
 /** Sizes in pixels of the recorded layer. */
 internal class GlassEffectSpec(
     val width: Float,

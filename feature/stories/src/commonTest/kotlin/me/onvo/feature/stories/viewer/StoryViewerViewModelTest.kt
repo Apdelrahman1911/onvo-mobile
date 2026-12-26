@@ -140,7 +140,12 @@ class StoryViewerViewModelTest {
         viewer(Sheet.Story("77")) { assertEquals(StoryAbsence.Unavailable, it.state.value.absence) }
         viewer(Sheet.Story("1", owner = "somebody")) { assertEquals(StoryAbsence.Unavailable, it.state.value.absence) }
         viewer(Sheet.Story("1", owner = "UserA")) { assertNull(it.state.value.absence) }
-        viewer(Sheet.Story("1", owner = "userme")) { assertNull(it.state.value.absence) }
+        viewer(Sheet.Story("1", owner = "userme")) {
+            assertNull(
+                it.state.value.absence,
+                "state=${it.state.value} story=${stories.peek("1")} blocked=${follows.relationships.value.blocked} now=${calendar().now()}",
+            )
+        }
         stories.openAnswer = offline
         viewer { assertEquals(StoryAbsence.Failed, it.state.value.absence) }
         desk.isOnline = false

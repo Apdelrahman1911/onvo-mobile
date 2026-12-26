@@ -18,6 +18,8 @@ internal actual fun systemGlassQuality(): GlassQuality =
 
 internal actual fun DrawScope.canDrawEffects(): Boolean = true
 
+internal actual val supportsDropShadow: Boolean = true
+
 internal actual val layersAreCopies: Boolean = true
 
 private val lens by lazy { RuntimeEffect.makeForShader(GLASS_SHADER) }

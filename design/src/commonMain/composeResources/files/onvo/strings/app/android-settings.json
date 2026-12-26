@@ -55,11 +55,11 @@
   "settings.media.dataSaverText": { "en": "On mobile data, videos wait for a tap and nothing loads ahead.", "ar": "عند استخدام بيانات الجوال، لا يبدأ الفيديو إلا بنقرة ولا يُحمَّل شيء مسبقًا." },
 
   "settings.alerts.system": { "en": "On this device", "ar": "على هذا الجهاز" },
-  "settings.alerts.allowed": { "en": "Allowed by Android", "ar": "مسموح بها في Android" },
+  "settings.alerts.allowed": { "en": "Allowed on this device", "ar": "مسموح بها على هذا الجهاز" },
   "settings.alerts.allowedText": { "en": "Sounds, badges and pop-ups are set in the system settings.", "ar": "تُضبط الأصوات والشارات والنوافذ المنبثقة من إعدادات النظام." },
   "settings.alerts.channelOff": { "en": "Off in system settings", "ar": "متوقفة في إعدادات النظام" },
   "settings.alerts.channelOn": { "en": "On", "ar": "مفعّلة" },
-  "settings.alerts.offAndroid": { "en": "Turn them on in Android settings to use the choices below on this device.", "ar": "فعّلها من إعدادات Android لتعمل الخيارات أدناه على هذا الجهاز." },
+  "settings.alerts.offAndroid": { "en": "Turn them on in system settings to use the choices below on this device.", "ar": "فعّلها من إعدادات النظام لتعمل الخيارات أدناه على هذا الجهاز." },
   "settings.alerts.askTitle": { "en": "Don’t miss a reply", "ar": "لا يفوتك أي رد" },
   "settings.alerts.more": { "en": "More from ONVO", "ar": "المزيد من ONVO" },
 
@@ -76,7 +76,7 @@
   "settings.help.bother.q": { "en": "Someone is bothering me", "ar": "شخص ما يزعجني" },
   "settings.help.bother.a": { "en": "Block them from their profile or the menu of a message. You can also choose who may write to you.", "ar": "احظره من ملفه الشخصي أو من قائمة الرسالة. ويمكنك أيضًا تحديد من يستطيع مراسلتك." },
   "settings.help.alerts.q": { "en": "I don’t get notifications", "ar": "لا تصلني الإشعارات" },
-  "settings.help.alerts.a": { "en": "Check that Android allows them, that the kind you miss is on, and that no quiet hours are running.", "ar": "تأكد من سماح Android بها، ومن تفعيل النوع الذي تفتقده، ومن عدم سريان ساعات الهدوء." },
+  "settings.help.alerts.a": { "en": "Check that this device allows them, that the kind you miss is on, and that no quiet hours are running.", "ar": "تأكد من سماح هذا الجهاز بها، ومن تفعيل النوع الذي تفتقده، ومن عدم سريان ساعات الهدوء." },
   "settings.help.name.q": { "en": "How do I change my username?", "ar": "كيف أغيّر اسم المستخدم؟" },
   "settings.help.name.a": { "en": "Open Sign-in and security. Your profile link changes with it, and the old one stops working.", "ar": "افتح إعدادات تسجيل الدخول والأمان. يتغير رابط ملفك معه، ويتوقف الرابط القديم." },
   "settings.help.leave.q": { "en": "How do I delete my account?", "ar": "كيف أحذف حسابي؟" },

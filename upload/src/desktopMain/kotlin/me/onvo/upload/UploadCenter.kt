@@ -5,6 +5,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,9 +87,17 @@ class UploadCenter(
 
     /** Changes of [active] and [owner] come from several places and touch the disk. */
     private val gate = Mutex()
+    private val firstOwner = CompletableDeferred<Unit>()
 
     init {
-        scope.launch { owners.collect { gate.withLock { use(it) } } }
+        scope.launch {
+            owners.collect {
+                gate.withLock {
+                    use(it)
+                    firstOwner.complete(Unit)
+                }
+            }
+        }
         scope.launch { connections.collect { active?.delivery?.wake() } }
     }
 
@@ -131,6 +140,7 @@ class UploadCenter(
         target: UploadTarget,
     ) {
         scope.launch {
+            firstOwner.await()
             gate.withLock {
                 val member = owner as? UploadOwner.Member ?: return@withLock
                 if (state.value?.isRunning == true) return@withLock

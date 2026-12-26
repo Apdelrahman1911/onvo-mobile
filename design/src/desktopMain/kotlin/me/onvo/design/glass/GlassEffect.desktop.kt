@@ -11,10 +11,15 @@ import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
+private val isSoftwareSkiko: Boolean
+    get() = System.getProperty("skiko.renderApi") == "SOFTWARE_FAST" || System.getenv("SKIKO_RENDER_API") == "SOFTWARE_FAST"
+
 @Composable
-internal actual fun systemGlassQuality(): GlassQuality = GlassQuality.Lens
+internal actual fun systemGlassQuality(): GlassQuality = if (isSoftwareSkiko) GlassQuality.Solid else GlassQuality.Lens
 
 internal actual fun DrawScope.canDrawEffects(): Boolean = true
+
+internal actual val supportsDropShadow: Boolean get() = !isSoftwareSkiko
 
 internal actual val layersAreCopies: Boolean = true
 

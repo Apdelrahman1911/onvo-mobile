@@ -74,11 +74,58 @@ def _dismiss_ios_alerts(ui, max_rounds: int = 5, initial_wait: float = 0.0) -> b
 # ONVO 4.0 5-tab shell: Home | Games | Build | Inbox | You
 TAB_ORDER = ["tab_timeline", "tab_games", "tab_build", "tab_inbox", "tab_profile"]
 
+_WELCOME_MARKERS = (
+    "continue with email",
+    "look around first",
+    "المتابعة بالبريد الإلكتروني",
+    "تصفّح أولًا",
+)
+
+_EXACT_TAB_LABELS = {
+    "en": {
+        "tab_timeline": {"home", "timeline"},
+        "tab_games": {"games"},
+        "tab_build": {"build"},
+        "tab_inbox": {"inbox"},
+        "tab_profile": {"you", "profile"},
+    },
+    "ar": {
+        "tab_timeline": {"الرئيسية", "الموجز"},
+        "tab_games": {"الألعاب"},
+        "tab_build": {"ابنِ"},
+        "tab_inbox": {"الرسائل", "الوارد"},
+        "tab_profile": {"أنت", "الملف الشخصي"},
+    },
+}
+
+
+def _is_welcome_visible(nodes: list[dict]) -> bool:
+    return find_by_candidates(nodes, _WELCOME_MARKERS) is not None
+
+
+def _find_bottom_tab(nodes: list[dict], key: str, viewport_height: int, lang: str = "en") -> dict | None:
+    exact = _EXACT_TAB_LABELS.get(lang, _EXACT_TAB_LABELS["en"]).get(key, set())
+    alt = _EXACT_TAB_LABELS["ar" if lang == "en" else "en"].get(key, set())
+    allowed = exact | alt
+    min_y = viewport_height * 0.76
+    for node in nodes:
+        if not is_visible(node):
+            continue
+        bounds = node.get("bounds") or {}
+        if bounds.get("y", 0) < min_y:
+            continue
+        texts = [t.lower().strip() for t in node_texts(node)]
+        if any(t in allowed for t in texts):
+            return node
+    return None
+
 
 def _is_tab_shell_visible(nodes: list[dict], viewport_height: int, lang: str = "en") -> bool:
+    if _is_welcome_visible(nodes):
+        return False
     found = 0
     for key in TAB_ORDER:
-        if find_label_key(nodes, key, lang, prefer_bottom=True, viewport_height=viewport_height):
+        if _find_bottom_tab(nodes, key, viewport_height, lang):
             found += 1
     return found >= 3
 
@@ -93,7 +140,7 @@ def _viewport(ui) -> tuple[int, int]:
 
 def _tap_tab(ui, key: str, lang: str = "en", settle: float = 1.2) -> bool:
     nodes = ui.nodes()
-    node = find_label_key(nodes, key, lang, prefer_bottom=True, viewport_height=ui.viewport_height)
+    node = _find_bottom_tab(nodes, key, ui.viewport_height, lang)
     if node:
         ui.click_node(node)
         time.sleep(settle)
@@ -302,12 +349,20 @@ def _set_appearance_via_settings(
     target_lang = current_lang
     if language == "ar":
         btn = find_label_key(ui.nodes(), "arabic", current_lang)
+        if not btn:
+            vw, vh = _viewport(ui)
+            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
+            btn = find_label_key(ui.nodes(), "arabic", current_lang)
         if btn:
             ui.click_node(btn)
             time.sleep(1.3)
             target_lang = "ar"
     elif language == "en":
         btn = find_label_key(ui.nodes(), "english", current_lang)
+        if not btn:
+            vw, vh = _viewport(ui)
+            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
+            btn = find_label_key(ui.nodes(), "english", current_lang)
         if btn:
             ui.click_node(btn)
             time.sleep(1.3)
@@ -762,10 +817,10 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "49-rtl-settings")
         _set_appearance_via_settings(ui, theme="dark", language="en", current_lang="ar")
 
-    # 8f. Deep Link (`onOpenURL` / VIEW intent)
+    # 8f. Deep Link (`onOpenURL` / VIEW intent) — ONVO 4.0 uses `onvo://profile/<handle>`
     if row() == "ios":
         from e2e import x86sim
-        dl_ok = x86sim.open_url(f"onvo://u/{peer_handle}")
+        dl_ok = x86sim.open_url(f"onvo://profile/{peer_handle}")
         if dl_ok:
             time.sleep(1.5)
             snap = ui.cmd("tree.snapshot", limit=2500, force_refresh=True, scope="all")
@@ -779,7 +834,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 time.sleep(2.2)
     else:
         from e2e import android
-        dl_ok = android.open_url(f"onvo://u/{peer_handle}", app_id())
+        dl_ok = android.open_url(f"onvo://profile/{peer_handle}", app_id())
     if dl_ok:
         time.sleep(1.8)
         ui.capture(evidence, screenshots, "52-deeplink-profile")

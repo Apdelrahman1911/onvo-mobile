@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -53,7 +54,7 @@ class StoryViewerViewModelTest {
         session: FakeSession = FakeSession(),
         check: suspend TestScope.(StoryViewerViewModel) -> Unit,
     ) {
-        val testDispatcher = StandardTestDispatcher()
+        val testDispatcher = StandardTestDispatcher(TestCoroutineScheduler())
         Dispatchers.setMain(testDispatcher)
         runTest(testDispatcher) {
             val model = StoryViewerViewModel(target, stories, session, follows, desk, drafts, { currentTime }, calendar())
@@ -140,12 +141,7 @@ class StoryViewerViewModelTest {
         viewer(Sheet.Story("77")) { assertEquals(StoryAbsence.Unavailable, it.state.value.absence) }
         viewer(Sheet.Story("1", owner = "somebody")) { assertEquals(StoryAbsence.Unavailable, it.state.value.absence) }
         viewer(Sheet.Story("1", owner = "UserA")) { assertNull(it.state.value.absence) }
-        viewer(Sheet.Story("1", owner = "userme")) {
-            assertNull(
-                it.state.value.absence,
-                "state=${it.state.value} story=${stories.peek("1")} blocked=${follows.relationships.value.blocked} now=${calendar().now()}",
-            )
-        }
+        viewer(Sheet.Story("1", owner = "userme")) { assertNull(it.state.value.absence) }
         stories.openAnswer = offline
         viewer { assertEquals(StoryAbsence.Failed, it.state.value.absence) }
         desk.isOnline = false

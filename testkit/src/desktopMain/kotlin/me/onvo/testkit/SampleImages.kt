@@ -14,10 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Image
-import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.Shader
 
 /**
  * Pictures without a network. An address gets, in this order: the sample packed with this module,
@@ -73,13 +71,28 @@ object SampleImages {
         val hue = (seed and 0xFFFF) % 360 / 360f
         val from = java.awt.Color.HSBtoRGB(hue, 0.42f, 0.62f)
         val to = java.awt.Color.HSBtoRGB(hue + 0.09f, 0.55f, 0.30f)
-        val bitmap = Bitmap().apply { allocN32Pixels(CALM, CALM) }
-        val size = CALM.toFloat()
-        val paint =
-            Paint().apply {
-                shader = Shader.makeLinearGradient(0f, 0f, size, size, intArrayOf(from, to))
+        val fromR = (from ushr 16) and 0xFF
+        val fromG = (from ushr 8) and 0xFF
+        val fromB = from and 0xFF
+        val toR = (to ushr 16) and 0xFF
+        val toG = (to ushr 8) and 0xFF
+        val toB = to and 0xFF
+        val bytes = ByteArray(CALM * CALM * 4)
+        val span = (2 * (CALM - 1)).toFloat()
+        var idx = 0
+        for (y in 0 until CALM) {
+            for (x in 0 until CALM) {
+                val t = (x + y) / span
+                bytes[idx++] = (fromB + ((toB - fromB) * t).toInt()).toByte()
+                bytes[idx++] = (fromG + ((toG - fromG) * t).toInt()).toByte()
+                bytes[idx++] = (fromR + ((toR - fromR) * t).toInt()).toByte()
+                bytes[idx++] = 0xFF.toByte()
             }
-        Canvas(bitmap).drawPaint(paint)
+        }
+        val bitmap = Bitmap().apply {
+            allocN32Pixels(CALM, CALM)
+            installPixels(imageInfo, bytes, CALM * 4)
+        }
         return bitmap.setImmutable()
     }
 

@@ -22,7 +22,8 @@ class PushTargetTest {
                 push("type" to "system", "kind" to "game_comment", "game" to "moss", "comment_id" to "5") to
                     AppLink.GameReplies("moss", "5"),
                 push("type" to "system", "kind" to "game_comment", "game" to "moss") to AppLink.GameReplies("moss"),
-                push("type" to "system", "kind" to "room_ready", "game" to "moss", "room_id" to "r") to AppLink.Room("moss", "r"),
+                push("type" to "system", "kind" to "room_ready", "game" to "moss", "room_id" to "0123456789abcdef0123") to
+                    AppLink.Room("moss", "0123456789abcdef0123"),
             )
         for ((target, link) in expected) assertEquals(link, target.link)
         assertEquals("12", push("recipient_id" to "12").recipient)

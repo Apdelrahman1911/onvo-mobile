@@ -56,7 +56,7 @@ class IosWebOAuthLauncher : WebOAuthLauncher {
                 }
             val anchor = WebAuthPresentationProvider()
             var session: ASWebAuthenticationSession? = null
-            session =
+            val webSession =
                 ASWebAuthenticationSession(
                     uRL = url,
                     callbackURLScheme = callbackScheme,
@@ -98,9 +98,10 @@ class IosWebOAuthLauncher : WebOAuthLauncher {
                         if (cont.isActive) cont.resume(result)
                     },
                 )
-            session.presentationContextProvider = anchor
-            session.prefersEphemeralWebBrowserSession = false
-            if (!session.start()) {
+            session = webSession
+            webSession.presentationContextProvider = anchor
+            webSession.prefersEphemeralWebBrowserSession = false
+            if (!webSession.start()) {
                 session = null
                 cont.resume(OAuthLaunchResult.Failed("ASWebAuthenticationSession failed to start"))
             }

@@ -55,8 +55,8 @@ object IosPushBridge {
     ) {
         val payload = buildMap {
             putAll(data)
-            if (!title.isNullOrBlank()) putIfAbsent("title", title)
-            if (!body.isNullOrBlank()) putIfAbsent("body", body)
+            if (!title.isNullOrBlank() && !containsKey("title")) put("title", title)
+            if (!body.isNullOrBlank() && !containsKey("body")) put("body", body)
         }
         PushTaps.tapped(payload)
     }

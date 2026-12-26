@@ -97,13 +97,60 @@ class IosAudioPlayer : AudioPlayer {
 }
 
 class IosVideoPlayer : VideoPlayer {
-    override suspend fun load(sourceUrl: String) = Unit
+    private val player = AVPlayer()
+    private val _state = MutableStateFlow(VideoState())
+    override val state: kotlinx.coroutines.flow.StateFlow<VideoState> = _state.asStateFlow()
+    private val _position = MutableStateFlow(0L)
+    override val position: kotlinx.coroutines.flow.StateFlow<Long> = _position.asStateFlow()
 
-    override fun play() = Unit
+    val avPlayer: AVPlayer get() = player
 
-    override fun pause() = Unit
+    override fun load(
+        url: String,
+        loops: Boolean,
+    ) {
+        val nsUrl =
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                NSURL.URLWithString(url)
+            } else {
+                NSURL.fileURLWithPath(url.removePrefix("file://"))
+            }
+        if (nsUrl == null) {
+            _state.value = VideoState(hasFailed = true)
+            return
+        }
+        player.replaceCurrentItemWithPlayerItem(AVPlayerItem(uRL = nsUrl))
+        _position.value = 0L
+        _state.value = VideoState(isLoading = false, hasFrame = true)
+    }
 
-    override fun release() = Unit
+    override fun play() {
+        player.play()
+        _state.value = _state.value.copy(isPlaying = true, hasEnded = false)
+    }
+
+    override fun pause() {
+        player.pause()
+        _state.value = _state.value.copy(isPlaying = false)
+    }
+
+    override fun seekTo(positionMs: Long) {
+        player.seekToTime(CMTimeMakeWithSeconds(positionMs / 1000.0, preferredTimescale = 1_000_000))
+        _position.value = positionMs
+    }
+
+    override fun setMuted(isMuted: Boolean) {
+        player.muted = isMuted
+    }
+
+    override fun attach(surface: Any?) = Unit
+
+    override fun release() {
+        player.pause()
+        player.replaceCurrentItemWithPlayerItem(null)
+        _position.value = 0L
+        _state.value = VideoState()
+    }
 }
 
 actual class AudioPlayerFactory {

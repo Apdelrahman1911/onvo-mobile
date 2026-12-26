@@ -1,7 +1,9 @@
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinTargetWithTests
@@ -54,6 +56,11 @@ class OnvoKotlinMultiplatformConventionPlugin : Plugin<Project> {
                 compilerOptions {
                     freeCompilerArgs.add("-Xexpect-actual-classes")
                 }
+            }
+
+            // Pictures in tests join Gellix and SF Arabic the way Android does.
+            tasks.withType<Test>().configureEach {
+                environment("FONTCONFIG_FILE", rootProject.file("testkit/fonts/fonts.conf").path)
             }
 
             java {

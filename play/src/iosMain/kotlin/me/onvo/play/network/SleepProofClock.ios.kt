@@ -11,6 +11,6 @@ import platform.posix.timespec
 
 internal actual fun sleepProofNanos(): Long = memScoped {
     val ts = alloc<timespec>()
-    clock_gettime(CLOCK_MONOTONIC, ts.ptr)
+    clock_gettime(CLOCK_MONOTONIC.toUInt(), ts.ptr)
     ts.tv_sec * 1_000_000_000L + ts.tv_nsec
 }

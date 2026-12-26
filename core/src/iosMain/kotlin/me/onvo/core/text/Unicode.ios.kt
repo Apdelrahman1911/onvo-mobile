@@ -2,13 +2,7 @@ package me.onvo.core.text
 
 import platform.Foundation.NSCharacterSet
 import platform.Foundation.NSString
-import platform.Foundation.decimalDigitCharacterSet
-import platform.Foundation.letterCharacterSet
-import platform.Foundation.nonBaseCharacterSet
 import platform.Foundation.precomposedStringWithCanonicalMapping
-import platform.Foundation.punctuationCharacterSet
-import platform.Foundation.symbolCharacterSet
-import platform.Foundation.whitespaceAndNewlineCharacterSet
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 actual fun String.composed(): String = (this as NSString).precomposedStringWithCanonicalMapping

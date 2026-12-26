@@ -19,11 +19,11 @@ interface MembershipRepository {
 
     /** Verifies a StoreKit 2 JWS with `POST /v3/subscriptions/apple` and updates status. */
     suspend fun linkApplePurchase(signedTransaction: String): AppResult<MembershipStatus, AppError> =
-        AppResult.failure(AppError.Unknown("Apple billing not configured"))
+        AppResult.failure(AppError.Unknown(IllegalStateException("Apple billing not configured")))
 
     /** Verifies a Google Play purchase token with `POST /v3/subscriptions/google` and updates status. */
     suspend fun linkGooglePurchase(purchaseToken: String): AppResult<MembershipStatus, AppError> =
-        AppResult.failure(AppError.Unknown("Google Play billing not configured"))
+        AppResult.failure(AppError.Unknown(IllegalStateException("Google Play billing not configured")))
 }
 
 /** Null without a paid plan, and while nothing is known. */

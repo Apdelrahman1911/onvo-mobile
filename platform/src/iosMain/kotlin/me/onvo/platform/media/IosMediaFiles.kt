@@ -96,7 +96,7 @@ private class IosMediaFiles : MediaFiles {
     ): AppResult<Unit, AppError> = withContext(Dispatchers.Default) {
         val data =
             NSData.dataWithContentsOfFile(pathOf(media.uri))
-                ?: return@withContext AppResult.failure(AppError.Unknown("Could not read file"))
+                ?: return@withContext AppResult.failure(AppError.Unknown(IllegalStateException("Could not read file")))
         val bytes = data.toByteArray()
         val chunkSize = 64 * 1024
         var offset = 0
@@ -117,12 +117,12 @@ private class IosMediaFiles : MediaFiles {
     ): AppResult<PreparedPhoto, AppError> = withContext(Dispatchers.Default) {
         val data =
             NSData.dataWithContentsOfFile(pathOf(media.uri))
-                ?: return@withContext AppResult.failure(AppError.Unknown("Could not read photo"))
+                ?: return@withContext AppResult.failure(AppError.Unknown(IllegalStateException("Could not read photo")))
         val source =
             UIImage.imageWithData(data)
-                ?: return@withContext AppResult.failure(AppError.Unknown("Could not decode photo"))
+                ?: return@withContext AppResult.failure(AppError.Unknown(IllegalStateException("Could not decode photo")))
         val (rawW, rawH) = source.size.useContents { (width * source.scale).roundToInt() to (height * source.scale).roundToInt() }
-        if (rawW <= 0 || rawH <= 0) return@withContext AppResult.failure(AppError.Unknown("Empty photo"))
+        if (rawW <= 0 || rawH <= 0) return@withContext AppResult.failure(AppError.Unknown(IllegalStateException("Empty photo")))
 
         val turns = ((crop.quarterTurns % 4) + 4) % 4
         val rotatedW = if (turns % 2 == 1) rawH else rawW
@@ -167,7 +167,7 @@ private class IosMediaFiles : MediaFiles {
         val encoded =
             smallEnough(spec) { quality ->
                 UIImageJPEGRepresentation(finalImage, quality / 100.0)?.toByteArray()
-            } ?: return@withContext AppResult.failure(AppError.Unknown("Photo exceeds maximum upload size"))
+            } ?: return@withContext AppResult.failure(AppError.Unknown(IllegalStateException("Photo exceeds maximum upload size")))
 
         val outPath = "${workDir()}/${NSUUID().UUIDString}.jpg"
         encoded.toNsData().writeToFile(outPath, atomically = true)

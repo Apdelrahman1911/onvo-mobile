@@ -181,7 +181,7 @@ class InboxViewModel(
         when (intent) {
             is InboxIntent.Visible -> reader.setVisible(intent.isVisible)
             is InboxIntent.Choose -> {
-                if (state.value.selectedTag != null) update { copy(selectedTag = null, feedbackMessages = persistentListOf()) }
+                if (state.value.selectedTag != null) update { copy(selectedTag = null, feedbackChats = persistentListOf()) }
                 choose(intent.filter)
             }
             is InboxIntent.SelectTag -> selectTag(intent.tag)

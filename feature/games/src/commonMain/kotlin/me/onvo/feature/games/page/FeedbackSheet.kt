@@ -57,7 +57,11 @@ fun FeedbackSheetRoot(
                     .padding(top = OnvoSpacing.sm, bottom = OnvoSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg),
             ) {
-                val creatorName = remember(gameId) { gamesRepo.peek(gameId)?.creatorProfile?.name.orEmpty().ifBlank { "Creator" } }
+                val creatorName =
+                    remember(gameId) {
+                        val game = gamesRepo.peek(gameId)
+                        game?.creatorProfile?.displayName?.ifBlank { null } ?: game?.creator?.ifBlank { null } ?: "Creator"
+                    }
                 Text(
                     tr("feedback.text", "name" to creatorName),
                     style = OnvoTheme.type.meta,

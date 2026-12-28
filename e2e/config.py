@@ -10,6 +10,7 @@ IOS_BUNDLE_ID = "me.onvo.ONVO"
 LABELS = {
     "en": {
         "auth_markers": (
+            "continue with username",
             "continue with email",
             "look around first",
             "onvo",
@@ -24,7 +25,7 @@ LABELS = {
             "username",
             "email",
         ),
-        "email_entry": ("continue with email", "sign in with email", "email"),
+        "email_entry": ("continue with username", "continue with email", "sign in with email", "email"),
         "step_continue": ("continue",),
         "demo_entry": (
             "look around first",
@@ -62,8 +63,11 @@ LABELS = {
         ),
         "theme_light": ("light", "فاتح"),
         "theme_dark": ("dark", "داكن"),
+        "language_row": ("language", "اللغة"),
         "arabic": ("العربية", "arabic"),
         "english": ("english",),
+        "settings_crew": ("crew", "الفريق", "طاقم"),
+        "studio_analytics": ("analytics", "الإحصاءات", "التحليلات"),
         "done": ("done", "تم", "close", "إغلاق"),
         "ok_alert": ("ok", "dismiss", "done", "حسناً", "موافق"),
         "back": (
@@ -128,6 +132,8 @@ LABELS = {
     },
     "ar": {
         "auth_markers": (
+            "المتابعة باسم المستخدم",
+            "متابعة باسم المستخدم",
             "المتابعة بالبريد الإلكتروني",
             "تصفّح أولًا",
             "onvo",
@@ -137,7 +143,7 @@ LABELS = {
             "اسم المستخدم",
             "البريد الإلكتروني",
         ),
-        "email_entry": ("المتابعة بالبريد الإلكتروني",),
+        "email_entry": ("المتابعة باسم المستخدم", "متابعة باسم المستخدم", "المتابعة بالبريد الإلكتروني"),
         "step_continue": ("متابعة",),
         "tab_timeline": ("الرئيسية", "الموجز", "التايم لاين"),
         "tab_games": ("الألعاب", "المتجر"),
@@ -154,6 +160,7 @@ LABELS = {
         "appearance": ("المظهر واللغة", "السمة واللغة", "السمة", "اللغة", "المظهر", "slider.horizontal.3"),
         "theme_light": ("فاتح", "light"),
         "theme_dark": ("داكن", "dark"),
+        "language_row": ("اللغة", "language"),
         "arabic": ("العربية",),
         "english": ("english",),
         "done": ("تم", "done", "إغلاق", "close"),

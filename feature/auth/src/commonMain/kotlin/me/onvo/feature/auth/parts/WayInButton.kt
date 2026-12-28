@@ -49,11 +49,12 @@ fun ProviderButtons(
     lastWay: String? = null,
 ) {
     if (providers.isEmpty()) return
-    val isStacked = providers.size == 1 || LocalDensity.current.fontScale > 1.3f
+    val isStacked = providers.size == 1 || SignInProvider.Apple in providers || LocalDensity.current.fontScale > 1.3f
     val button: @Composable (SignInProvider, Boolean, Modifier) -> Unit = { provider, full, place ->
         ProviderButton(
             provider = provider,
             isFull = full,
+            isStrong = provider == SignInProvider.Apple,
             isRunning = running == provider,
             isLastUsed = lastWay == provider.wire,
             enabled = enabled,
@@ -64,16 +65,6 @@ fun ProviderButtons(
     if (isStacked) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for (provider in providers) button(provider, true, Modifier.fillMaxWidth())
-        }
-    } else if (providers.size >= 3) {
-        // When Apple is present alongside Google/X on iOS, give the primary platform provider a
-        // full-width pill (App Store Guideline 4.8) above the balanced 2-column row so labels
-        // never wrap on compact iPhones.
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            button(providers.first(), true, Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (provider in providers.drop(1)) button(provider, false, Modifier.weight(1f))
-            }
         }
     } else {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -86,6 +77,7 @@ fun ProviderButtons(
 private fun ProviderButton(
     provider: SignInProvider,
     isFull: Boolean,
+    isStrong: Boolean,
     isRunning: Boolean,
     isLastUsed: Boolean,
     enabled: Boolean,
@@ -98,24 +90,37 @@ private fun ProviderButton(
     val title = tr("auth.android.with", "provider" to provider.label)
     val lastUsed = tr("auth.welcome.lastUsed")
     val loading = tr("common.loading")
+    val container =
+        when {
+            isStrong -> if (isPressed) colors.text.copy(alpha = 0.85f) else colors.text
+            isPressed -> colors.fillPressed
+            else -> colors.fill
+        }
+    val contentColor = if (isStrong) colors.onAccent else colors.text
+    val secondaryColor = if (isStrong) colors.onAccent.copy(alpha = 0.72f) else colors.textSecondary
     Row(
         modifier
             .pressable(onClick, enabled = enabled && !isRunning, shape = OnvoShape.pill, interactionSource = interactions)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (isLastUsed) "$title, $lastUsed" else title
                 if (isRunning) stateDescription = loading
-            }.background(if (isPressed) colors.fillPressed else colors.fill, OnvoShape.pill)
+            }.background(container, OnvoShape.pill)
             .heightIn(min = 52.dp)
             .padding(horizontal = OnvoSpacing.lg, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            if (isRunning) Spinner(size = 20.dp, color = colors.text) else ProviderMark(provider.brand, tint = colors.text)
+            if (isRunning) Spinner(size = 20.dp, color = contentColor) else ProviderMark(provider.brand, tint = contentColor)
         }
         Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (isFull) title else provider.label, style = OnvoTheme.type.headline, textAlign = TextAlign.Center)
-            if (isLastUsed) Text(lastUsed, style = OnvoTheme.type.caption, color = colors.textSecondary)
+            Text(
+                if (isFull) title else provider.label,
+                style = OnvoTheme.type.headline,
+                color = contentColor,
+                textAlign = TextAlign.Center,
+            )
+            if (isLastUsed) Text(lastUsed, style = OnvoTheme.type.caption, color = secondaryColor)
         }
     }
 }

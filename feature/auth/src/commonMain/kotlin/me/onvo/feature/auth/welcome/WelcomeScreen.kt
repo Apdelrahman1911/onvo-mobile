@@ -117,7 +117,7 @@ fun WelcomeScreen(
         PosterGround(
             isDark = colors.isDark,
             reveal = reveal.value,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 380.dp).align(Alignment.TopCenter),
+            modifier = Modifier.matchParentSize(),
         )
         Column(
             Modifier
@@ -389,12 +389,12 @@ private fun Tools(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.reason != null) {
-            IconButton(OnvoIcon.Close, tr("common.close"), { onIntent(SignInIntent.Leave) }, surface = IconButtonSurface.GlassClear)
+            IconButton(OnvoIcon.Close, tr("common.close"), { onIntent(SignInIntent.Leave) }, surface = IconButtonSurface.Plain)
         } else {
             OnvoWordmark(height = 30.dp, tint = OnvoTheme.colors.text)
         }
         Box {
-            IconButton(OnvoIcon.More, tr("auth.menu.title"), { isMenuOpen = true }, surface = IconButtonSurface.GlassClear)
+            IconButton(OnvoIcon.More, tr("auth.menu.title"), { isMenuOpen = true }, surface = IconButtonSurface.Plain)
             OnvoMenu(
                 isOpen = isMenuOpen,
                 onDismiss = { isMenuOpen = false },

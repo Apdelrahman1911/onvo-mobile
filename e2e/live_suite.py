@@ -78,8 +78,10 @@ def _dismiss_ios_alerts(ui, max_rounds: int = 5, initial_wait: float = 0.0) -> b
 TAB_ORDER = ["tab_timeline", "tab_games", "tab_build", "tab_inbox", "tab_profile"]
 
 _WELCOME_MARKERS = (
+    "continue with username",
     "continue with email",
     "look around first",
+    "المتابعة باسم المستخدم",
     "المتابعة بالبريد الإلكتروني",
     "تصفّح أولًا",
 )
@@ -388,6 +390,8 @@ def _set_appearance_via_settings(
     theme: str | None = None,
     language: str | None = None,
     current_lang: str = "en",
+    evidence=None,
+    screenshots: Path | None = None,
 ) -> bool:
     """Open Settings -> Appearance and language, toggle theme/language, and return to tab shell."""
     nodes = ui.nodes()
@@ -413,6 +417,7 @@ def _set_appearance_via_settings(
     time.sleep(1.2)
     ui.wait_for_any(
         lambda ns: find_label_key(ns, "theme_light", current_lang)
+        or find_label_key(ns, "language_row", current_lang)
         or find_label_key(ns, "arabic", current_lang),
         timeout=6.0,
     )
@@ -429,26 +434,33 @@ def _set_appearance_via_settings(
             time.sleep(0.8)
 
     target_lang = current_lang
-    if language == "ar":
-        btn = find_label_key(ui.nodes(), "arabic", current_lang)
-        if not btn:
-            vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
-            btn = find_label_key(ui.nodes(), "arabic", current_lang)
+    if language in ("ar", "en"):
+        lang_key = "arabic" if language == "ar" else "english"
+        btn = find_label_key(ui.nodes(), lang_key, current_lang)
+        # ONVO 4.0 uses a 30-language searchable LanguagePickerSheet opened via the Language row.
+        if not btn or (btn.get("bounds") or {}).get("y", 0) < 120:
+            lang_row = find_label_key(ui.nodes(), "language_row", current_lang)
+            if not lang_row:
+                vw, vh = _viewport(ui)
+                _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.28), duration_ms=340)
+                lang_row = find_label_key(ui.nodes(), "language_row", current_lang)
+            if lang_row:
+                ui.click_node(lang_row)
+                time.sleep(1.2)
+                if evidence is not None and screenshots is not None and language == "ar":
+                    ui.capture(evidence, screenshots, "43b-language-picker")
+                btn = find_label_key(ui.nodes(), lang_key, current_lang)
+                if not btn:
+                    # Try searching in LanguagePickerSheet search field
+                    search_field = _find_single_input(ui.nodes(), "search_field")
+                    if search_field:
+                        ui.set_text(search_field, "العربية" if language == "ar" else "English")
+                        time.sleep(0.8)
+                        btn = find_label_key(ui.nodes(), lang_key, current_lang)
         if btn:
             ui.click_node(btn)
-            time.sleep(1.3)
-            target_lang = "ar"
-    elif language == "en":
-        btn = find_label_key(ui.nodes(), "english", current_lang)
-        if not btn:
-            vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
-            btn = find_label_key(ui.nodes(), "english", current_lang)
-        if btn:
-            ui.click_node(btn)
-            time.sleep(1.3)
-            target_lang = "en"
+            time.sleep(1.5)
+            target_lang = language
 
     _dismiss_overlay_or_back(ui, target_lang, max_steps=6)
     return True
@@ -530,11 +542,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 find_by_candidates(
                     ns,
                     (
+                        "your username or email",
                         "what’s your email?",
                         "what's your email?",
                         "username, email, or phone",
                         "you@example.com or username",
                         "ما بريدك الإلكتروني",
+                        "اسم المستخدم أو البريد الإلكتروني",
                     ),
                 )
             )
@@ -573,7 +587,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing identifier field")
 
         def _is_password_step(ns: list[dict]) -> bool:
-            if find_by_candidates(ns, ("what’s your email?", "what's your email?", "ما بريدك الإلكتروني")):
+            if find_by_candidates(ns, ("your username or email", "what’s your email?", "what's your email?", "ما بريدك الإلكتروني")):
                 return False
             return bool(
                 find_by_candidates(ns, ("enter your password", "signing in as", "forgot password?", "أدخل كلمة المرور"))
@@ -704,12 +718,23 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     _pull_to_refresh(ui)
     ui.capture(evidence, screenshots, "07-home-refreshed")
 
-    # Switch to Following feed to locate seeded [ONVO-QA] posts
+    # Switch to Following feed and new Games feed tab on Home
     following_pill = find_by_candidates(ui.nodes(), ("following",))
     if following_pill and (following_pill.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
         ui.click_node(following_pill)
         time.sleep(1.5)
         ui.capture(evidence, screenshots, "08-home-following")
+
+    games_pill = find_by_candidates(ui.nodes(), ("games",))
+    if games_pill and (games_pill.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
+        ui.click_node(games_pill)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "08b-home-games")
+        if following_pill:
+            following_pill2 = find_by_candidates(ui.nodes(), ("following",))
+            if following_pill2 and (following_pill2.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
+                ui.click_node(following_pill2)
+                time.sleep(1.2)
 
     # Open seeded [ONVO-QA] text-post thread (check Home first, else You profile posts)
     card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
@@ -874,6 +899,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if _open_settings_from_profile(ui, "en"):
         ui.capture(evidence, screenshots, "33-settings-main")
 
+        # 8a-crew. Crew settings screen
+        crew_row = find_label_key(ui.nodes(), "settings_crew", "en")
+        if crew_row:
+            ui.click_node(crew_row)
+            time.sleep(1.4)
+            ui.capture(evidence, screenshots, "33b-settings-crew")
+            _step_back(ui, "en")
+
         # 8a. Sign-in and security
         acc_row = find_label_key(ui.nodes(), "settings_account", "en")
         if acc_row:
@@ -934,7 +967,9 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "43-light-settings")
 
     # 8e. Full Arabic RTL Sweep (Dark + العربية)
-    rtl_ok = _set_appearance_via_settings(ui, theme="dark", language="ar", current_lang="en")
+    rtl_ok = _set_appearance_via_settings(
+        ui, theme="dark", language="ar", current_lang="en", evidence=evidence, screenshots=screenshots
+    )
     if rtl_ok:
         time.sleep(1.5)
         _tap_tab(ui, "tab_timeline", "ar", settle=1.4)

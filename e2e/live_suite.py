@@ -671,8 +671,21 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing sign in submit button")
         ui.click_node(submit)
 
+        def _signed_in_or_profile_prompt(ns: list[dict]):
+            if _is_tab_shell_visible(ns, ui.viewport_height, "en"):
+                return {"shell": True}
+            if find_by_candidates(ns, ("complete your profile", "أكمل ملفك الشخصي")):
+                return {"profile_prompt": True}
+            return None
+
+        landed = ui.wait_for_any(_signed_in_or_profile_prompt, timeout=30.0)
+        if isinstance(landed, dict) and landed.get("profile_prompt"):
+            ui.capture(evidence, screenshots, "04-profile-setup-prompt")
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
+
         in_shell = bool(
-            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=30.0)
+            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=20.0)
         )
         if not in_shell:
             _dump_labels(ui, "post-login-fail", limit=40)
@@ -698,8 +711,19 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         android.cold_restart(app_id())
     time.sleep(2.5)
     _dismiss_ios_alerts(ui, max_rounds=3)
+    def _cold_landed(ns: list[dict]):
+        if _is_tab_shell_visible(ns, ui.viewport_height, "en"):
+            return {"shell": True}
+        if find_by_candidates(ns, ("complete your profile", "أكمل ملفك الشخصي")):
+            return {"profile_prompt": True}
+        return None
+
+    cold_hit = ui.wait_for_any(_cold_landed, timeout=45.0)
+    if isinstance(cold_hit, dict) and cold_hit.get("profile_prompt"):
+        _dismiss_overlay_or_back(ui, "en", max_steps=3)
+        time.sleep(1.0)
     persisted = bool(
-        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=45.0)
+        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=15.0)
     )
     if not persisted:
         _dump_labels(ui, "cold-restart-fail", limit=35)

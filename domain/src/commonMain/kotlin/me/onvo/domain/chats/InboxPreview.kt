@@ -143,7 +143,7 @@ object InboxSearch {
                     .orEmpty()
         is InboxEntry.Received -> {
             val question = entry.question
-            val name = if (question.isAnonymous) listOf(anonymousName) else question.person?.let(::names).orEmpty()
+            val name = if (question.isAnonymous) listOfNotNull(anonymousName, question.inboxLabel) else question.person?.let(::names).orEmpty()
             // A hidden question can not be found by the words it hides.
             name + if (question.isFlagged) emptyList() else listOfNotNull(question.body)
         }

@@ -37,6 +37,13 @@ class VoiceMachine {
             val seat: VoiceSeat?,
         ) : Event
 
+        /** The room moves to another game, and the service lets the call go on meanwhile. */
+        data object Moving : Event
+
+        data class MoveExpired(
+            val move: Int,
+        ) : Event
+
         data object ToggleMic : Event
 
         /** Opens the microphone, and changes nothing when it is already open or opening. */
@@ -135,6 +142,10 @@ class VoiceMachine {
             val wish: Int,
         ) : Effect
 
+        data class StartMoveTimer(
+            val move: Int,
+        ) : Effect
+
         data class OpenMicrophone(
             val capture: Int,
         ) : Effect
@@ -185,6 +196,9 @@ class VoiceMachine {
 
     /** The microphone was on when the room lost its connection. It opens again with the room. */
     private var wish: Int? = null
+
+    /** The room is between two games. The seat and the call are those of the game before. */
+    private var move: Int? = null
     private var isOnline = true
     private var lastID = 0
     private var effects = mutableListOf<Effect>()
@@ -234,6 +248,8 @@ class VoiceMachine {
         effects = mutableListOf()
         when (event) {
             is Event.Seat -> follow(event.seat)
+            Event.Moving -> startMove()
+            is Event.MoveExpired -> if (move == event.move) follow(null)
             Event.ToggleMic -> if (capture != null || wish != null) closeMic() else openMic()
             Event.OpenMic -> if (capture == null && wish == null) openMic()
             Event.CloseMic -> closeMic()
@@ -285,16 +301,37 @@ class VoiceMachine {
 
     private fun follow(next: VoiceSeat?) {
         val previous = seat
+        val wasMoving = move != null
+        move = null
         seat = next
         if (next == null || !next.isConnected) return pause(isSameSeat = next != null && previous?.isSame(next) == true)
-        val isNewSeat = previous != null && !next.isSame(previous)
-        val channel = connection?.seat?.channel ?: previous?.channel
+        val current = connection
+        if (wasMoving && current != null && (current.state == Link.Connected || current.state == Link.Reconnecting) &&
+            next.continues(current.seat)
+        ) {
+            connection = current.copy(seat = next)
+            return
+        }
+        // Another game is another round with maybe other listeners. Nobody is heard there without a tap.
+        val isNewSeat = previous != null && (!next.isSame(previous) || next.generation != previous.generation)
+        val channel = current?.seat?.channel ?: previous?.channel
         if (isNewSeat || !next.maySpeak || (channel != null && channel != next.channel)) release()
         // A failed attempt stays failed through changes of the roster. Only a new channel, a tap
         // or the return of the network starts another one.
-        val current = connection
-        if (current != null && current.seat.isSame(next) && current.seat.revision == next.revision) return
+        if (current != null && current.seat.hasSameMedia(next)) return
         connect()
+    }
+
+    /** Only a call that is up may outlast its room for a moment. Nothing new starts meanwhile. */
+    private fun startMove() {
+        val current = seat
+        if (current == null || !current.isConnected || current.instance == null || connection?.state != Link.Connected) {
+            return follow(null)
+        }
+        if (capture != null && mic != Mic.Live) release()
+        lastID += 1
+        move = lastID
+        effects += Effect.StartMoveTimer(lastID)
     }
 
     /** Without the room there is no voice. In the same seat a microphone that was on comes back. */
@@ -389,7 +426,7 @@ class VoiceMachine {
     // Microphone
 
     private fun openMic() {
-        if (!canSpeak) return
+        if (!canSpeak || move != null) return
         micIssue = null
         ask()
         retry()
@@ -473,6 +510,9 @@ class VoiceMachine {
          * the Wi-Fi takes less, and somebody with the phone in a pocket would talk to nobody.
          */
         internal val WishPatience = 15.seconds
+
+        /** How long a call may go on without its room while the game changes. */
+        internal val MovePatience = 8.seconds
 
         /**
          * After an assistant or an alarm people go on talking. After a real call they may have

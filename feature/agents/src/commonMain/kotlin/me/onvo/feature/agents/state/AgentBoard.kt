@@ -32,6 +32,7 @@ import me.onvo.domain.agents.AgentMessage
 import me.onvo.domain.agents.AgentPermissions
 import me.onvo.domain.agents.AgentType
 import me.onvo.domain.agents.AgentsRepository
+import me.onvo.domain.session.SessionGeneration
 
 /** How the last wait for an agent ended. */
 sealed interface Ending {
@@ -42,14 +43,22 @@ sealed interface Ending {
     data object Expired : Ending
 }
 
+/** Replacement metadata only. The one-time ticket never enters the shared board. */
+@Immutable
+data class PendingRequest(
+    val linkId: String,
+    val until: Instant,
+    val consent: AgentConsent,
+    val agentType: AgentType?,
+)
+
 @Immutable
 data class BoardState(
     val agents: LoadState<List<AgentAccess>> = LoadState.Idle,
     /** Why the last refresh of [agents] failed. The list from before stays. */
     val error: AppError? = null,
     val catalog: LoadState<AgentPermissions> = LoadState.Idle,
-    /** The text for the agent that is awaited. */
-    val message: AgentMessage? = null,
+    val request: PendingRequest? = null,
     /** Until when an app that got the MCP address is expected. */
     val appUntil: Instant? = null,
     val ending: Ending? = null,
@@ -64,13 +73,13 @@ data class BoardState(
     val ended: List<AgentAccess> get() = all.filter { !it.isConnected(now) && !it.isPending(now) }
 
     /** There is a link that an agent can still use. */
-    val hasLink: Boolean get() = message != null || pending.isNotEmpty()
+    val hasLink: Boolean get() = request != null || pending.isNotEmpty()
 
     /** Somebody is about to paste something. The list has to be watched closely. */
     val isWaiting: Boolean get() = hasLink || appUntil != null
 
-    val linkId: String? get() = message?.linkId ?: pending.firstOrNull()?.id
-    val linkUntil: Instant? get() = message?.until ?: pending.firstOrNull()?.pendingUntil
+    val linkId: String? get() = request?.linkId ?: pending.firstOrNull()?.id
+    val linkUntil: Instant? get() = request?.until ?: pending.firstOrNull()?.pendingUntil
 }
 
 /** What came out of asking for a message. */
@@ -90,8 +99,7 @@ sealed interface Handed {
 }
 
 /**
- * The agents of this login, and the link that waits for one. It outlives the screens, so a
- * message that was copied is still the same after a look around the app.
+ * The agents of this login and the pending request, shared between screens.
  *
  * Use it on the main thread.
  */
@@ -115,14 +123,19 @@ class AgentBoard(
      */
     private var waiting = emptySet<String>()
     private var isMaking = false
+    private var login = SessionGeneration.current
+    private var revision = 0L
 
     init {
         scope.launch { repository.connections.collect(::settle) }
+        scope.launch { SessionGeneration.state.collect { if (it != login) end() } }
         scope.launch { owner.distinctUntilChanged().drop(1).collect { end() } }
     }
 
     suspend fun load() {
+        val atStart = revision
         val answer = repository.load()
+        if (atStart != revision || login != SessionGeneration.current) return
         current.update { it.copy(error = (answer as? AppResult.Failure)?.error) }
         settle(repository.connections.value)
     }
@@ -130,7 +143,9 @@ class AgentBoard(
     suspend fun loadCatalog() {
         if (state.value.catalog.let { it.value != null || it.isLoading }) return
         current.update { it.copy(catalog = it.catalog.begin()) }
+        val atStart = revision
         val answer = repository.permissions()
+        if (atStart != revision || login != SessionGeneration.current) return
         current.update { it.copy(catalog = it.catalog.finish(answer)) }
     }
 
@@ -153,23 +168,23 @@ class AgentBoard(
             current.value = next
             return
         }
-        val message = old.message
-        val isExpecting = message != null || old.appUntil != null
+        val request = old.request
+        val isExpecting = request != null || old.appUntil != null
         val arrived =
-            next.connected.firstOrNull { it.id == message?.linkId }
+            next.connected.firstOrNull { it.id == request?.linkId }
                 ?: next.connected.firstOrNull { it.id in waiting || (isExpecting && known?.contains(it.id) == false) }
-        val link = message?.let { agents.value?.firstOrNull { agent -> agent.id == it.linkId } }
+        val link = request?.let { agents.value?.firstOrNull { agent -> agent.id == it.linkId } }
         current.value =
             when {
                 arrived != null ->
                     next.copy(
-                        message = null,
+                        request = null,
                         appUntil = null,
                         ending = Ending.Connected(arrived.id),
                         arrivals = old.arrivals + 1,
                     )
-                message != null && (now >= message.until || link?.sessionEnded == true || (hasSeenLink && link == null)) ->
-                    next.copy(message = null, ending = Ending.Expired)
+                request != null && (now >= request.until || link?.isPending(now) == false || (hasSeenLink && link == null)) ->
+                    next.copy(request = null, ending = Ending.Expired)
                 else -> next
             }.let { if (it.appUntil != null && now >= it.appUntil) it.copy(appUntil = null) else it }
         if (link != null) hasSeenLink = true
@@ -177,40 +192,48 @@ class AgentBoard(
         waiting = current.value.pending.mapTo(HashSet()) { it.id }
     }
 
-    /**
-     * The message for one agent. While one waits it is the same message. After a restart, when the
-     * ticket is gone, a new link takes the place of the old one with the same access.
-     */
+    /** Rotate a pending code atomically. Never fall back to a fresh grant if the request changed. */
     suspend fun makeMessage(
         consent: AgentConsent,
         agentType: AgentType? = null,
+        replacing: String? = current.value.linkId,
     ): Handed {
+        val state = current.value
+        if (isMaking || login != SessionGeneration.current || replacing != state.linkId) return Handed.Busy
         val now = clock.now()
-        current.value.message
-            ?.takeIf { now < it.until }
-            ?.let { return Handed.Ready(it, isAgain = true) }
-        // A second tap while the first is on its way must not make a second link.
-        if (isMaking) return Handed.Busy
+        val local = state.request
+        val old = state.pending.firstOrNull { it.id == replacing }
+        if (replacing != null && (state.linkUntil ?: Instant.DISTANT_PAST) <= now) {
+            load()
+            return Handed.Busy
+        }
+        val allowed = if (replacing == null) consent else old?.renewedConsent(now) ?: local?.consent ?: return Handed.Busy
+        val type = if (replacing != null) old?.agentType ?: local?.agentType else agentType
+        val atStart = revision
         isMaking = true
         try {
-            val old = current.value.pending.firstOrNull()
-            val answer = repository.createLink(old?.renewedConsent(now) ?: consent, old?.id, old?.agentType ?: agentType)
+            val answer = repository.createLink(allowed, replacing, type)
+            if (atStart != revision || login != SessionGeneration.current) return Handed.Busy
             return when (answer) {
                 is AppResult.Failure -> {
-                    if (answer.error.status == 409) load()
-                    Handed.Refused(answer.error, wasReplacement = old != null)
+                    if (answer.error.status == 409) {
+                        current.update { it.copy(request = null) }
+                        load()
+                    }
+                    Handed.Refused(answer.error, wasReplacement = replacing != null)
                 }
                 is AppResult.Success -> {
                     val message = AgentMessage.of(answer.value, clock.now())
+                    val request = PendingRequest(message.linkId, message.until, allowed, type)
                     known = connectedIds()
                     hasSeenLink = false
-                    current.update { it.copy(message = message, ending = null) }
+                    current.update { it.copy(request = request, ending = null) }
                     scope.launch { load() }
-                    Handed.Ready(message, isAgain = false)
+                    Handed.Ready(message, isAgain = replacing != null)
                 }
             }
         } finally {
-            isMaking = false
+            if (atStart == revision) isMaking = false
         }
     }
 
@@ -245,15 +268,18 @@ class AgentBoard(
 
     private fun forget(id: String) {
         waiting = waiting - id
-        if (current.value.message?.linkId == id) current.update { it.copy(message = null) }
+        if (current.value.request?.linkId == id) current.update { it.copy(request = null) }
     }
 
     /** The login is over. */
     private fun end() {
+        login = SessionGeneration.current
+        revision++
+        isMaking = false
         known = null
         waiting = emptySet()
         hasSeenLink = false
-        current.update { BoardState(agents = repository.connections.value, arrivals = it.arrivals, now = clock.now()) }
+        current.update { BoardState(arrivals = it.arrivals, now = clock.now()) }
     }
 
     companion object {

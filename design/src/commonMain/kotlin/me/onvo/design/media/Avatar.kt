@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,26 +46,30 @@ fun Avatar(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     isGuest: Boolean = false,
+    isBusiness: Boolean = false,
     ring: StoryRingState = StoryRingState.None,
     isLive: Boolean = false,
     fallbackUrl: String? = null,
     label: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val face = remember(url, fallbackUrl, name, isGuest, MediaUrl.webOrigin) { AvatarFace.of(url, fallbackUrl, name, isGuest) }
+    val isSquare = isBusiness || url?.endsWith("#business") == true
+    val cleanUrl = url?.removeSuffix("#business")
+    val shape = if (isSquare) RoundedCornerShape(percent = 26) else CircleShape
+    val face = remember(cleanUrl, fallbackUrl, name, isGuest, MediaUrl.webOrigin) { AvatarFace.of(cleanUrl, fallbackUrl, name, isGuest) }
     val faceSize = if (ring == StoryRingState.None) size else size - storyRingInset(size) * 2
     val behavior =
         if (onClick == null) {
             Modifier.clearAndSetSemantics {}
         } else {
-            Modifier.pressable(onClick, shape = CircleShape).semantics { contentDescription = label ?: name }
+            Modifier.pressable(onClick, shape = shape).semantics { contentDescription = label ?: name }
         }
     Box(modifier.size(size).then(behavior), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(faceSize).clip(CircleShape)) {
+        Box(Modifier.size(faceSize).clip(shape)) {
             AvatarArt(face, name, faceSize)
-            Box(Modifier.fillMaxSize().artEdge(CircleShape))
+            Box(Modifier.fillMaxSize().artEdge(shape))
         }
-        StoryRing(ring, size)
+        StoryRing(ring, size, isSquare = isSquare)
         if (ring == StoryRingState.Own) {
             AddStoryMark((size * 0.34f).coerceAtLeast(16.dp), Modifier.align(Alignment.BottomEnd))
         } else if (isLive) {

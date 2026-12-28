@@ -17,6 +17,9 @@ interface AccountRepository {
     /** Reads the account together with the preferences. Without [force] a fresh copy is enough. */
     suspend fun load(force: Boolean = false): AppResult<AccountDetails, AppError>
 
+    /** Only the personal details editor reads a birth date. Always online and never cached. */
+    suspend fun loadPersonalDetails(): AppResult<AccountDetails, AppError>
+
     /** Whether the name is free. The own name counts as free. */
     suspend fun checkUsername(username: String): AppResult<Boolean, AppError>
 

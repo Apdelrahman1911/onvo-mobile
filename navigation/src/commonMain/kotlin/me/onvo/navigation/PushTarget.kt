@@ -89,6 +89,7 @@ private class PushReader(
         return when (kind) {
             "game_comment" -> game?.let { AppLink.GameReplies(it, value("comment_id")) }
             "game" -> game?.let(AppLink::Game)
+            "crew_invite", "crew_joined" -> (value("actor_username") ?: value("actor_id"))?.let { AppLink.Profile(it) }
             "room_ready" -> {
                 val room = value("room_id")
                 if (game != null && room != null) {

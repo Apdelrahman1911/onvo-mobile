@@ -52,7 +52,7 @@ class AgentsRepositoryTest {
     }
 
     @Test
-    fun aLinkCarriesItsTicketBehindTheHash() = runTest {
+    fun theTicketIsSeparateFromTheConfiguredEndpoint() = runTest {
         val server =
             FakeServer(this).apply {
                 on("POST mcp/links", data("""{"id":"9","ticket":"secret","pending_until":"2026-12-24T22:04:22.547Z"}"""))
@@ -60,7 +60,8 @@ class AgentsRepositoryTest {
             }
         val agents = agents(server)
         val link = agents.createLink(AgentConsent.Custom(listOf("games:read"), "reef-relay", 3600), replacing = "8").ok()
-        assertEquals("https://api.test/v3/mcp/pair#secret", link.url)
+        assertEquals("https://api.test/v3/mcp/pair", link.pairEndpoint)
+        assertEquals("secret", link.ticket)
         val call = server.sent("POST mcp/links").single()
         assertEquals("8", call.query["replace_pending"])
         assertEquals("""{"access":"custom","scopes":["games:read"],"game_id":"reef-relay","expires_in":3600}""", call.text)

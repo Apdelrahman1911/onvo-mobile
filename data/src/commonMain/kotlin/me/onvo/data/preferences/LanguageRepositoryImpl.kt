@@ -22,12 +22,7 @@ class LanguageRepositoryImpl(
         _current.value = language
     }
 
-    private fun load(): LanguagePreference = when (store.getString(KvKeys.LANGUAGE)) {
-        "en" -> LanguagePreference.English
-        "ar" -> LanguagePreference.Arabic
-        "system", null, "" -> LanguagePreference.System
-        else -> LanguagePreference.System
-    }
+    private fun load(): LanguagePreference = LanguagePreference.ofCode(store.getString(KvKeys.LANGUAGE))
 }
 
 /** DECISIONS.md B.4 — light + dark theme. */

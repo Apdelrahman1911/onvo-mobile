@@ -15,6 +15,7 @@ import me.onvo.design.haptics.rememberHaptics
 import me.onvo.domain.build.AgentBriefing
 import me.onvo.domain.play.PlayCenter
 import me.onvo.domain.play.PlayRequest
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.navigation.AppTab
 import me.onvo.navigation.BuildSection
 import me.onvo.navigation.LocalNavigator
@@ -31,14 +32,18 @@ import org.koin.core.parameter.parametersOf
  */
 class HandoffDesk {
     private var waiting: Handoff? = null
+    private var login = SessionGeneration.current
 
     fun put(handoff: Handoff) {
+        login = SessionGeneration.current
         waiting = handoff
     }
 
     /** Without a plan the agent gets the game as it is on the server. */
-    fun handoff(gameId: String): Handoff =
-        waiting?.takeIf { it.briefing.game == gameId } ?: Handoff(AgentBriefing(gameId, isRegistered = true))
+    fun handoff(gameId: String): Handoff {
+        if (login != SessionGeneration.current) clear()
+        return waiting?.takeIf { it.briefing.game == gameId } ?: Handoff(AgentBriefing(gameId, isRegistered = true))
+    }
 
     fun clear() {
         waiting = null
@@ -48,8 +53,9 @@ class HandoffDesk {
 @Composable
 internal fun ColumnScope.HandoffRoot(gameId: String) {
     val desk = koinInject<HandoffDesk>()
-    val handoff = remember(gameId) { desk.handoff(gameId) }
-    val model = koinViewModel<HandoffViewModel> { parametersOf(handoff) }
+    val login = SessionGeneration.current
+    val handoff = remember(gameId, login) { desk.handoff(gameId) }
+    val model = koinViewModel<HandoffViewModel>(key = "handoff-$login-$gameId") { parametersOf(handoff) }
     val state by model.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val toasts = LocalToasts.current
@@ -63,6 +69,7 @@ internal fun ColumnScope.HandoffRoot(gameId: String) {
     }
     LaunchedEffect(model) {
         model.effects.collect { effect ->
+            if (!model.canDeliver(effect)) return@collect
             when (effect) {
                 is HandoffEffect.Copy -> {
                     val until = effect.until

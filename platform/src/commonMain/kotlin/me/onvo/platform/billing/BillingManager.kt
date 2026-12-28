@@ -14,6 +14,42 @@ object OnvoProductIds {
     const val GOOGLE_SUBSCRIPTION_ID = "onvo_plus"
     const val GOOGLE_BASE_PLAN_MONTHLY = "monthly"
     const val GOOGLE_BASE_PLAN_ANNUAL = "annual"
+
+    val APPLE_GIFTS: Map<Int, String> =
+        mapOf(
+            1 to "me.onvo.ONVO.Gift.Plus.1",
+            3 to "me.onvo.ONVO.Gift.Plus.3",
+            6 to "me.onvo.ONVO.Gift.Plus.6",
+            12 to "me.onvo.ONVO.Gift.Plus.12",
+        )
+
+    val GOOGLE_GIFTS: Map<Int, String> =
+        mapOf(
+            1 to "onvo_plus_gift_1",
+            3 to "onvo_plus_gift_3",
+            6 to "onvo_plus_gift_6",
+            12 to "onvo_plus_gift_12",
+        )
+
+    fun appleGiftMonths(productId: String): Int? = APPLE_GIFTS.entries.firstOrNull { it.value == productId }?.key
+
+    fun googleGiftMonths(productId: String): Int? = GOOGLE_GIFTS.entries.firstOrNull { it.value == productId }?.key
+}
+
+data class GiftBillingProduct(
+    val months: Int,
+    val productId: String,
+    val displayPrice: String,
+    val priceMicros: Long = 0L,
+) {
+    /** Savings percent compared to the shortest gift length (rounded down, omitted below 5%). */
+    fun savingPercent(overShortest: GiftBillingProduct?): Int? {
+        val base = overShortest ?: return null
+        if (base.months >= months || base.months <= 0 || base.priceMicros <= 0L || priceMicros <= 0L) return null
+        val full = (base.priceMicros.toDouble() / base.months) * months
+        val pct = ((full - priceMicros) / full) * 100.0
+        return if (pct >= 5.0) pct.toInt() else null
+    }
 }
 
 enum class BillingPeriod {
@@ -85,9 +121,18 @@ interface BillingManager {
     val isAvailable: Boolean
     val platform: BillingPlatform
     val products: StateFlow<List<BillingProduct>>
+    val giftProducts: StateFlow<List<GiftBillingProduct>>
     val entitled: StateFlow<Boolean>
     val loadFailed: StateFlow<Boolean>
     val entitlementEnvironment: StateFlow<BillingEnvironment?>
+
+    val storeCode: String
+        get() =
+            when (platform) {
+                BillingPlatform.AppStore -> "apple"
+                BillingPlatform.GooglePlay -> "google"
+                BillingPlatform.None -> "web"
+            }
 
     /**
      * Installs the backend purchase verification callback:
@@ -98,10 +143,17 @@ interface BillingManager {
 
     suspend fun loadProducts()
 
+    suspend fun loadGiftProducts() = Unit
+
     suspend fun purchase(
         productId: String,
         userId: String?,
     ): BillingPurchaseResult
+
+    suspend fun purchaseGift(
+        months: Int,
+        orderId: String,
+    ): BillingPurchaseResult = BillingPurchaseResult.NotSupported
 
     suspend fun restore(): Boolean
 

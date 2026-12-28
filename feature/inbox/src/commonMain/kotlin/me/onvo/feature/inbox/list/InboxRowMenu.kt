@@ -43,7 +43,21 @@ internal fun endActions(
 ): ImmutableList<SwipeAction> {
     if (row.isShare) return persistentListOf()
     return when (val entry = row.entry) {
-        is InboxEntry.Direct, is InboxEntry.Group -> {
+        is InboxEntry.Direct -> {
+            val isMuted = row.entry.isMuted
+            persistentListOf(
+                SwipeAction(
+                    tr(if (isMuted) "inbox.swipe.unmute" else "inbox.swipe.mute"),
+                    if (isMuted) OnvoIcon.Bell else OnvoIcon.BellOff,
+                ) {
+                    onIntent(InboxRowIntent.SetMuted(row.entry, !isMuted))
+                },
+                SwipeAction(tr("inbox.delete"), OnvoIcon.Trash, SwipeTone.Danger) {
+                    onIntent(InboxRowIntent.Ask(InboxConfirmation.DeleteDirect(entry.row.peer)))
+                },
+            )
+        }
+        is InboxEntry.Group -> {
             val isMuted = row.entry.isMuted
             persistentListOf(
                 SwipeAction(
@@ -91,11 +105,21 @@ internal fun rowMenu(
         is InboxEntry.Direct ->
             chatEntries(row, onIntent) +
                 MenuEntry(tr("shell.viewProfile"), OnvoIcon.Person) { navigator.open(Route.Profile(entry.row.peer.handle)) } +
+                listOfNotNull(
+                    MenuEntry(
+                        tr("inbox.row.deleteChat"),
+                        OnvoIcon.Trash,
+                        isDestructive = true,
+                        startsSection = true,
+                    ) {
+                        onIntent(InboxRowIntent.Ask(InboxConfirmation.DeleteDirect(entry.row.peer)))
+                    }.takeUnless { row.isShare },
+                ) +
                 MenuEntry(
                     tr("postMenu.block", "username" to entry.row.peer.username),
                     OnvoIcon.Ban,
                     isDestructive = true,
-                    startsSection = true,
+                    startsSection = row.isShare,
                 ) {
                     onIntent(InboxRowIntent.Ask(InboxConfirmation.Block(entry.row.peer)))
                 }
@@ -170,7 +194,7 @@ private fun senderEntry(
     return when {
         question.canBlockSender -> {
             val isBlocked = question.isSenderBlocked
-            MenuEntry(tr(if (isBlocked) "profile.unblock" else "inbox.mute"), if (isBlocked) OnvoIcon.Undo else OnvoIcon.Ban) {
+            MenuEntry(tr(if (isBlocked) "profile.unblock" else "profile.block"), if (isBlocked) OnvoIcon.Undo else OnvoIcon.Ban) {
                 onIntent(InboxRowIntent.SetSenderBlocked(question, !isBlocked))
             }
         }

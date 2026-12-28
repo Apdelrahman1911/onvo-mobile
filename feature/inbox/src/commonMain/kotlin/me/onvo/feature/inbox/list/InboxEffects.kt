@@ -55,7 +55,7 @@ internal fun InboxRowEffects(
                         undo(InboxRowIntent.SetMuted(effect.entry, !effect.muted)),
                     )
                 is InboxRowEffect.SenderBlocked ->
-                    toasts.success(text(if (effect.blocked) "inbox.muted" else "inbox.unmuted"))
+                    toasts.success(text(if (effect.blocked) "questions.sender.blocked" else "inbox.unmuted"))
                 is InboxRowEffect.PersonBlocked -> toasts.success(text("inbox.person.blocked", "username" to effect.username))
                 InboxRowEffect.Unsent -> toasts.success(text("sent.unsent"))
                 is InboxRowEffect.Refused -> {
@@ -97,6 +97,11 @@ internal fun InboxConfirmationDialog(
             title = tr("confirm.blockTitle", "username" to about.person.username)
             message = tr("confirm.blockBody")
             confirm = tr("confirm.block")
+        }
+        is InboxConfirmation.DeleteDirect -> {
+            title = tr("inbox.row.deleteChat")
+            message = tr("inbox.row.deleteChatMessage")
+            confirm = tr("common.delete")
         }
     }
     ConfirmDialog(

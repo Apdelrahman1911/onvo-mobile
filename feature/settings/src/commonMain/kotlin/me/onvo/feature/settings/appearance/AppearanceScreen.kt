@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.onvo.core.text.AppLocale
 import me.onvo.design.components.ActionRow
 import me.onvo.design.components.GroupedSection
 import me.onvo.design.components.RowAccessory
@@ -169,28 +170,35 @@ private val ThemePreference.key: String
             ThemePreference.System -> "appearance.system"
         }
 
-/** Every language stands in its own words, so nobody gets lost in a wrong one. */
+/** Every language the app speaks, opened in a searchable picker sheet. */
 @Composable
 private fun Languages(
     state: AppearanceState,
     onChoose: (LanguagePreference) -> Unit,
 ) {
-    @Composable
-    fun row(
-        language: LanguagePreference,
-        title: String,
-        detail: String? = null,
-    ) = ActionRow(
-        title = title,
-        onClick = { onChoose(language) },
-        detail = detail,
-        accessory = if (state.language == language) RowAccessory.Check else RowAccessory.None,
-    )
+    var isPicking by remember { mutableStateOf(false) }
+    val currentLabel =
+        if (state.language == LanguagePreference.System) {
+            AppLocale.of(state.deviceLanguage.code).nativeName
+        } else {
+            AppLocale.of(state.language.code).nativeName
+        }
     GroupedSection(Modifier.setting("appearance.language"), title = tr("appearance.language"), footer = tr("settings.look.languageText")) {
-        val device = if (state.deviceLanguage == LanguagePreference.Arabic) ARABIC else ENGLISH
-        row(LanguagePreference.System, tr("settings.look.deviceLanguage"), device)
-        row(LanguagePreference.English, ENGLISH)
-        row(LanguagePreference.Arabic, ARABIC)
+        ActionRow(
+            title = tr("appearance.language"),
+            onClick = { isPicking = true },
+            icon = OnvoIcon.Globe,
+            value = currentLabel,
+            accessory = RowAccessory.Chevron,
+        )
+    }
+    if (isPicking) {
+        LanguagePickerSheet(
+            selected = state.language,
+            deviceLanguage = state.deviceLanguage,
+            onSelect = onChoose,
+            onDismiss = { isPicking = false },
+        )
     }
 }
 

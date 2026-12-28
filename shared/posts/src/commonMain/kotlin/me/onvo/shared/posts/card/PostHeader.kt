@@ -25,6 +25,7 @@ import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.people.Author
 import me.onvo.domain.posts.PostAudience
+import me.onvo.shared.people.toBadge
 import me.onvo.shared.posts.desk.LocalPostCommands
 
 /**
@@ -87,6 +88,8 @@ private fun Name(
         membershipBadge = author.membershipBadge,
         creatorBadge = author.creatorBadge,
         badges = author.badges,
+        isBusiness = author.isBusiness,
+        affiliation = author.affiliation?.toBadge(),
         style = style,
     )
 }
@@ -99,7 +102,7 @@ private fun Handle(
     Text(
         OnvoFormat.leftToRight("@" + author.username),
         modifier,
-        style = OnvoTheme.type.meta.copy(textDirection = TextDirection.Ltr),
+        style = OnvoTheme.type.postMeta.copy(textDirection = TextDirection.Ltr),
         color = OnvoTheme.colors.textSecondary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

@@ -43,6 +43,11 @@ class AndroidBillingManager : BillingManager, PurchasesUpdatedListener {
     private val _products = MutableStateFlow<List<BillingProduct>>(emptyList())
     override val products: StateFlow<List<BillingProduct>> = _products.asStateFlow()
 
+    private val _giftProducts = MutableStateFlow<List<GiftBillingProduct>>(emptyList())
+    override val giftProducts: StateFlow<List<GiftBillingProduct>> = _giftProducts.asStateFlow()
+
+    @Volatile private var cachedGiftDetails: Map<Int, ProductDetails> = emptyMap()
+
     private val _entitled = MutableStateFlow(false)
     override val entitled: StateFlow<Boolean> = _entitled.asStateFlow()
 
@@ -158,6 +163,80 @@ class AndroidBillingManager : BillingManager, PurchasesUpdatedListener {
         _products.value = mapped
         _loadFailed.value = mapped.isEmpty()
         queryActivePurchases(bc, verify = false)
+    }
+
+    override suspend fun loadGiftProducts() {
+        val bc = ensureConnected() ?: return
+        val productList =
+            OnvoProductIds.GOOGLE_GIFTS.values.map { id ->
+                QueryProductDetailsParams.Product
+                    .newBuilder()
+                    .setProductId(id)
+                    .setProductType(BillingClient.ProductType.INAPP)
+                    .build()
+            }
+        val query = QueryProductDetailsParams.newBuilder().setProductList(productList).build()
+        val detailsList =
+            suspendCancellableCoroutine { cont ->
+                bc.queryProductDetailsAsync(query) { result, list ->
+                    if (!cont.isActive) return@queryProductDetailsAsync
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) cont.resume(list) else cont.resume(emptyList())
+                }
+            }
+        val byMonths = mutableMapOf<Int, ProductDetails>()
+        val mapped =
+            detailsList.mapNotNull { details ->
+                val months = OnvoProductIds.googleGiftMonths(details.productId) ?: return@mapNotNull null
+                val offer = details.oneTimePurchaseOfferDetails ?: return@mapNotNull null
+                byMonths[months] = details
+                GiftBillingProduct(
+                    months = months,
+                    productId = details.productId,
+                    displayPrice = offer.formattedPrice,
+                    priceMicros = offer.priceAmountMicros,
+                )
+            }.sortedBy { it.months }
+        cachedGiftDetails = byMonths
+        _giftProducts.value = mapped
+    }
+
+    override suspend fun purchaseGift(
+        months: Int,
+        orderId: String,
+    ): BillingPurchaseResult {
+        val bc = ensureConnected() ?: return BillingPurchaseResult.Failed("Google Play Billing unavailable")
+        if (cachedGiftDetails[months] == null) loadGiftProducts()
+        val details = cachedGiftDetails[months] ?: return BillingPurchaseResult.Failed("Gift product not available")
+        val activity = AndroidActivityHolder.current() ?: return BillingPurchaseResult.Failed("No active window")
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details).build()
+        val flowParams =
+            BillingFlowParams
+                .newBuilder()
+                .setProductDetailsParamsList(listOf(productParams))
+                .setObfuscatedAccountId(orderId)
+                .build()
+        return suspendCancellableCoroutine { cont ->
+            pendingPurchaseCont = cont
+            cont.invokeOnCancellation {
+                if (pendingPurchaseCont === cont) pendingPurchaseCont = null
+            }
+            scope.launch(Dispatchers.Main) {
+                val launchResult = bc.launchBillingFlow(activity, flowParams)
+                if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                    val active = pendingPurchaseCont
+                    pendingPurchaseCont = null
+                    if (active != null && active.isActive) {
+                        val mapped =
+                            if (launchResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
+                                BillingPurchaseResult.Cancelled
+                            } else {
+                                BillingPurchaseResult.Failed(launchResult.debugMessage.ifBlank { "Purchase failed" })
+                            }
+                        active.resume(mapped)
+                    }
+                }
+            }
+        }
     }
 
     override suspend fun purchase(

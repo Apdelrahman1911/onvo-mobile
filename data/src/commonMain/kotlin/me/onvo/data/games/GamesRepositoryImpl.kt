@@ -40,6 +40,7 @@ import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameID
 import me.onvo.domain.games.GameLimits
 import me.onvo.domain.games.GamePackage
+import me.onvo.domain.games.GamePin
 import me.onvo.domain.games.GameQuery
 import me.onvo.domain.games.GameReportTarget
 import me.onvo.domain.games.GamesRepository
@@ -61,20 +62,6 @@ class GamesRepositoryImpl(
 ) : GamesRepository {
     private val cards = CardLoader(api, book, scope)
     private val isMember: Boolean get() = me.value != null
-
-    /** A member shows one game first at most, so all pins together are one choice. */
-    private data class Pin(
-        val game: String,
-        val isOn: Boolean,
-    )
-
-    private val pins =
-        SettledChanges<Unit, Pin>(
-            scope = scope,
-            send = { _, pin -> api.put("games/${pin.game}/pin", jsonBody("pinned" to pin.isOn)) },
-            show = { _, pin -> book.pin(pin.game, pin.isOn) },
-            settled = { _, _ -> book.settleAll(GameBook.Field.Pinned) },
-        )
 
     init {
         lists.onGames = cards::found
@@ -295,10 +282,44 @@ class GamesRepositoryImpl(
     override suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String?,
     ): EmptyResult<AppError> {
-        // Asked before the new pin is shown.
-        return pins.set(Unit, Pin(id, isPinned), confirmed = { book.pinnedWith(id)?.let { Pin(it, isOn = true) } ?: Pin(id, isOn = false) })
+        val before = book[id]
+        val creator = before?.creatorProfile?.id
+        book.pin(id, isPinned, note)
+        val body =
+            if (note != null) {
+                jsonBody("pinned" to isPinned, "note" to note)
+            } else {
+                jsonBody("pinned" to isPinned)
+            }
+        val answer =
+            api.put("games/$id/pin", body) { row ->
+                val list = if ("pins" in row) row.list("pins") { it.gamePin() } else null
+                list ?: if (isPinned) listOf(GamePin(id, note?.trim()?.ifEmpty { null })) else emptyList()
+            }
+        when (answer) {
+            is AppResult.Success -> {
+                if (creator != null) book.applyPins(creator, answer.value)
+                book.settleAll(GameBook.Field.Pinned)
+                return AppResult.success(Unit)
+            }
+
+            is AppResult.Failure -> {
+                if (before != null) {
+                    book.edit(id, GameBook.Field.Pinned) { it.copy(pinned = before.pinned, pinNote = before.pinNote) }
+                }
+                book.settleAll(GameBook.Field.Pinned)
+                return answer
+            }
+        }
     }
+
+    override suspend fun sendFeedback(
+        game: String,
+        body: String,
+        clientId: String,
+    ): EmptyResult<AppError> = api.post("games/$game/feedback", jsonBody("body" to body, "client_id" to clientId.lowercase()))
 
     override suspend fun report(
         target: GameReportTarget,
@@ -322,7 +343,6 @@ class GamesRepositoryImpl(
 
     /** The end of a login. */
     suspend fun clear() {
-        pins.clear()
         cards.clear()
         storeLoads.clear()
         storeReadAt = null

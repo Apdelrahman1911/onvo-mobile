@@ -27,6 +27,7 @@ import me.onvo.data.config.LocalBackend
 import me.onvo.data.config.StaticBaseUrlProvider
 import me.onvo.data.http.ApiClientFactory
 import me.onvo.data.http.ClientIdentity
+import me.onvo.data.http.GuestGrant
 import me.onvo.data.http.StorageKeys
 import me.onvo.data.session.SessionSignals
 import me.onvo.data.session.accountOf
@@ -42,6 +43,7 @@ internal class TestServer(
     val storage = MapStorage()
     val signals = SessionSignals()
     val logs = mutableListOf<String>()
+    var guestGrant: GuestGrant = { send -> send(null) }
 
     private val engine =
         object : HttpClientEngineFactory<MockEngineConfig> {
@@ -69,6 +71,7 @@ internal class TestServer(
             logger = ListLogger(logs),
             signals = signals,
             identity = ClientIdentity("1.2.3", "16", "Mäker (X);1") { "ar" },
+            guestGrant = { send -> guestGrant(send) },
         ).create()
 
     val cache =

@@ -69,6 +69,8 @@ class NoticeRulesTest {
             kind: Kind = Kind.Like,
         ) = notice("1", kind, destination = destination).target("isla")
         assertNull(target(null))
+        val receipt = Destination.Gift("ce2a1266-09e6-41fc-bc15-16764c84887e", 3)
+        assertEquals(receipt, (target(receipt, Kind.PlusGift) as NoticeTarget.Gift).receipt)
         assertEquals(NoticeTarget.Page(Route.Thread("20", "31")), target(Destination.Post("20", "31")))
         assertEquals(NoticeTarget.Page(Route.Question("5")), target(Destination.Question("5")))
         assertEquals(NoticeTarget.Page(Route.GameReplies("word-storm", "9")), target(Destination.Game("word-storm", "9")))
@@ -87,7 +89,7 @@ class NoticeRulesTest {
     }
 
     @Test
-    fun everyKindButRepostsHasASwitch() {
-        assertEquals(listOf(Kind.Repost), Kind.entries.filter { it.preference == null })
+    fun repostsAndGiftsHaveNoSwitch() {
+        assertEquals(listOf(Kind.Repost, Kind.PlusGift), Kind.entries.filter { it.preference == null })
     }
 }

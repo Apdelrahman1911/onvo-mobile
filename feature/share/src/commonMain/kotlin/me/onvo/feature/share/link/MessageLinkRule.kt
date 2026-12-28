@@ -20,7 +20,10 @@ internal sealed interface MessageLinkRule {
     companion object {
         fun of(preferences: AccountPreferences?): MessageLinkRule = when {
             preferences == null -> Unknown
-            preferences.inbox[InboxPreference.Paused] || preferences.inbox[InboxPreference.FollowingOnly] ->
+            preferences.inbox[InboxPreference.Paused] ||
+                preferences.inbox[InboxPreference.FollowingOnly] ||
+                preferences.inbox[InboxPreference.StopAnonymous] ||
+                preferences.inbox[InboxPreference.PlusOnly] ->
                 Limited(AppLink.SettingsSection.Inbox)
             preferences.safety[SafetyPreference.RegisteredOnly] ||
                 preferences.safety[SafetyPreference.VerifiedOnly] ||

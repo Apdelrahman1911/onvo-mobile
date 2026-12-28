@@ -67,6 +67,8 @@ import me.onvo.domain.build.Project
 import me.onvo.domain.build.ProjectFailure
 import me.onvo.feature.projects.StudioText
 import me.onvo.feature.projects.list.bleed
+import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.Route
 
 /** Where the parts of the page are, for links that lead to one of them. */
 @Stable
@@ -118,7 +120,13 @@ internal fun ProjectScreen(
                 onBack = onBack,
                 state = bar,
                 titleContent = { BarTitle(project?.let { StudioText.title(it) }.orEmpty(), bar) },
-            ) { if (project != null) ProjectMenu(project, onIntent) }
+            ) {
+                if (project != null) {
+                    val navigator = LocalNavigator.current
+                    IconButton(OnvoIcon.Chart, tr("studio.tab.analytics"), { navigator.open(Route.Analytics(project.id)) })
+                    ProjectMenu(project, onIntent)
+                }
+            }
         },
     ) { padding ->
         PullToRefresh(

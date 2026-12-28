@@ -85,11 +85,19 @@ interface GamesRepository {
 
     // For the creator
 
-    /** Shows the game first on the profile. A new pin replaces the one before, on every screen. */
+    /** Shows the game first on the profile (up to 3 pinned games, each with an optional note). */
     suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String? = null,
     ): EmptyResult<AppError>
+
+    /** Sends private feedback to the creator of a game (`POST games/{game}/feedback`). */
+    suspend fun sendFeedback(
+        gameId: String,
+        body: String,
+        clientId: String,
+    ): EmptyResult<AppError> = AppResult.failure(AppError.Unknown())
 
     /** @param reason 1 to 500 characters. */
     suspend fun report(

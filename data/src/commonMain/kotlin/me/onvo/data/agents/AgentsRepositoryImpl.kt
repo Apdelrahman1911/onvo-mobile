@@ -73,7 +73,8 @@ class AgentsRepositoryImpl(
             .load(request) { answer ->
                 AgentLink(
                     id = answer.id("id") ?: answer.missing("id"),
-                    url = mcpUrl + "/pair#" + (answer.text("ticket") ?: answer.missing("ticket")),
+                    pairEndpoint = "$mcpUrl/pair",
+                    ticket = answer.text("ticket")?.takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) } ?: answer.missing("ticket"),
                     pendingUntil = answer.date("pending_until"),
                 )
             }.onSuccess { list.load() }

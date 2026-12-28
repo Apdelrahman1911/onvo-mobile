@@ -11,6 +11,7 @@ import me.onvo.domain.account.AccountPreferences
 import me.onvo.domain.account.BlockedAccount
 import me.onvo.domain.account.ClockHours
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.DailySchedule
 import me.onvo.domain.account.LinkCardStyle
 import me.onvo.domain.account.PreferenceKey
@@ -123,6 +124,8 @@ class FakePreferences(
         key: PreferenceKey,
         value: Boolean,
     ) = answer
+
+    override suspend fun setDirectAudience(audience: DirectAudience) = answer
 
     override suspend fun setCountries(
         channel: CountryRule.Channel,

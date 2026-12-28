@@ -65,6 +65,7 @@ import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.chats.ChatLine
 import me.onvo.domain.chats.ChatQuote
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.ChatThreadState
 import me.onvo.domain.chats.GroupLeaving
 import me.onvo.domain.chats.MessageAction
@@ -81,6 +82,10 @@ import me.onvo.feature.chat.messages.MessageHandler
 import me.onvo.feature.chat.messages.MessageLinks
 import me.onvo.feature.chat.messages.MessageList
 import me.onvo.feature.chat.messages.rememberChatScroll
+import me.onvo.feature.chat.themes.ChatGround
+import me.onvo.feature.chat.themes.ChatLook
+import me.onvo.feature.chat.themes.LocalChatLook
+import me.onvo.feature.chat.themes.ProvideChatLook
 
 /** What a chat needs from the rest of the app, besides its own view model. */
 internal interface ChatOutside :
@@ -107,8 +112,11 @@ internal fun ChatScreen(
     outside: ChatOutside,
     onIntent: (ChatIntent) -> Unit,
     modifier: Modifier = Modifier,
+    previewTheme: ChatSkin? = null,
+    isPreviewingTheme: Boolean = false,
 ) {
     val thread = state.thread
+    val activeTheme = if (isPreviewingTheme) previewTheme else thread?.theme
     val scroll = rememberChatScroll()
     val lift = rememberLiftState()
     var held by remember { mutableStateOf<String?>(null) }
@@ -148,47 +156,53 @@ internal fun ChatScreen(
         }
     val scene = remember(thread, site) { thread?.let { ChatScene.of(it, site) } ?: ChatScene(site = site) }
     ReportReading(state, scroll, isInFront, onIntent)
-    OnvoPage(
-        modifier = modifier,
-        topBar = {
-            Column {
-                ChatHeader(state, scroll.bar, currentRoom, outside)
-                OfflineBanner()
-            }
-        },
-        bottomBar = { ChatFoot(state, composer, writing, scroll, outside, onIntent) },
-    ) { padding ->
-        AnimatedContent(
-            targetState = state.stage,
-            contentKey = { if (it in quiet) it else ChatState.Stage.Ready },
-            transitionSpec = { fadeIn(OnvoMotion.fade()) togetherWith fadeOut(OnvoMotion.fade()) },
-            label = "stage",
-        ) { stage ->
-            if (thread != null && stage !in quiet) {
-                MessageList(
-                    thread = thread,
-                    rows = state.rows,
-                    scene = scene,
-                    unread = state.unread,
-                    scroll = scroll,
-                    lift = lift,
-                    handler = handler,
-                    canPlay = canPlay,
-                    onLoadOlder = { onIntent(ChatIntent.LoadOlder) },
-                    onAppeared = { onIntent(ChatIntent.Appeared(it)) },
-                    padding = padding,
-                )
-            } else {
-                QuietStage(stage, thread, composer, padding, outside, onIntent)
+    ProvideChatLook(activeTheme) {
+        val look = LocalChatLook.current ?: ChatLook.of(null)
+        OnvoPage(
+            modifier = modifier,
+            topBar = {
+                Column {
+                    ChatHeader(state, scroll.bar, currentRoom, outside)
+                    OfflineBanner()
+                }
+            },
+            bottomBar = { ChatFoot(state, composer, writing, scroll, outside, onIntent) },
+        ) { padding ->
+            Box(Modifier.fillMaxSize()) {
+                ChatGround(look, Modifier.fillMaxSize())
+                AnimatedContent(
+                    targetState = state.stage,
+                    contentKey = { if (it in quiet) it else ChatState.Stage.Ready },
+                    transitionSpec = { fadeIn(OnvoMotion.fade()) togetherWith fadeOut(OnvoMotion.fade()) },
+                    label = "stage",
+                ) { stage ->
+                    if (thread != null && stage !in quiet) {
+                        MessageList(
+                            thread = thread,
+                            rows = state.rows,
+                            scene = scene,
+                            unread = state.unread,
+                            scroll = scroll,
+                            lift = lift,
+                            handler = handler,
+                            canPlay = canPlay,
+                            onLoadOlder = { onIntent(ChatIntent.LoadOlder) },
+                            onAppeared = { onIntent(ChatIntent.Appeared(it)) },
+                            padding = padding,
+                        )
+                    } else {
+                        QuietStage(stage, thread, composer, padding, outside, onIntent)
+                    }
+                }
             }
         }
-    }
-    val row = held?.let { key -> state.rows.firstOrNull { it.key == key } } as? ChatRow.Message
-    if (row != null && !row.line.message.removed) {
-        MessageMenu(lift, row, scene, canPlay(row), handler, outside::share) { held = null }
-    } else if (held != null) {
-        // The message went away while its menu was open.
-        LaunchedEffect(held) { held = null }
+        val row = held?.let { key -> state.rows.firstOrNull { it.key == key } } as? ChatRow.Message
+        if (row != null && !row.line.message.removed) {
+            MessageMenu(lift, row, scene, canPlay(row), handler, outside::share) { held = null }
+        } else if (held != null) {
+            // The message went away while its menu was open.
+            LaunchedEffect(held) { held = null }
+        }
     }
     Questions(state, onIntent)
     if (thread != null) Announcement(thread, isInFront)
@@ -273,7 +287,7 @@ private fun ChatFoot(
     onIntent: (ChatIntent) -> Unit,
 ) {
     val thread = state.thread
-    val canvas = OnvoTheme.colors.canvas
+    val canvas = LocalChatLook.current?.ground ?: OnvoTheme.colors.canvas
     Box(
         Modifier
             .fillMaxWidth()
@@ -428,6 +442,15 @@ private fun Questions(
                     },
                 ),
                 tr("inbox.group.leave"),
+                confirm,
+                cancel,
+                isDestructive = true,
+            )
+        ChatQuestion.DeleteDirect ->
+            ConfirmDialog(
+                tr("inbox.row.deleteChat"),
+                tr("inbox.row.deleteChatMessage"),
+                tr("common.delete"),
                 confirm,
                 cancel,
                 isDestructive = true,

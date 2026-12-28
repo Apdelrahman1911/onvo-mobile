@@ -28,6 +28,7 @@ import me.onvo.feature.settings.common.SettingsSystem
 import me.onvo.feature.settings.common.settingsSystemModule
 import me.onvo.feature.settings.countries.CountryRuleRoot
 import me.onvo.feature.settings.countries.CountryRuleViewModel
+import me.onvo.feature.settings.crew.CrewRoot
 import me.onvo.feature.settings.help.HelpRoot
 import me.onvo.feature.settings.help.LicensesRoot
 import me.onvo.feature.settings.home.SettingsHomeRoot
@@ -90,6 +91,7 @@ private fun Section(section: SettingsSection?) = when (section) {
     SettingsSection.Inbox -> InboxRoot()
     SettingsSection.Notifications -> NotificationsRoot()
     SettingsSection.Appearance -> AppearanceRoot()
+    SettingsSection.Crew -> CrewRoot()
     SettingsSection.Agents -> SlotPage("settings.home.agents", Slot.SettingsAgents)
     SettingsSection.Membership -> SlotPage("membership.title", Slot.SettingsMembership)
 }

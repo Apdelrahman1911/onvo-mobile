@@ -5,6 +5,7 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.serialization.json.JsonObject
 import me.onvo.data.api.JsonRow
 import me.onvo.data.api.jsonBody
+import me.onvo.data.people.affiliation
 import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameCategory
 import me.onvo.domain.games.GameComment
@@ -12,6 +13,7 @@ import me.onvo.domain.games.GameCreator
 import me.onvo.domain.games.GameLimits
 import me.onvo.domain.games.GameManifest
 import me.onvo.domain.games.GamePackage
+import me.onvo.domain.games.GamePin
 import me.onvo.domain.games.GamePlayerOptions
 import me.onvo.domain.games.GameRef
 import me.onvo.domain.games.GameShare
@@ -31,6 +33,7 @@ fun JsonRow.game(): Game = Game(
     creator = string("creator") ?: missing("creator"),
     creatorProfile = row("creator_profile")?.gameCreator() ?: missing("creator_profile"),
     pinned = flag("pinned", or = false),
+    pinNote = text("pin_note"),
     saved = flag("saved"),
     plays = int("plays"),
     ratingAverage = double("rating_average"),
@@ -49,6 +52,13 @@ fun JsonRow.gameCreator(): GameCreator = GameCreator(
     membershipBadge = text("membership_badge"),
     creatorBadge = text("creator_badge"),
     badges = texts("badges").toImmutableList(),
+    isBusiness = text("account_type") == "business",
+    affiliation = row("affiliation")?.let { try { it.affiliation() } catch (_: IllegalArgumentException) { null } },
+)
+
+fun JsonRow.gamePin(): GamePin = GamePin(
+    game = text("game") ?: missing("game"),
+    note = text("note"),
 )
 
 /** The listing fields, which stand flat in cards, drafts and builds. */
@@ -101,6 +111,11 @@ fun JsonRow.gameComment(): GameComment = GameComment(
     stars = int("stars")?.takeIf { it in GameLimits.stars },
     likes = int("likes") ?: 0,
     liked = flag("liked", or = false),
+    membershipBadge = text("membership_badge"),
+    creatorBadge = text("creator_badge"),
+    badges = texts("badges").toImmutableList(),
+    isBusiness = text("account_type") == "business",
+    affiliation = row("affiliation")?.let { try { it.affiliation() } catch (_: IllegalArgumentException) { null } },
 )
 
 fun JsonRow.gamePackage(): GamePackage = GamePackage(

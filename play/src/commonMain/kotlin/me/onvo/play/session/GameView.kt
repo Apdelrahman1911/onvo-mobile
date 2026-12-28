@@ -83,6 +83,7 @@ internal object GameView {
             "identities" to bySeat { RawJSON.of(identity(it)) },
             "names" to RawJSON.objectOf(room.members.mapNotNull { member -> member.nickname?.let { member.id to RawJSON.of(it) } }),
             "countries" to bySeat { text(it.country) },
+            "genders" to RawJSON.objectOf(room.members.mapNotNull { member -> member.publicGender?.let { member.id to RawJSON.of(it) } }),
             "creatorCountry" to text(room.listing.creatorCountry),
             "allowedCountries" to RawJSON.arrayOf(room.listing.allowedCountries.map { RawJSON.of(it) }),
             "collections" to
@@ -111,6 +112,7 @@ internal object GameView {
         new.status != old.status ||
         new.hostID != old.hostID ||
         new.hostReturnAt != old.hostReturnAt ||
+        new.listing.creatorCountry != old.listing.creatorCountry ||
         new.listing.allowedCountries != old.listing.allowedCountries ||
         new.audience.scope != old.audience.scope ||
         new.audience.group?.label != old.audience.group?.label ||
@@ -122,7 +124,13 @@ internal object GameView {
     private fun looksSame(
         new: RoomMember,
         old: RoomMember,
-    ) = new.id == old.id && new.connected == old.connected && new.spectator == old.spectator && new.country == old.country
+    ) = new.id == old.id &&
+        new.connected == old.connected &&
+        new.spectator == old.spectator &&
+        new.country == old.country &&
+        new.publicGender == old.publicGender &&
+        identity(new) == identity(old) &&
+        new.nickname == old.nickname
 
     private fun identity(member: RoomMember) = when {
         member.anonymous == true -> "anonymous"

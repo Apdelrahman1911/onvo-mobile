@@ -11,9 +11,11 @@ import me.onvo.domain.chats.ChatPage
 import me.onvo.domain.chats.ChatQuote
 import me.onvo.domain.chats.ChatReaction
 import me.onvo.domain.chats.ChatRestriction
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.DirectChatState
 import me.onvo.domain.chats.GroupChat
+import me.onvo.domain.chats.MessageTagCount
 
 /** A row of `GET dms`. */
 internal fun JsonRow.directChat(): DirectChat = DirectChat(
@@ -53,6 +55,7 @@ internal fun JsonRow.directPage(): ChatPage {
                     restriction = if ("restriction" in this) enum<ChatRestriction>("restriction") ?: ChatRestriction.Other else null,
                     // The server says that the account is gone by leaving the field out.
                     peerUnavailable = "restriction" !in json,
+                    theme = ChatSkin.of(text("theme")),
                 )
             },
     )
@@ -76,6 +79,13 @@ private fun JsonRow.chatGroup() = ChatGroup(
     muted = flag("muted", or = false),
     ownerId = id("owner_id") ?: missing("owner_id"),
     members = list("members") { it.author() }.toImmutableList(),
+    theme = ChatSkin.of(text("theme")),
+)
+
+internal fun JsonRow.messageTagCount() = MessageTagCount(
+    game = text("game") ?: missing("game"),
+    title = text("title") ?: text("game") ?: missing("game"),
+    count = int("count") ?: 0,
 )
 
 internal fun JsonRow.chatMessage(): ChatMessage {

@@ -52,6 +52,17 @@ class InboxRowWordsTest {
     }
 
     @Test
+    fun `the anonymous title and TalkBack show the label without the block key`() {
+        val received = InboxEntry.Received(question("3").copy(senderLabel = "#a1b234"))
+        for (language in listOf("en", "ar")) {
+            val words = words(received, language)
+            assertTrue("#a1b234" in words.title && "#a1b234" in words.spoken)
+            assertFalse("key3" in words.title || "key3" in words.spoken)
+            assertNull(words.person)
+        }
+    }
+
+    @Test
     fun `what did not leave this device comes before the last message`() {
         val outbox = OutboxState().let { it.copy(drafts = it.drafts.put(ChatID.Direct("2"), ChatDraft(text = "See you\nat nine"))) }
         val words = InboxRowWords.of(InboxRowState.of(entry(direct("2")), outbox, ME), "en")

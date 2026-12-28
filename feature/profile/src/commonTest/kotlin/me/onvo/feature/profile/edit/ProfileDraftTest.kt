@@ -36,6 +36,13 @@ class ProfileDraftTest {
     }
 
     @Test
+    fun profileVisibilityChangesIndependently() {
+        val old = ProfileDraft.of(AccountDetails(id = "1", showCountry = false, showGender = true))
+        assertEquals(ProfileUpdate(showGender = false), old.copy(showGender = false).update(old))
+        assertEquals(ProfileUpdate(showCountry = true), old.copy(showCountry = true).update(old))
+    }
+
+    @Test
     fun anEmptiedTextIsSentAsEmpty() {
         val old = draft()
         assertEquals(ProfileUpdate(bio = ""), old.withBio("").update(old))

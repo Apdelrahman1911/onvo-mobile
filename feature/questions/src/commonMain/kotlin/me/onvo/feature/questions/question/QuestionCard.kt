@@ -117,7 +117,7 @@ private fun QuestionSender(
         if (hidesPerson || person == null) {
             Avatar(null, tr("guest.name"), size = 44.dp, isGuest = true)
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                Text(tr("inbox.question.anonymous"), style = OnvoTheme.type.headline, color = OnvoTheme.colors.text)
+                Text(question.title(), style = OnvoTheme.type.headline, color = OnvoTheme.colors.text)
                 RelativeTimeText(question.createdAt)
             }
         } else {

@@ -16,6 +16,7 @@ data class HomeState(
     val me: Author? = null,
     val feed: HomeFeed = HomeFeed.ForYou,
     val forYou: PagedState<Post> = PagedState(),
+    val games: PagedState<Post> = PagedState(),
     val following: PagedState<Post> = PagedState(),
     val latest: PagedState<Post> = PagedState(),
     /** A pull or a tap on the tab is under way. */
@@ -26,7 +27,11 @@ data class HomeState(
 ) {
     val isMember: Boolean get() = me != null
 
-    fun posts(feed: HomeFeed): PagedState<Post> = if (feed == HomeFeed.ForYou) forYou else following
+    fun posts(feed: HomeFeed): PagedState<Post> = when (feed) {
+        HomeFeed.ForYou -> forYou
+        HomeFeed.Games -> games
+        HomeFeed.Following -> following
+    }
 }
 
 sealed interface HomeIntent {

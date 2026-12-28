@@ -107,12 +107,10 @@ private fun playNewest(
     play: PlayCenter,
 ) {
     if (project.latest == 0) return
-    if (project.live == project.latest) {
-        navigator.open(Route.Game(project.id))
+    val address = project.playId(project.latest)
+    if (address != null) {
+        navigator.open(Route.Game(address))
     } else {
         play.open(PlayRequest(project.id, previewVersion = project.latest))
     }
 }
-
-/** The game that others can open: the one in the Store, or the one behind the play link. */
-internal val Project.sharedId: String? get() = if (live != null) id else link?.id

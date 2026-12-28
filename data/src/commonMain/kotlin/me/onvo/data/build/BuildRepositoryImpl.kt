@@ -24,6 +24,7 @@ import me.onvo.data.api.jsonBody
 import me.onvo.data.games.gamePackage
 import me.onvo.domain.build.BuildRepository
 import me.onvo.domain.build.ArchiveDeclaration
+import me.onvo.domain.build.CreatorReport
 import me.onvo.domain.build.GameBuild
 import me.onvo.domain.build.GameEdit
 import me.onvo.domain.build.GameImpact
@@ -172,6 +173,16 @@ class BuildRepositoryImpl(
     }
 
     override suspend fun impact(game: String): AppResult<GameImpact, AppError> = api.get("games/$game/impact") { it.gameImpact() }
+
+    override suspend fun report(
+        game: String?,
+        period: CreatorReport.Period,
+    ): AppResult<CreatorReport, AppError> = api.get(
+        "creator/analytics",
+        "days" to period.days,
+        "game" to game,
+        cached = true,
+    ) { it.creatorReport() }
 
     override suspend fun publish(
         version: Int,

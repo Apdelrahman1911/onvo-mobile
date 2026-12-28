@@ -194,6 +194,8 @@ class FakeAccount(details: AccountDetails? = null) : AccountRepository {
 
     private fun no(): Nothing = error("The sign-in does not change the account")
 
+    override suspend fun loadPersonalDetails() = no()
+
     override suspend fun checkUsername(username: String) = no()
 
     override suspend fun setUsername(username: String) = no()

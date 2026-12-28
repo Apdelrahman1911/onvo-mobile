@@ -13,6 +13,7 @@ import me.onvo.domain.account.AccountPreferences
 import me.onvo.domain.account.BlockedAccount
 import me.onvo.domain.account.ClockTime
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.DailySchedule
 import me.onvo.domain.account.Device
 import me.onvo.domain.account.LinkCardStyle
@@ -50,7 +51,10 @@ private fun JsonRow.accountDetails() = AccountDetails(
     displayName = text("display_name"),
     givenName = text("given_name"),
     // Old accounts have the word instead of nothing.
-    gender = text("gender")?.takeIf { it != "unspecified" },
+    gender = text("gender")?.takeIf { it == "male" || it == "female" },
+    birthDate = text("birth_date"),
+    profileSetupRequired = flag("profile_setup_required", or = false),
+    showGender = flag("show_gender", or = true),
     avatarUrl = text("avatar_url"),
     bio = text("bio"),
     country = text("country"),
@@ -60,7 +64,7 @@ private fun JsonRow.accountDetails() = AccountDetails(
     header = text("profile_header") ?: "game",
     headerUrl = text("header_url"),
     smallAvatar = flag("small_avatar", or = false),
-    showCountry = flag("show_country", or = false),
+    showCountry = flag("show_country", or = true),
     showRoom = flag("show_room", or = false),
     createdAt = date("created_at"),
 )
@@ -74,6 +78,11 @@ private fun JsonRow.preferences() = AccountPreferences(
     notifications = switches("notifications"),
     isPrivate = text("privacy_status") == "private",
     language = text("language"),
+    directAudience = row("inbox").let { inbox ->
+        val audience = inbox?.text("dm_audience")
+        DirectAudience.entries.firstOrNull { it.wire == audience }
+            ?: if (inbox?.flag("dm_followers_only", or = false) == true) DirectAudience.Followers else DirectAudience.Everyone
+    },
     directCountries = countries(CountryRule.Channel.Direct),
     questionCountries = countries(CountryRule.Channel.Questions),
     card = row("og")?.linkCard(),

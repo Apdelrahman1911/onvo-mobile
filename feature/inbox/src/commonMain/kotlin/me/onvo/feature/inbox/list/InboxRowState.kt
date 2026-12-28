@@ -88,7 +88,9 @@ data class InboxRowWords(
             val title =
                 person?.name ?: when (entry) {
                     is InboxEntry.Group -> entry.row.name
-                    is InboxEntry.Received -> Strings.text("inbox.row.anonymous", language)
+                    is InboxEntry.Received ->
+                        Strings.text("inbox.row.anonymous", language) +
+                            entry.question.inboxLabel?.let { " " + OnvoFormat.leftToRight(it) }.orEmpty()
                     else -> Strings.text("inbox.someone", language)
                 }
             val lead = if (row.unsent is Unsent.Draft) Strings.text("inbox.row.draftLabel", language) else null

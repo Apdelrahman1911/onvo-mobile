@@ -146,6 +146,10 @@ private fun ProfileList(
             contentType = "tabs",
         ) { Box(Modifier.background(OnvoTheme.colors.canvas).padding(top = OnvoSpacing.sm)) { tabs() } }
         when {
+            state.tab == ProfileTab.About ->
+                item(key = "about", contentType = "about") {
+                    ProfileAbout(profile, Modifier.readable().padding(OnvoSpacing.page))
+                }
             state.tab == ProfileTab.Games ->
                 gameRows(
                     games = state.games,

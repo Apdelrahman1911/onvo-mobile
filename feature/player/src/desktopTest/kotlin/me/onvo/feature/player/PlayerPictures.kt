@@ -29,6 +29,8 @@ import me.onvo.feature.player.ui.PlayerLayer
 import me.onvo.feature.player.ui.PlayerState
 import me.onvo.play.contract.RoomBenefits
 import me.onvo.play.contract.RoomChatTarget
+import me.onvo.play.contract.RoomPerson
+import me.onvo.play.contract.RoomPolicy
 import me.onvo.play.contract.RoomRates
 import me.onvo.testkit.ShotSpec
 
@@ -142,6 +144,12 @@ class PlayerPictures {
         player("invite-card", phones + largeText) {
             state().inRoom.let { it.copy(form = it.form.copy(invite = RoomFormState.Invite("b", rooms[1]))) }
         }
+        player("invite-needs-others", phones) {
+            state().inRoom.let {
+                val game = it.game?.let { game -> game.copy(manifest = game.manifest.copy(minPlayers = 2)) }
+                it.copy(session = it.session.copy(game = game), form = it.form.copy(invite = RoomFormState.Invite("a", rooms[0])))
+            }
+        }
         player("invite-full", phones) {
             state().inRoom.let { it.copy(form = it.form.copy(invite = RoomFormState.Invite("c", rooms[2]))) }
         }
@@ -175,6 +183,16 @@ class PlayerPictures {
             state(room()) { copy(panel = PlayerPanel.Settings, hasLook = true, graphicsOptions = offered, hasSoloSave = true) }
         }
         player("plus", phones) { state().let { it.copy(session = it.session.copy(panel = PlayerPanel.Plus)) } }
+        val freeRoom = Treehouse.snapshot(me = "cleo", policy = RoomPolicy(tier = "free", voiceIncluded = false))
+        player("voice-free-room-joiner", phones) {
+            state(freeRoom, hasAccount = false) { copy(panel = PlayerPanel.Plus) }
+        }
+        player("voice-free-room-creator", phones) {
+            state(freeRoom) { copy(panel = PlayerPanel.Plus, me = RoomPerson("7", "nova", membershipBadge = "creator")) }
+        }
+        player("voice-free-room-plus", phones) {
+            state(freeRoom) { copy(panel = PlayerPanel.Plus, me = null) }.let { it.copy(form = it.form.copy(benefits = benefits)) }
+        }
         player("invite", phones + largeText) { state(room()) { copy(panel = PlayerPanel.Invite) } }
         player("closing", phones + largeText + onSide) { state(room()).let { it.copy(chrome = it.chrome.copy(isAskingToClose = true)) } }
     }

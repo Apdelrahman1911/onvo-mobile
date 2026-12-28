@@ -152,6 +152,7 @@ private fun ToastCenter.show(notice: ProjectNotice) {
         ProjectNotice.Saved -> success(Strings.text("studio.edit.saved"))
         is ProjectNotice.LinkLive -> success(words("studio.link.done", notice.version))
         ProjectNotice.LinkRemoved -> success(Strings.text("studio.link.removed"))
+        ProjectNotice.InReview -> info(Strings.text("ui.status.inReview"))
         ProjectNotice.Approved -> success(Strings.text("studio.store.result.approved"))
         ProjectNotice.ChangesRequested -> info(Strings.text("studio.store.result.changes"))
         is ProjectNotice.Published ->

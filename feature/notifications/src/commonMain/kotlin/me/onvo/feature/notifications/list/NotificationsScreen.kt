@@ -13,16 +13,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -41,17 +46,22 @@ import me.onvo.design.controls.ButtonSize
 import me.onvo.design.controls.IconButton
 import me.onvo.design.controls.LocalToasts
 import me.onvo.design.controls.OnvoButton
+import me.onvo.design.controls.OnvoDialog
 import me.onvo.design.controls.OnvoPage
 import me.onvo.design.controls.OnvoTopBar
 import me.onvo.design.controls.rememberTopBarState
 import me.onvo.design.haptics.rememberHaptics
 import me.onvo.design.icons.OnvoIcon
 import me.onvo.design.text.tr
+import me.onvo.design.text.trPlural
+import me.onvo.design.theme.LocalLanguage
 import me.onvo.design.theme.OnvoMotion
 import me.onvo.design.theme.OnvoSize
 import me.onvo.design.theme.OnvoSpacing
+import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.notifications.NotificationFilter
 import me.onvo.domain.session.SessionStore
+import me.onvo.domain.session.member
 import me.onvo.feature.notifications.AlertMessage
 import me.onvo.feature.notifications.say
 import me.onvo.navigation.AppLink
@@ -67,17 +77,20 @@ internal fun NotificationsRoot() {
     val session = koinInject<SessionStore>()
     val state by model.state.collectAsStateWithLifecycle()
     val guestAvatar by session.guestAvatarUrl.collectAsStateWithLifecycle()
+    val account by session.state.collectAsStateWithLifecycle()
+    var gift by remember(account.member?.id) { mutableStateOf<NoticeTarget.Gift?>(null) }
     val navigator = LocalNavigator.current
     val toasts = LocalToasts.current
     LifecycleResumeEffect(state.viewer) {
         model.onIntent(NotificationsIntent.Visible(true))
         onPauseOrDispose { model.onIntent(NotificationsIntent.Visible(false)) }
     }
-    LaunchedEffect(model) {
+    LaunchedEffect(model, account.member?.id) {
         model.effects.collect { effect ->
             when (effect) {
                 is NotificationsEffect.Go ->
                     when (val target = effect.target) {
+                        is NoticeTarget.Gift -> gift = target
                         is NoticeTarget.Page -> navigator.open(target.route)
                         is NoticeTarget.Viewer -> navigator.present(target.sheet)
                     }
@@ -90,6 +103,16 @@ internal fun NotificationsRoot() {
                         }
                     }
             }
+        }
+    }
+    gift?.let { target ->
+        val title = tr("alerts.gift.title")
+        val name = target.notice.names(LocalLanguage.current)
+        val message = trPlural("alerts.gift.receipt", target.receipt.months, "name" to name)
+        OnvoDialog(onDismiss = { gift = null }, label = title) {
+            Text(title, style = OnvoTheme.type.title2)
+            Text(message, style = OnvoTheme.type.callout)
+            OnvoButton(tr("common.done"), { gift = null }, Modifier.fillMaxWidth())
         }
     }
     NotificationsScreen(

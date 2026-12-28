@@ -29,7 +29,7 @@ internal data class ShareState(
     val item: ShareItem,
     val card: ShareCardData,
     val side: Side,
-    val template: ShareCardTemplate = ShareCardTemplate.Noir,
+    val template: ShareCardTemplate = ShareCardTemplate.Cinema,
     val isMember: Boolean = false,
     val hasPlus: Boolean = false,
     /** Who can write through the own message link. Null for everything else. */

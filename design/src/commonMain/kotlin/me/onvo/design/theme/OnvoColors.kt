@@ -22,6 +22,8 @@ data class OnvoColors(
     val card: Color,
     /** Menus, popovers and cards that sit on a sheet. */
     val cardRaised: Color,
+    /** The same on glass with a game behind it. A little of the blur comes through. */
+    val cardOnBlur: Color,
     /** Sheets that are not glass. */
     val sheet: Color,
     /** Fields, chips and secondary buttons. See-through, so that they stand out on a card as much as on the page. */
@@ -50,12 +52,23 @@ data class OnvoColors(
     val ring: Color,
     /** A very soft lemon wash behind notices and selected rows. */
     val accentSoft: Color,
+    /** Buttons and rows on the blurred colors of a picture. */
+    val glowFill: Color,
+    /** Gray text on blurred colors. */
+    val glowText: Color,
+    /** The same buttons and rows on a plain card. */
+    val plainFill: Color,
     val danger: Color,
     val dangerSoft: Color,
+    /** Behind white icons, such as in a swipe. */
+    val dangerFill: Color,
     val warning: Color,
     val star: Color,
     val heart: Color,
     val repost: Color,
+    val save: Color,
+    val saveOnArt: Color,
+    val success: Color,
     val verified: Color,
     /** The faint inner edge that separates art from a background of the same tone. */
     val artEdge: Color,
@@ -63,6 +76,8 @@ data class OnvoColors(
     companion object {
         val Lemon = Color(0xFFC1FB55)
         val Ink = Color(0xFF060705)
+        val DangerFill = Color(0xFFD92B2F)
+        val SaveOnArt = Color(0xFF5CB4FF)
 
         /** Light behind the pictures of Build. */
         val BrandGlow = Lemon.copy(alpha = 0.22f)
@@ -72,7 +87,8 @@ data class OnvoColors(
                 isDark = false,
                 canvas = Color(0xFFFFFFFF),
                 card = Color(0xFFF7F8F5),
-                cardRaised = Color(0xFFFFFFFF),
+                cardRaised = Color(0xFFF5F6F2),
+                cardOnBlur = Color(0xFFF5F6F2).copy(alpha = 0.66f),
                 sheet = Color(0xFFFFFFFF),
                 fill = Color(0xFF2A3415).copy(alpha = 0.06f),
                 fillPressed = Color(0xFF2A3415).copy(alpha = 0.12f),
@@ -84,17 +100,24 @@ data class OnvoColors(
                 action = Lemon,
                 actionPressed = Color(0xFFAFE941),
                 onAction = Color(0xFF111609),
-                onActionSecondary = Color(0xFF495F21),
+                onActionSecondary = Color(0xFF111609).copy(alpha = 0.68f),
                 accent = Color(0xFF1B1E17),
                 onAccent = Color(0xFFFFFFFF),
                 ring = Color(0xFF75A000),
                 accentSoft = Color(0xFFEDF7DA),
-                danger = Color(0xFFB61A32),
-                dangerSoft = Color(0xFFB61A32).copy(alpha = 0.08f),
+                glowFill = Color.White.copy(alpha = 0.55f),
+                glowText = Color(0xFF1A1C16).copy(alpha = 0.74f),
+                plainFill = Color(0xFF2A3415).copy(alpha = 0.08f),
+                danger = Color(0xFFD92B2F),
+                dangerSoft = Color(0xFFD92B2F).copy(alpha = 0.08f),
+                dangerFill = DangerFill,
                 warning = Color(0xFF8A5200),
                 star = Color(0xFFC75B04),
                 heart = Color(0xFFD81B56),
-                repost = Color(0xFF3E7A00),
+                repost = Color(0xFF0B7A43),
+                save = Color(0xFF076ECA),
+                saveOnArt = SaveOnArt,
+                success = Color(0xFF3E7A00),
                 verified = Color(0xFF076ECA),
                 artEdge = Color.Black.copy(alpha = 0.06f),
             )
@@ -104,7 +127,8 @@ data class OnvoColors(
                 isDark = true,
                 canvas = Color(0xFF000000),
                 card = Color(0xFF0F0F0F),
-                cardRaised = Color(0xFF1A1A1A),
+                cardRaised = Color(0xFF1C1C1C),
+                cardOnBlur = Color(0xFF1C1C1C).copy(alpha = 0.66f),
                 sheet = Color(0xFF131313),
                 fill = Color.White.copy(alpha = 0.08f),
                 fillPressed = Color.White.copy(alpha = 0.14f),
@@ -116,17 +140,24 @@ data class OnvoColors(
                 action = Lemon,
                 actionPressed = Color(0xFFCDFC77),
                 onAction = Color(0xFF111609),
-                onActionSecondary = Color(0xFF495F21),
+                onActionSecondary = Color(0xFF111609).copy(alpha = 0.68f),
                 accent = Lemon,
                 onAccent = Color(0xFF111609),
                 ring = Lemon,
                 accentSoft = Lemon.copy(alpha = 0.12f),
-                danger = Color(0xFFFC756B),
-                dangerSoft = Color(0xFFFC756B).copy(alpha = 0.14f),
+                glowFill = Color.White.copy(alpha = 0.15f),
+                glowText = Color.White.copy(alpha = 0.76f),
+                plainFill = Color.White.copy(alpha = 0.13f),
+                danger = Color(0xFFFF4E4D),
+                dangerSoft = Color(0xFFFF4E4D).copy(alpha = 0.15f),
+                dangerFill = DangerFill,
                 warning = Color(0xFFFFC25C),
                 star = Color(0xFFFFAE42),
                 heart = Color(0xFFFF5C7A),
-                repost = Lemon,
+                repost = Color(0xFF3DDC84),
+                save = Color(0xFF5CB4FF),
+                saveOnArt = SaveOnArt,
+                success = Lemon,
                 verified = Color(0xFF79BEFF),
                 artEdge = Color.White.copy(alpha = 0.09f),
             )

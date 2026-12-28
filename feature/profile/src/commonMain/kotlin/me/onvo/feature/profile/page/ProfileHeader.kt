@@ -33,6 +33,7 @@ import me.onvo.feature.profile.page.ProfileContract.Intent
 import me.onvo.feature.profile.page.ProfileContract.Presence
 import me.onvo.feature.profile.page.ProfileContract.State
 import me.onvo.shared.people.list.SuggestedPeople
+import me.onvo.shared.people.toBadge
 import me.onvo.shared.people.list.SuggestedPeopleSheet
 import me.onvo.shared.posts.list.readable
 
@@ -106,7 +107,14 @@ private fun Identity(
     var explains by remember { mutableStateOf(false) }
     val marks =
         remember(person) {
-            BadgeMark.marks(person.membershipBadge, person.creatorBadge, person.badges, isVerified = person.isVerified)
+            BadgeMark.marks(
+                membership = person.membershipBadge,
+                creatorStyle = person.creatorBadge,
+                badges = person.badges,
+                isVerified = person.isVerified,
+                isBusiness = person.isBusiness,
+                affiliation = person.affiliation?.toBadge(),
+            )
         }
     Column(modifier) {
         ProfileFace(
@@ -129,7 +137,12 @@ private fun Identity(
         )
     }
     if (explains) {
-        BadgeSheet(marks, onDismiss = { explains = false })
+        BadgeSheet(
+            marks = marks,
+            onDismiss = { explains = false },
+            businessHandle = person.username,
+            isSelf = state.isSelf,
+        )
     }
 }
 

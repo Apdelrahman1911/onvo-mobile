@@ -264,6 +264,7 @@ class PlayerUi(
             is PlayerIntent.Switch -> control.set(intent.item, intent.isOn)
             is PlayerIntent.Command -> control.run(intent.name, intent.command, intent.haptic)
             is PlayerIntent.Channels -> control.edit(intent.edit)
+            is PlayerIntent.SwitchGame -> switchGame(intent.game)
             PlayerIntent.ClearError -> control.clearError()
 
             PlayerIntent.TapMic -> tapMic()
@@ -283,6 +284,8 @@ class PlayerUi(
             is PlayerIntent.CopyText -> effect(PlayerEffect.Copy(intent.text))
             is PlayerIntent.HideMessages -> session.chat.setHidden(intent.seat, intent.isHidden)
             is PlayerIntent.DropFloating -> session.chat.dismissFloating(intent.id)
+            is PlayerIntent.ReplyTo -> session.chat.setReply(intent.entry)
+            is PlayerIntent.React -> react(intent.messageId, intent.emoji)
 
             PlayerIntent.ShareGame -> leaveFor(PlayerEffect.ShareGame(session.gameId))
             PlayerIntent.WriteToSupport -> effect(PlayerEffect.OpenLink(SUPPORT))
@@ -350,6 +353,30 @@ class PlayerUi(
     private fun paste(text: String) {
         val pasted = form.paste(text, session.gameId)
         if (pasted is Pasted.Elsewhere) leaveFor(PlayerEffect.OpenLink(pasted.address.url()))
+    }
+
+    private fun switchGame(game: Game) {
+        scope.launch {
+            try {
+                session.switchGame(game)
+            } catch (_: PlayError) {
+                haptics.failure()
+            }
+        }
+    }
+
+    private fun react(
+        messageId: String,
+        emoji: String,
+    ) {
+        haptics.select()
+        scope.launch {
+            try {
+                session.chat.react(messageId, emoji)
+            } catch (_: PlayError) {
+                haptics.failure()
+            }
+        }
     }
 
     private fun send(

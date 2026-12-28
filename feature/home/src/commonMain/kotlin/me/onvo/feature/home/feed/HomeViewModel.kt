@@ -42,6 +42,7 @@ class HomeViewModel(
     private val clock: TimeSource = TimeSource.Monotonic,
 ) : MviViewModel<HomeState, HomeIntent, HomeEffect>(HomeState(me = session.me)) {
     val forYou = PostListModel(viewModelScope, PostPlace.Home, posts.home(), posts, engagement)
+    val games = PostListModel(viewModelScope, PostPlace.Latest, posts.games(), posts, engagement)
     val following = PostListModel(viewModelScope, PostPlace.Following, posts.following(), posts, engagement)
     val latest = PostListModel(viewModelScope, PostPlace.Latest, posts.latest(), posts, engagement)
 
@@ -56,6 +57,7 @@ class HomeViewModel(
 
     init {
         forYou.state.onEach { update { copy(forYou = it) } }.launchIn(viewModelScope)
+        games.state.onEach { update { copy(games = it) } }.launchIn(viewModelScope)
         following.state.onEach { update { copy(following = it) } }.launchIn(viewModelScope)
         latest.state.onEach { update { copy(latest = it) } }.launchIn(viewModelScope)
         session.state
@@ -72,7 +74,11 @@ class HomeViewModel(
         if (state.value.isMember) loadSuggestions() else latest.load()
     }
 
-    fun list(feed: HomeFeed): PostListModel = if (feed == HomeFeed.ForYou) forYou else following
+    fun list(feed: HomeFeed): PostListModel = when (feed) {
+        HomeFeed.ForYou -> forYou
+        HomeFeed.Games -> games
+        HomeFeed.Following -> following
+    }
 
     override fun onIntent(intent: HomeIntent) {
         when (intent) {
@@ -101,6 +107,7 @@ class HomeViewModel(
                     when {
                         !state.value.isMember -> renew(latest)
                         feed == HomeFeed.ForYou -> renewRanking()
+                        feed == HomeFeed.Games -> renew(games)
                         else -> reloadFollowing().join()
                     }
                     if (state.value.isMember && state.value.suggested == null) loadSuggestions()
@@ -165,7 +172,12 @@ class HomeViewModel(
 
     private fun lookForNewPosts(feed: HomeFeed) {
         viewModelScope.launch {
-            val source = if (feed == HomeFeed.ForYou) posts.home() else posts.following()
+            val source =
+                when (feed) {
+                    HomeFeed.ForYou -> posts.home()
+                    HomeFeed.Games -> posts.games()
+                    HomeFeed.Following -> posts.following()
+                }
             val page = (source.load(null) as? AppResult.Success)?.value ?: return@launch
             val first = page.items.firstOrNull() ?: return@launch
             val rows = state.value.posts(feed).items

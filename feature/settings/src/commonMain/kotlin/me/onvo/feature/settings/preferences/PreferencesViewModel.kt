@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
 import me.onvo.core.state.value
 import me.onvo.domain.account.AccountPreferences
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.PreferenceField
 import me.onvo.domain.account.PreferenceKey
 import me.onvo.domain.account.PreferencesRepository
@@ -38,6 +39,10 @@ sealed interface PreferencesIntent {
     data class Set(
         val key: PreferenceKey,
         val value: Boolean,
+    ) : PreferencesIntent
+
+    data class SetDirectAudience(
+        val audience: DirectAudience,
     ) : PreferencesIntent
 
     data class SetPrivate(
@@ -75,6 +80,7 @@ class PreferencesViewModel(
                 }
             // The row itself says when it fails, so there is no message on top of it.
             is PreferencesIntent.Set -> viewModelScope.launch { preferences.set(intent.key, intent.value) }
+            is PreferencesIntent.SetDirectAudience -> viewModelScope.launch { preferences.setDirectAudience(intent.audience) }
             is PreferencesIntent.SetPrivate -> setPrivate(intent.isPrivate)
         }
     }

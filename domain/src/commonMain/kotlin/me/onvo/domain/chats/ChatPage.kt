@@ -22,4 +22,5 @@ data class DirectChatState(
     val restriction: ChatRestriction?,
     /** The account is gone or suspended. */
     val peerUnavailable: Boolean,
+    val theme: ChatSkin? = null,
 )

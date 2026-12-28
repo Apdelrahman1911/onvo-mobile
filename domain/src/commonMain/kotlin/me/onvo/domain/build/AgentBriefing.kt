@@ -46,12 +46,16 @@ data class AgentBriefing(
         scopes: Set<String>,
         isAccountWide: Boolean,
         web: String,
+        includeConnection: Boolean = true,
     ): List<Line> {
         fun may(scope: String) = isAccountWide || scope in scopes
         val site = web.trimEnd('/')
         return buildList {
-            add(Line("agents.guide.use"))
-            add(Line("agents.guide.read", mapOf("url" to "$site/docs/llms.txt")))
+            // The pairing message already includes the guide and authentication steps.
+            if (includeConnection) {
+                add(Line("agents.guide.use"))
+                add(Line("agents.guide.read", mapOf("url" to "$site/llms.txt")))
+            }
             add(Line("agents.guide.only", mapOf("id" to game)))
             add(if (text.isBlank()) Line("agents.guide.ask") else Line("", mapOf("text" to text.trim())))
             if (reference != null) add(Line("agents.guide.reference", mapOf("url" to "$site/games/$reference")))

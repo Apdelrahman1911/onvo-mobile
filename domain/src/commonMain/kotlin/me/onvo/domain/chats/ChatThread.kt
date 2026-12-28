@@ -66,6 +66,8 @@ interface ChatThread {
 
     suspend fun setMuted(muted: Boolean)
 
+    suspend fun setTheme(theme: ChatSkin?) = Unit
+
     /** What a profile says about the other person of a direct chat. */
     fun know(
         person: Author,
@@ -113,6 +115,7 @@ data class ChatThreadState(
     val person: Author? = null,
     val group: ChatGroup? = null,
     val isMuted: Boolean = false,
+    val theme: ChatSkin? = null,
     /** The viewer blocked the other person. */
     val isBlocked: Boolean = false,
     /** Null also while nothing is known yet. Then the composer stays, and sending waits. */

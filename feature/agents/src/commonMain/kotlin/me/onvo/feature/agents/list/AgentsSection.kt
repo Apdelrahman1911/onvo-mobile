@@ -41,6 +41,7 @@ import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.agents.AgentProblem
 import me.onvo.domain.games.GameAddress
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.feature.agents.access.AccessEditor
 import me.onvo.feature.agents.access.AccessIntent
 import me.onvo.feature.agents.connect.AddressSheet
@@ -56,7 +57,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** The settings page of the agents, without its title and its scrolling. */
 @Composable
-fun AgentsSectionRoot(viewModel: AgentsViewModel = koinViewModel()) {
+fun AgentsSectionRoot(viewModel: AgentsViewModel = koinViewModel(key = "agents-${SessionGeneration.current}")) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navigator by rememberUpdatedState(LocalNavigator.current)
     val toasts = LocalToasts.current
@@ -71,6 +72,7 @@ fun AgentsSectionRoot(viewModel: AgentsViewModel = koinViewModel()) {
     }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
+            if (!viewModel.canDeliver(effect)) return@collect
             when (effect) {
                 is AgentsEffect.CopySecret -> {
                     clipboard.copySecret(effect.message.text, effect.message.until - Clock.System.now())

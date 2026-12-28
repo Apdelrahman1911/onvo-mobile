@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,12 +30,15 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
+import me.onvo.core.result.AppResult
 import me.onvo.design.components.SwipeAction
 import me.onvo.design.components.SwipeActions
 import me.onvo.design.components.SwipeTone
 import me.onvo.design.components.isLargeText
 import me.onvo.design.controls.ButtonKind
 import me.onvo.design.controls.ButtonSize
+import me.onvo.design.controls.LocalToasts
 import me.onvo.design.controls.MenuEntry
 import me.onvo.design.controls.OnvoButton
 import me.onvo.design.controls.OnvoMenu
@@ -47,16 +51,24 @@ import me.onvo.design.theme.OnvoMotion
 import me.onvo.design.theme.OnvoShape
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.crew.CrewRepository
 import me.onvo.domain.notifications.AppNotification
 import me.onvo.domain.notifications.AppNotification.Kind
 import me.onvo.domain.notifications.AppNotification.State
 import me.onvo.domain.people.Author
 import me.onvo.domain.people.FollowState
+import me.onvo.domain.session.SessionStore
+import me.onvo.domain.session.member
+import me.onvo.navigation.AppLink
+import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.MembershipFocus
+import me.onvo.navigation.Sheet
 import me.onvo.shared.people.BlockDialog
 import me.onvo.shared.people.Relation
 import me.onvo.shared.people.UnfollowDialog
 import me.onvo.shared.people.rememberFollowControl
 import me.onvo.shared.people.rememberPeopleActions
+import org.koin.compose.koinInject
 
 /** A row with everything that can be done with it: tap, swipes and the menu. */
 @Composable
@@ -89,7 +101,17 @@ internal fun NoticeCell(
         onClick = { onIntent(NotificationsIntent.Open(notice)) },
     ) {
         Box {
-            NoticeRow(notice, follow, guestAvatar)
+            Column {
+                NoticeRow(notice, follow, guestAvatar)
+                val leader = notice.onlyPerson
+                if (notice.kind == Kind.CrewInvite && notice.destination != null && leader != null) {
+                    InlineCrewInviteActions(
+                        leader = leader,
+                        onAnswered = { onIntent(NotificationsIntent.MarkRead(notice)) },
+                        modifier = Modifier.padding(start = FaceSize + 28.dp, end = 14.dp, bottom = OnvoSpacing.md),
+                    )
+                }
+            }
             OnvoMenu(isMenuOpen, { isMenuOpen = false }, menu(notice, onIntent) { isBlocking = true })
         }
     }
@@ -231,5 +253,75 @@ internal fun FollowBack(
     )
     if (control.isAsking) {
         UnfollowDialog(person, onConfirm = control::unfollow, onDismiss = control::stopAsking)
+    }
+}
+
+@Composable
+private fun InlineCrewInviteActions(
+    leader: Author,
+    onAnswered: () -> Unit,
+    modifier: Modifier = Modifier,
+    crewRepo: CrewRepository = koinInject(),
+    session: SessionStore = koinInject(),
+) {
+    val scope = rememberCoroutineScope()
+    val toasts = LocalToasts.current
+    val navigator = LocalNavigator.current
+    var busy by remember { mutableStateOf(false) }
+    var answered by remember(leader.id) { mutableStateOf(false) }
+    if (answered) return
+    val hasPlus = session.state.value.member?.permissions?.isPlus == true
+
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+        OnvoButton(
+            title = tr("crew.join"),
+            onClick = {
+                if (busy) return@OnvoButton
+                if (!hasPlus && !leader.isBusiness) {
+                    navigator.present(Sheet.Membership(MembershipFocus(AppLink.Plan.Plus)))
+                    return@OnvoButton
+                }
+                busy = true
+                scope.launch {
+                    try {
+                        when (crewRepo.join(leader.id)) {
+                            is AppResult.Success -> {
+                                answered = true
+                                toasts.success(tr("crew.joined", "name" to leader.name))
+                                session.refresh()
+                                onAnswered()
+                            }
+                            is AppResult.Failure -> toasts.error(tr("inbox.message.failed"))
+                        }
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            size = ButtonSize.Small,
+            isLoading = busy,
+        )
+        OnvoButton(
+            title = tr("crew.decline"),
+            onClick = {
+                if (busy) return@OnvoButton
+                busy = true
+                scope.launch {
+                    try {
+                        if (crewRepo.decline(leader.id) is AppResult.Success) {
+                            answered = true
+                            onAnswered()
+                        } else {
+                            toasts.error(tr("inbox.message.failed"))
+                        }
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            kind = ButtonKind.Secondary,
+            size = ButtonSize.Small,
+            enabled = !busy,
+        )
     }
 }

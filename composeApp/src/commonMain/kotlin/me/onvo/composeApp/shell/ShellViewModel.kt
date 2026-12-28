@@ -53,6 +53,17 @@ class ShellViewModel(
     private val current = MutableStateFlow(Stage.Launching)
     val stage: StateFlow<Stage> = current.asStateFlow()
 
+    // Dismissal belongs to this sign-in. Session refreshes and rotations keep it.
+    private var dismissedProfile: String? = null
+    private val prompt = MutableStateFlow<String?>(null)
+    val profilePrompt: StateFlow<String?> = prompt.asStateFlow()
+
+    fun dismissProfilePrompt(account: String) {
+        if (prompt.value != account) return
+        dismissedProfile = account
+        prompt.value = null
+    }
+
     /** A tapped push that waits until it is known who is signed in. */
     private var waitingPush: PushTarget? = null
     private var isInFront = false
@@ -79,6 +90,9 @@ class ShellViewModel(
     ) {
         // First of all, so that no screen ever sees the pages of somebody else.
         if (state != SessionState.Launching) router.setAccount(state.member?.id)
+        val member = state.member
+        if (member?.id != dismissedProfile) dismissedProfile = null
+        prompt.value = member?.takeIf { it.permissions.profileSetupRequired && it.id != dismissedProfile }?.id
         if (state is SessionState.Member) {
             waitingPush?.let(::follow)
             if (isInFront) live.start()
@@ -148,7 +162,10 @@ class ShellViewModel(
         isInFront = true
         viewModelScope.launch {
             if (session.isRegionBlocked.value) session.checkRegion()
-            if (!session.isMember) return@launch
+            if (!session.isMember) {
+                session.checkGuestNotice()
+                return@launch
+            }
             live.start()
             session.refresh()
         }

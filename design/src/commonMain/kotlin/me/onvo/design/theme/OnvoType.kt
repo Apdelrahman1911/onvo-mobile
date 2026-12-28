@@ -22,6 +22,10 @@ data class OnvoType(
     val meta: TextStyle,
     val caption: TextStyle,
     val number: TextStyle,
+    /** What people write in a list of posts, and the names above it. */
+    val post: TextStyle,
+    /** The handle and the time next to the name. */
+    val postMeta: TextStyle,
 ) {
     companion object {
         /** Arabic letters are smaller in their box, so they get one more point and no tracking. */
@@ -54,6 +58,8 @@ data class OnvoType(
                 meta = style(14.0, FontWeight.Medium, line = 1.32),
                 caption = style(12.5, FontWeight.Medium),
                 number = style(44.0, FontWeight.SemiBold, -1.0, 1.05),
+                post = style(15.5, FontWeight.Normal, line = 1.34),
+                postMeta = style(14.5, FontWeight.Normal, line = 1.24),
             )
         }
     }

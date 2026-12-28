@@ -67,7 +67,7 @@ import me.onvo.platform.media.PickedMedia
 
 /** Relative, so they come from wherever `MediaUrl.webOrigin` points. `shoot()` has these files. */
 private val covers = listOf("abyss", "alley", "archer", "dunes", "embers", "ledge", "lighthouse").map { "/covers/$it.webp" }
-private val photos = listOf("island", "ramen", "street", "torii").map { "/photos/$it.webp" }
+private val photos = listOf("reef", "alley", "road", "forest").map { "/photos/$it.jpg" }
 
 private fun face(index: Int) = "/people/$index.webp"
 
@@ -88,7 +88,7 @@ internal fun CoversPage() {
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(OnvoSpacing.md)) {
             CoverImage(covers[2], "Archer", Modifier.weight(1f), aspect = 1f)
-            CoverImage(photos[0], "Island", Modifier.weight(1f), aspect = 1f, fit = CoverFit.BlurredEdges)
+            CoverImage(photos[0], "Reef", Modifier.weight(1f), aspect = 1f, fit = CoverFit.BlurredEdges)
             CoverImage(covers[3], "Dunes", Modifier.weight(1f), aspect = 3f / 4)
         }
     }

@@ -29,6 +29,9 @@ class PlayEndpoint(
     /** A public call. */
     fun shared(suffix: String): String = "$base/games/$game/shared$suffix"
 
+    /** The same service for another game. */
+    fun withGame(game: String): PlayEndpoint = PlayEndpoint(base, game)
+
     companion object {
         private const val SOCKET_PATH = "/play/socket"
 

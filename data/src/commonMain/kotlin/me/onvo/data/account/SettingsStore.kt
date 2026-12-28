@@ -37,6 +37,7 @@ import me.onvo.domain.account.AccountRepository
 import me.onvo.domain.account.BlockedAccount
 import me.onvo.domain.account.ClockHours
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.DailySchedule
 import me.onvo.domain.account.LinkCardStyle
 import me.onvo.domain.account.NotificationPreference
@@ -142,6 +143,10 @@ class SettingsStore(
 
     override suspend fun loadPreferences(force: Boolean): EmptyResult<AppError> = load(force).done()
 
+    override suspend fun loadPersonalDetails(): AppResult<AccountDetails, AppError> = work.turn {
+        api.get("settings", "include_birth_date" to true) { it.settings().account }
+    }
+
     private fun Instant?.isFresh(): Boolean = this != null && now() - this in 0.seconds..FRESH
 
     private suspend fun read(): AppResult<SettingsSnapshot, AppError> {
@@ -182,6 +187,8 @@ class SettingsStore(
         key: PreferenceKey,
         value: Boolean,
     ): EmptyResult<AppError> = change(SettingsChange.Switch(key, value))
+
+    override suspend fun setDirectAudience(audience: DirectAudience) = change(SettingsChange.Audience(audience))
 
     override suspend fun setCountries(
         channel: CountryRule.Channel,
@@ -427,6 +434,9 @@ private fun ProfileUpdate.body() = jsonBody(
     "header_upload_id" to headerUploadId,
     "small_avatar" to smallAvatar,
     "show_country" to showCountry,
+    "show_gender" to showGender,
+    "gender" to gender,
+    "birth_date" to birthDate,
     "show_room" to showRoom,
     "country" to country,
 )
@@ -441,6 +451,9 @@ private fun AccountDetails.with(changes: ProfileUpdate) = copy(
     header = changes.header ?: header,
     smallAvatar = changes.smallAvatar ?: smallAvatar,
     showCountry = changes.showCountry ?: showCountry,
+    showGender = changes.showGender ?: showGender,
+    gender = changes.gender ?: gender,
+    profileSetupRequired = profileSetupRequired && (changes.gender == null || changes.birthDate == null || changes.country == null),
     showRoom = changes.showRoom ?: showRoom,
     country = changes.country ?: country,
 )

@@ -27,7 +27,9 @@ import me.onvo.play.contract.RoomChatTarget
 import me.onvo.play.contract.RoomCommand
 import me.onvo.play.contract.RoomJoinOptions
 import me.onvo.play.contract.RoomLink
+import me.onvo.play.contract.RoomMove
 import me.onvo.play.contract.RoomOptions
+import me.onvo.play.contract.RoomSeatProfile
 import me.onvo.play.contract.RoomSnapshot
 import me.onvo.play.contract.RoomVoiceAccess
 import me.onvo.play.contract.SessionEvent
@@ -126,6 +128,8 @@ class GameSession internal constructor(
      */
     internal var sessionID = makeID()
     internal var link: RoomLink? = null
+    /** The seat in a room that went on with another game, until it is taken along. */
+    internal var movedLink: RoomLink? = null
     internal var room: RoomSnapshot? = null
     internal var roomEvents: Job? = null
     internal var entry: RoomEntry? = null
@@ -255,6 +259,18 @@ class GameSession internal constructor(
         options: RoomJoinOptions,
     ) = enter(creating = false) { service, progress -> service.join(id, options, progress) }
 
+    /** Starts in a room that came here from another game. Returns false if unusable (and leaves it). */
+    suspend fun take(arrived: RoomLink): Boolean = withContext(dispatcher) { takeRoom(arrived) }
+
+    /** Takes everybody to another game. The room then ends here with `game_changed`. */
+    suspend fun switchGame(game: String) = currentLink().switchGame(game)
+
+    /** After `game_changed`: the room in its new game, for a session of that game. */
+    suspend fun followRoom(): RoomMove {
+        val moved = withContext(dispatcher) { movedLink } ?: throw PlayError.offline
+        return moved.follow()
+    }
+
     private suspend fun enter(
         creating: Boolean,
         call: EntryCall,
@@ -288,7 +304,16 @@ class GameSession internal constructor(
     suspend fun chat(
         text: String,
         target: RoomChatTarget,
-    ) = currentLink().chat(text, target)
+        reply: String? = null,
+    ) = currentLink().chat(text, target, reply)
+
+    suspend fun react(
+        emoji: String?,
+        message: String,
+        target: RoomChatTarget,
+    ) = currentLink().react(emoji, message, target)
+
+    suspend fun people(): List<RoomSeatProfile> = currentLink().people()
 
     suspend fun voiceAccess(): RoomVoiceAccess = currentLink().voiceAccess()
 

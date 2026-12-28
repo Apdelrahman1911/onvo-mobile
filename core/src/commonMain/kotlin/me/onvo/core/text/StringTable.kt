@@ -1,6 +1,11 @@
 package me.onvo.core.text
 
-/** The CLDR plural forms of the two app languages. `Other` also covers zero. */
+import kotlin.math.abs
+
+/**
+ * The CLDR plural forms of all 30 app languages, matching `apps/ios/Sources/Localization/PluralCategory.swift`.
+ * `Other` also covers zero where a language has no dedicated form.
+ */
 enum class PluralCategory {
     One,
     Two,
@@ -13,36 +18,85 @@ enum class PluralCategory {
         fun of(
             count: Int,
             language: String,
-        ): PluralCategory = when {
-            language != "ar" -> if (count == 1) One else Other
-            count == 1 -> One
-            count == 2 -> Two
-            count % 100 in 3..10 -> Few
-            count % 100 in 11..99 -> Many
-            else -> Other
+        ): PluralCategory {
+            val n = abs(count)
+            val tens = n % 100
+            val ones = n % 10
+            return when (language.substringBefore('-').lowercase()) {
+                // No plural distinction.
+                "id", "ja", "ko", "ms", "th", "vi", "zh" -> Other
+                // Zero counts like one.
+                "bn", "fa", "fr", "hi", "pt" -> if (n <= 1) One else Other
+                "ar" ->
+                    when {
+                        n == 1 -> One
+                        n == 2 -> Two
+                        tens in 3..10 -> Few
+                        tens in 11..99 -> Many
+                        else -> Other
+                    }
+                "cs", "sk" ->
+                    when {
+                        n == 1 -> One
+                        n in 2..4 -> Few
+                        else -> Other
+                    }
+                "fil" -> if (ones == 4 || ones == 6 || ones == 9) Other else One
+                "pl" ->
+                    when {
+                        n == 1 -> One
+                        ones in 2..4 && tens !in 12..14 -> Few
+                        else -> Many
+                    }
+                "ro" ->
+                    when {
+                        n == 1 -> One
+                        n == 0 || tens in 1..19 -> Few
+                        else -> Other
+                    }
+                "ru", "uk" ->
+                    when {
+                        ones == 1 && tens != 11 -> One
+                        ones in 2..4 && tens !in 12..14 -> Few
+                        else -> Many
+                    }
+                else -> if (n == 1) One else Other
+            }
         }
     }
 }
 
 /**
- * The app's words in both languages, without any interface code around them.
+ * The app's words in up to 30 languages, without any interface code around them.
  *
- * `en.json` and `ar.json` come from the web dictionaries. `app/<area>.json` holds what only the
- * native apps say, or say differently, as `{"key": {"en": "…", "ar": "…"}}`. Those win.
+ * Preloaded tables are held in [words]; additional languages can be loaded lazily through [loader]
+ * on first access so cold launch stays fast while all 30 languages resolve cleanly.
  */
 class StringTable(
-    private val words: Map<String, Map<String, String>>,
+    words: Map<String, Map<String, String>>,
+    private val loader: ((String) -> Map<String, String>)? = null,
 ) {
+    private val cache: MutableMap<String, Map<String, String>> = words.toMutableMap()
+
+    private fun dict(language: String): Map<String, String> {
+        cache[language]?.let { return it }
+        val norm = AppLocale.normalize(language)
+        cache[norm]?.let { return it }
+        val loaded = loader?.invoke(norm).orEmpty()
+        cache[norm] = loaded
+        return loaded
+    }
+
     /** The text for a key, in English when the language has none, otherwise the key itself. */
     fun text(
         key: String,
         language: String,
-    ): String = words[language]?.get(key) ?: words["en"]?.get(key) ?: key
+    ): String = dict(language)[key] ?: dict(AppLocale.ENGLISH)[key] ?: key
 
     fun has(
         key: String,
         language: String,
-    ): Boolean = words[language]?.containsKey(key) == true
+    ): Boolean = dict(language).containsKey(key)
 
     /** The form of [key] that fits a number: `key.one`, `key.few` and so on, else `key.other`. */
     fun plural(
@@ -51,7 +105,8 @@ class StringTable(
         language: String,
     ): String {
         val form = key + "." + PluralCategory.of(count, language).name.lowercase()
-        return words[language]?.get(form) ?: words[language]?.get("$key.other") ?: words["en"]?.get("$key.other") ?: text(key, language)
+        val langDict = dict(language)
+        return langDict[form] ?: langDict["$key.other"] ?: dict(AppLocale.ENGLISH)["$key.other"] ?: text(key, language)
     }
 
     companion object {
@@ -100,7 +155,7 @@ class StringTable(
             language: String,
         ): String {
             val isRtl = WritingDirection.ofFirstLetter(value) ?: return value
-            return if (isRtl == (language == "ar")) value else "\u2068$value\u2069"
+            return if (isRtl == AppLocale.isRtl(language)) value else "\u2068$value\u2069"
         }
 
         /** A user name with its @. One without letters runs from left to right as well. */
@@ -109,7 +164,7 @@ class StringTable(
             language: String,
         ): String {
             val isRtl = WritingDirection.ofFirstLetter(name) ?: false
-            if (isRtl == (language == "ar")) return "@$name"
+            if (isRtl == AppLocale.isRtl(language)) return "@$name"
             return (if (isRtl) "\u2067@" else "\u2066@") + name + "\u2069"
         }
     }

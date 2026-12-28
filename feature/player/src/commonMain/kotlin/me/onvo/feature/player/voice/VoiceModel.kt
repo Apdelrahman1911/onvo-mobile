@@ -186,6 +186,8 @@ class VoiceModel(
 
     fun setOnline(isOnline: Boolean) = driver.setOnline(isOnline)
 
+    fun leaveGame(keepsCall: Boolean) = driver.leaveGame(keepsCall)
+
     fun stop() = driver.update(null)
 
     /** Keeps [level] moving while a view shows it. Without a viewer nothing is measured. */

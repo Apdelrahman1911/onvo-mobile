@@ -19,6 +19,7 @@ internal class MemberPlayAccount(
     private val storage: SecureStorage,
     private val api: Api,
     private val dispatchers: DispatcherProvider,
+    override val guestPass: GuestPass,
 ) : PlayAccount {
     private val readAccount = accountOf(storage)
 
@@ -37,16 +38,4 @@ internal class MemberPlayAccount(
     }
 
     override val changes: Flow<Unit> = SessionGeneration.state.drop(1).map { }
-
-    override val guestPass =
-        GuestPass(
-            load = { withContext(dispatchers.io) { storage.getString(GUEST) } },
-            save = { pass ->
-                withContext(dispatchers.io) { if (pass == null) storage.remove(GUEST) else storage.putString(GUEST, pass) }
-            },
-        )
-
-    private companion object {
-        const val GUEST = "play.guest"
-    }
 }

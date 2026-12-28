@@ -63,7 +63,7 @@ fun PostActions(
             if (post.canRepost) RepostAction(post)
             LikeAction(post)
             if (post.canRepost) ShareAction(post)
-            SaveAction(post)
+            if (!post.isComment || post.viewer.bookmarked) SaveAction(post)
         }
         return
     }
@@ -73,7 +73,7 @@ fun PostActions(
         Box(Modifier.weight(1f)) { LikeAction(post) }
         if (post.canRepost) ShareAction(post)
         // The free space of its touch area lies outside of the column.
-        SaveAction(post, Modifier.offset(x = EDGE))
+        if (!post.isComment || post.viewer.bookmarked) SaveAction(post, Modifier.offset(x = EDGE))
     }
 }
 
@@ -118,6 +118,7 @@ private fun SaveAction(
         onClick = { commands.toggle(EngagementKind.Save, post) },
         modifier = modifier,
         isOn = post.viewer.bookmarked,
+        tint = OnvoTheme.colors.save,
     )
 }
 

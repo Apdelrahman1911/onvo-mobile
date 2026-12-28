@@ -1,0 +1,62 @@
+package me.onvo.domain.build
+
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+
+/** Creator game analytics from `GET /v3/creator/analytics?days=7|30|90&game=...`. */
+data class CreatorReport(
+    val online: Int = 0,
+    val totals: Metrics = Metrics(),
+    val previous: Metrics = Metrics(),
+    val daily: ImmutableList<Day> = persistentListOf(),
+    val sources: ImmutableList<Source> = persistentListOf(),
+    val retention: ImmutableList<Retention> = persistentListOf(),
+) {
+    val isEmpty: Boolean get() = totals.starts == 0 && totals.opens == 0 && totals.impressions == 0
+
+    data class Metrics(
+        val opens: Int = 0,
+        val starts: Int = 0,
+        val players: Int = 0,
+        val seconds: Int = 0,
+        val guests: Int = 0,
+        val free: Int = 0,
+        val plus: Int = 0,
+        val creators: Int = 0,
+        val rooms: Int = 0,
+        val joins: Int = 0,
+        val errors: Int = 0,
+        val impressions: Int = 0,
+        val returning: Int = 0,
+        val saves: Int = 0,
+        val ratings: Int = 0,
+        val shares: Int = 0,
+    )
+
+    data class Day(
+        val day: String,
+        val metrics: Metrics,
+    )
+
+    data class Source(
+        val source: String,
+        val opens: Int,
+        val starts: Int,
+    )
+
+    data class Retention(
+        val day: Int,
+        val cohort: Int,
+        val retained: Int,
+    ) {
+        val share: Double? get() = if (cohort > 0) retained.toDouble() / cohort.toDouble() else null
+    }
+
+    enum class Period(
+        val days: Int,
+    ) {
+        Week(7),
+        Month(30),
+        Quarter(90),
+    }
+}

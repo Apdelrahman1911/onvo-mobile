@@ -75,6 +75,19 @@ class NotificationsTest {
     }
 
     @Test
+    fun opensOnlyWellFormedGiftReceipts() = runTest {
+        val order = "ce2a1266-09e6-41fc-bc15-16764c84887e"
+        val json = """{"id":1,"type":"plus_gift","actors":[{"id":7,"name":"Nova"}],"destination":{"type":"gift","order":"$order","months":3}}"""
+        val gift = checkNotNull(read(json))
+        assertEquals(Kind.PlusGift, gift.kind)
+        assertEquals(Who.One("Nova"), gift.who)
+        assertEquals(Destination.Gift(order, 3), gift.destination)
+        assertNull(read(json.replace(order, "../bad"))?.destination)
+        val server = FakeServer(this).on("POST /subscriptions/gifts/$order/seen", FakeServer.EMPTY)
+        assertEquals(Unit, NotificationsRepositoryImpl(server.api).openGift(order).getOrNull())
+    }
+
+    @Test
     fun everyListHearsOfAChange() = runTest {
         val server = FakeServer(this)
         val notifications = NotificationsRepositoryImpl(server.api)

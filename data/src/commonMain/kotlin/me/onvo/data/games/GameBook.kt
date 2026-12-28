@@ -131,7 +131,7 @@ class GameBook(
         var next = fresh
         // Only answers for a member say it.
         if (fresh.saved == null || wins(Field.Saved)) next = next.copy(saved = known.saved)
-        if (wins(Field.Pinned)) next = next.copy(pinned = known.pinned)
+        if (wins(Field.Pinned)) next = next.copy(pinned = known.pinned, pinNote = known.pinNote)
         if (wins(Field.Votes)) {
             next =
                 next.copy(
@@ -210,19 +210,32 @@ class GameBook(
             ?.id
     }
 
-    /** A creator has one pinned game at most, so a new pin takes the others away. */
+    /** Applies the pinned games list returned by the server for a creator. */
+    fun applyPins(
+        creator: String,
+        pins: List<me.onvo.domain.games.GamePin>,
+    ) {
+        val byGame = pins.associateBy { it.game }
+        current.value.games.values
+            .filter { it.creatorProfile.id == creator }
+            .forEach { game ->
+                val pin = byGame[game.id]
+                edit(game.id, Field.Pinned) { it.copy(pinned = pin != null, pinNote = pin?.note) }
+            }
+    }
+
+    /** Updates one game's pin locally until the server responds with the full list. */
     fun pin(
         id: String,
         isPinned: Boolean,
+        note: String? = null,
     ) {
-        val creator = this[id]?.creatorProfile?.id
-        if (creator != null) {
-            val others =
-                current.value.games.values
-                    .filter { it.pinned && it.id != id && it.creatorProfile.id == creator }
-            others.forEach { other -> edit(other.id, Field.Pinned) { it.copy(pinned = false) } }
+        edit(id, Field.Pinned) {
+            it.copy(
+                pinned = isPinned,
+                pinNote = if (!isPinned) null else note?.trim()?.ifEmpty { null } ?: it.pinNote,
+            )
         }
-        edit(id, Field.Pinned) { it.copy(pinned = isPinned) }
     }
 
     private companion object {

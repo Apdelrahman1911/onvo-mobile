@@ -12,25 +12,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.onvo.core.format.OnvoCountry
 import me.onvo.core.format.OnvoFormat
 import me.onvo.design.brand.ProviderBrand
 import me.onvo.design.brand.ProviderMark
 import me.onvo.design.components.ActionRow
-import me.onvo.design.components.CountryPicker
 import me.onvo.design.components.ErrorState
 import me.onvo.design.components.GroupedSection
 import me.onvo.design.components.OnvoRow
 import me.onvo.design.components.RowAccessory
 import me.onvo.design.controls.ConfirmDialog
-import me.onvo.design.controls.MenuEntry
-import me.onvo.design.controls.OnvoMenu
-import me.onvo.design.controls.OnvoSheet
-import me.onvo.design.controls.SheetHeader
-import me.onvo.design.controls.SheetStyle
 import me.onvo.design.icons.OnvoIcon
 import me.onvo.design.text.tr
-import me.onvo.design.theme.LocalLanguage
 import me.onvo.domain.account.AccountClosing
 import me.onvo.domain.account.AccountDetails
 import me.onvo.domain.account.SignInProvider
@@ -59,14 +51,14 @@ fun AccountRoot(
     val contact by editor.state.collectAsStateWithLifecycle()
     val leaving by exit.running.collectAsStateWithLifecycle()
     val say = rememberSay()
-    var choosesCountry by rememberSaveable { mutableStateOf(false) }
-    SettingsEffects(model.effects, onCloseEditor = { choosesCountry = false })
+    var showsPersonal by rememberSaveable { mutableStateOf(false) }
+    SettingsEffects(model.effects, onCloseEditor = { showsPersonal = false })
     SettingsEffects(editor.effects, onCloseEditor = { editor.onIntent(ContactIntent.Close) })
     AccountScreen(
         state = state,
         onIntent = model::onIntent,
         onEdit = { editor.onIntent(ContactIntent.Open(it)) },
-        onChooseCountry = { choosesCountry = true },
+        onEditPersonal = { showsPersonal = true },
         onChangePassword = { password.onIntent(PasswordIntent.Open) },
         onOpen = navigator::open,
         onBack = navigator::back,
@@ -75,15 +67,8 @@ fun AccountRoot(
     )
     ContactEditor(contact, editor::onIntent)
     PasswordSheet(password)
-    if (choosesCountry) {
-        OnvoSheet({ choosesCountry = false }, SheetStyle.Tall) {
-            SheetHeader(tr("settings.account.country"))
-            CountryPicker(
-                selection = state.account?.country,
-                onSelect = { model.onIntent(AccountIntent.ChooseCountry(it)) },
-                saving = state.savingCountry,
-            )
-        }
+    if (showsPersonal) {
+        state.account?.let { ProfileSetup(it.id, isPrompt = false, onDismiss = { showsPersonal = false }) }
     }
 }
 
@@ -92,7 +77,7 @@ fun AccountScreen(
     state: AccountState,
     onIntent: (AccountIntent) -> Unit,
     onEdit: (Contact) -> Unit,
-    onChooseCountry: () -> Unit,
+    onEditPersonal: () -> Unit,
     onChangePassword: () -> Unit,
     onOpen: (Route) -> Unit,
     onBack: () -> Unit,
@@ -110,7 +95,7 @@ fun AccountScreen(
         when {
             account != null -> {
                 SignIn(account, state, onIntent, onEdit)
-                Personal(state, onIntent, onChooseCountry)
+                Personal(onEditPersonal)
                 GroupedSection(title = tr("settings.security.title")) {
                     ActionRow(
                         title = tr("settings.account.changePassword"),
@@ -218,46 +203,13 @@ private fun ContactRow(
 )
 
 @Composable
-private fun Personal(
-    state: AccountState,
-    onIntent: (AccountIntent) -> Unit,
-    onChooseCountry: () -> Unit,
-) {
-    GroupedSection(title = tr("settings.security.personal"), footer = tr("settings.security.countryNote")) {
-        var isChoosing by remember { mutableStateOf(false) }
-        Box {
-            ActionRow(
-                title = tr("settings.account.gender"),
-                onClick = { isChoosing = true },
-                modifier = Modifier.setting("settings.account.gender"),
-                icon = OnvoIcon.Person,
-                value = tr(state.gender.key),
-                accessory = RowAccessory.Chevron,
-                isLoading = state.savingGender != null,
-            )
-            // The menu grows out of the end of the row, where the value stands.
-            Box(Modifier.align(Alignment.CenterEnd).widthIn(min = 72.dp)) {
-                OnvoMenu(
-                    isOpen = isChoosing,
-                    onDismiss = { isChoosing = false },
-                    items =
-                        Gender.entries.map { gender ->
-                            MenuEntry(tr(gender.key), isChecked = gender == state.gender) { onIntent(AccountIntent.ChooseGender(gender)) }
-                        },
-                )
-            }
-        }
-        val country = state.account?.country?.let { OnvoCountry.byCode[it.uppercase()] }
-        val name = country?.label(LocalLanguage.current) ?: tr("settings.account.notSet")
-        // The longest names would be cut beside the title, so they stand below it.
-        val isLong = name.length > 18
+private fun Personal(onEditPersonal: () -> Unit) {
+    GroupedSection(title = tr("settings.security.personal")) {
         ActionRow(
-            title = tr("settings.account.country"),
-            onClick = onChooseCountry,
-            modifier = Modifier.setting("settings.account.country"),
-            icon = OnvoIcon.Globe,
-            detail = name.takeIf { isLong },
-            value = name.takeUnless { isLong },
+            title = tr("setup.details"),
+            onClick = onEditPersonal,
+            modifier = Modifier.setting("setup.details"),
+            icon = OnvoIcon.Person,
             accessory = RowAccessory.Chevron,
         )
     }

@@ -22,6 +22,7 @@ import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.chats.ChatLine
 import me.onvo.domain.chats.ChatQuote
 import me.onvo.domain.chats.ChatText
+import me.onvo.feature.chat.themes.LocalChatLook
 
 /** Nothing but emoji needs no ground, so it is drawn large and bare. */
 internal val ChatRow.Message.isBare: Boolean
@@ -41,6 +42,7 @@ internal fun MessageBubble(
     modifier: Modifier = Modifier,
 ) {
     val colors = OnvoTheme.colors
+    val look = LocalChatLook.current
     val message = row.line.message
     val isMine = row.line.isMine
     val text = row.content.text
@@ -48,17 +50,17 @@ internal fun MessageBubble(
         Text(text, modifier, style = OnvoTheme.type.number)
         return
     }
-    val quiet = if (isMine) colors.onActionSecondary else colors.textSecondary
-    val ground =
+    val quiet = if (isMine) look?.onMineSecondary ?: colors.onActionSecondary else colors.textSecondary
+    val shape = row.line.bubbleShape()
+    val bubbleModifier =
         when {
-            isMine -> colors.action
-            message.mentions.any { it.id == scene.viewer } -> colors.accentSoft
-            else -> colors.bubble
+            isMine && look != null -> modifier.background(look.mineBrush, shape)
+            isMine -> modifier.background(colors.action, shape)
+            message.mentions.any { it.id == scene.viewer } -> modifier.background(colors.accentSoft, shape)
+            else -> modifier.background(look?.theirs ?: colors.bubble, shape)
         }
     Column(
-        modifier
-            .background(ground, row.line.bubbleShape())
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+        bubbleModifier.padding(horizontal = 14.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (message.isStoryReply) {

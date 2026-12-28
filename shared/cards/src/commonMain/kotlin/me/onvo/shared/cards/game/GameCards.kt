@@ -52,31 +52,28 @@ fun GameGridCard(
 ) {
     val cover = "$place/${game.id}"
     val open = { taps.open(game, cover) }
-    Column(
-        modifier.cardVoice(GameWords.spoken(game), gameMenu(game, taps), GameWords.title(game), open),
-        Arrangement.spacedBy(10.dp),
-    ) {
-        Box {
-            GameCover(game, Modifier.pressable(onClick = open), place = cover)
-            if (!game.isLink) CoverSaveButton(game, Modifier.align(Alignment.TopEnd), taps)
-        }
-        val score = Modifier.pressable({ taps.open(game, cover, GameFocus.Ratings) }).padding(vertical = 4.dp)
-        val isLarge = isLargeText()
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    GameWords.title(game),
-                    Modifier.weight(1f).pressable(onClick = open),
-                    style = OnvoTheme.type.headline,
-                    maxLines = if (isLarge) 3 else 1,
-                    overflow = TextOverflow.Ellipsis,
+    GameArtCard(
+        art = game.cover,
+        title = GameWords.title(game),
+        modifier = modifier.cardVoice(GameWords.spoken(game), gameMenu(game, taps), GameWords.title(game), open).pressable(onClick = open),
+        aspect = 0.8f,
+        isLarge = false,
+        line = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(
+                    GameWords.line(tr(game.category.titleKey), GameWords.players(game)),
+                    Modifier.weight(1f, fill = false),
+                    style = OnvoTheme.type.caption,
+                    color = Color.White.copy(alpha = 0.78f),
                 )
-                if (!isLarge) GameScore(game, score)
             }
-            if (isLarge) GameScore(game, score)
-            GameCreatorLine(game, Modifier.pressable({ taps.openCreator(game) }).padding(vertical = 4.dp))
-        }
-    }
+        },
+        top = {
+            PlayersBadge(game)
+            Box(Modifier.weight(1f))
+            if (!game.isLink) CoverSaveButton(game, taps = taps)
+        },
+    )
 }
 
 /**
@@ -171,42 +168,28 @@ fun GameFeatureCard(
 ) {
     val cover = "$place/${game.id}"
     val open = { taps.open(game, cover) }
-    Box(modifier.cardVoice(GameWords.spoken(game), gameMenu(game, taps), GameWords.title(game), open)) {
-        GameCover(
-            game,
-            Modifier.fillMaxWidth().pressable(onClick = open),
-            aspect,
-            OnvoRadius.xxl,
-            cover,
-            showsPlayers = false,
-            isCritical = true,
-        ) {
+    GameArtCard(
+        art = game.cover,
+        title = GameWords.title(game),
+        modifier = modifier.cardVoice(GameWords.spoken(game), gameMenu(game, taps), GameWords.title(game), open).pressable(onClick = open),
+        aspect = aspect,
+        isLarge = true,
+        line = {
             Row(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .artScrim()
-                    .padding(OnvoSpacing.lg)
-                    .padding(top = OnvoSpacing.xxl),
-                Arrangement.spacedBy(OnvoSpacing.md),
-                Alignment.Bottom,
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(OnvoSpacing.xs)) {
-                    Text(
-                        GameWords.title(game),
-                        style = OnvoTheme.type.title2,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    GameCreatorLine(game, color = Color.White.copy(alpha = 0.78f))
-                }
+                GameCreatorLine(game, Modifier.weight(1f), color = Color.White.copy(alpha = 0.78f))
                 OnvoButton(tr("games.play.short"), { taps.play(game) }, icon = OnvoIcon.Play, size = ButtonSize.Small)
             }
-        }
-        PlayersBadge(game, Modifier.align(Alignment.TopStart).padding(OnvoSpacing.md))
-        if (!game.isLink) CoverSaveButton(game, Modifier.align(Alignment.TopEnd).padding(OnvoSpacing.xs), taps)
-    }
+        },
+        top = {
+            PlayersBadge(game)
+            Box(Modifier.weight(1f))
+            if (!game.isLink) CoverSaveButton(game, taps = taps)
+        },
+    )
 }
 
 /**

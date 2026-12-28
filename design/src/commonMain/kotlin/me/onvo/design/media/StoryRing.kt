@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
@@ -31,6 +34,7 @@ fun StoryRing(
     state: StoryRingState,
     size: Dp,
     modifier: Modifier = Modifier,
+    isSquare: Boolean = false,
 ) {
     val colors = OnvoTheme.colors
     val color by animateColorAsState(
@@ -43,7 +47,20 @@ fun StoryRing(
     )
     Canvas(modifier.size(size)) {
         val width = storyRingWidth(size).toPx()
-        drawCircle(color, radius = (this.size.minDimension - width) / 2, style = Stroke(width))
+        if (isSquare) {
+            val inset = width / 2f
+            val side = this.size.minDimension - width
+            val radius = side * 0.26f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(inset, inset),
+                size = Size(side, side),
+                cornerRadius = CornerRadius(radius, radius),
+                style = Stroke(width),
+            )
+        } else {
+            drawCircle(color, radius = (this.size.minDimension - width) / 2, style = Stroke(width))
+        }
     }
 }
 

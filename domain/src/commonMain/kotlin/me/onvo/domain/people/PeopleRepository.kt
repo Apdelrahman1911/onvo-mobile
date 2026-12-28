@@ -26,6 +26,9 @@ interface PeopleRepository {
 
     fun following(userId: String): PageSource<Author>
 
+    /** Affiliated members of a business (`GET users/{business}/affiliates`). */
+    fun affiliates(business: String): PageSource<Author> = followers(business)
+
     /** People to follow. [similarTo] is the id of a profile that the others should resemble. */
     suspend fun suggested(
         limit: Int = 10,

@@ -77,10 +77,15 @@ class AgentsViewModelTest {
         assertTrue("secret-ticket" in effect.message.text)
         assertFalse("secret-ticket" in effect.toString())
         assertFalse("secret-ticket" in model.state.value.toString())
-        // The same message again needs neither a new link nor the lock.
+        // Sharing rotates the approved request without asking for different access.
         model.onIntent(AgentsIntent.Hand(Way.Share))
-        assertIs<AgentsEffect.Share>(model.effects.first())
-        assertEquals(1, agents.links.size)
+        val shared = assertIs<AgentsEffect.Share>(model.effects.first())
+        assertTrue("new-ticket" in shared.message.text)
+        assertFalse(model.canDeliver(effect))
+        assertTrue(model.canDeliver(shared))
+        assertEquals(2, agents.links.size)
+        assertEquals("l1", agents.links.last().second)
+        assertEquals(AgentType.ChatGPT, agents.linkedType)
         assertEquals(1, owner.asked)
     }
 

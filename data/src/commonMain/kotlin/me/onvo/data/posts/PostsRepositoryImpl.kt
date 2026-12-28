@@ -86,6 +86,8 @@ class PostsRepositoryImpl(
 
     override fun following(): PageSource<Post> = list("feed/following")
 
+    override fun games(): PageSource<Post> = list("posts", "media_type" to "game")
+
     override fun latest(category: Category?): PageSource<Post> = list("posts", "category" to category?.slug)
 
     override fun category(category: Category): PageSource<Post> = list("posts/category/${category.slug}")

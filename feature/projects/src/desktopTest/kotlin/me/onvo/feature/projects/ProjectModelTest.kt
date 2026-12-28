@@ -238,7 +238,7 @@ class ProjectModelTest {
         assertNull(model.writer.review())
         runCurrent()
         assertEquals(listOf<ProjectNotice>(ProjectNotice.ChangesRequested), notices)
-        assertEquals(Project.NextStep.FixReview, model.now.nextStep)
+        assertEquals(Project.NextStep.CreateLink, model.now.nextStep)
         assertEquals(Project.StoreStage.ChangesRequested, model.now.storeStage)
         assertEquals(
             listOf("cover"),
@@ -247,6 +247,13 @@ class ProjectModelTest {
                 ?.issues
                 ?.map { it.id },
         )
+        assertNull(model.now.project?.link)
+        val writes = server.writes.size
+        assertNull(model.writer.goLive())
+        runCurrent()
+        assertEquals(listOf("link 1"), server.writes.drop(writes))
+        assertEquals(Project.NextStep.Share, model.now.nextStep)
+        assertEquals(Project.StoreStage.ChangesRequested, model.now.storeStage)
     }
 
     @Test

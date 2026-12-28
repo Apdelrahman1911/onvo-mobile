@@ -48,6 +48,8 @@ class NotificationsRepositoryImpl(
     override suspend fun read(id: String): EmptyResult<AppError> =
         queued { api.post("notifications/$id/read") }.onSuccess { told.tryEmit(NotificationChange.Read(id)) }
 
+    override suspend fun openGift(order: String): EmptyResult<AppError> = api.post("subscriptions/gifts/$order/seen", jsonBody())
+
     override suspend fun readAll(): EmptyResult<AppError> =
         queued { api.post("notifications/read-all") }.onSuccess { told.tryEmit(NotificationChange.AllRead) }
 

@@ -31,7 +31,7 @@ class ProjectTest {
     @Test
     fun thereIsAlwaysOneNextStep() {
         assertEquals(Project.NextStep.AddBuild, project.copy(latest = 0).nextStep(true))
-        assertEquals(Project.NextStep.FixReview, project.copy(review = changes).nextStep(true))
+        assertEquals(Project.NextStep.CreateLink, project.copy(review = changes).nextStep(true))
         assertEquals(Project.NextStep.CreateLink, project.nextStep(true))
         assertEquals(Project.NextStep.UpdateLink, project.copy(link = link).nextStep(false))
         assertEquals(Project.NextStep.Share, project.copy(link = link).nextStep(true))

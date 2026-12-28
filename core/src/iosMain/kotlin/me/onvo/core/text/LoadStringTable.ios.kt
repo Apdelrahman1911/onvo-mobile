@@ -20,7 +20,8 @@ internal actual fun loadStringTable(areas: List<String>): StringTable {
         )
     val discoveredPrefix =
         staticPrefixes.firstOrNull { prefix ->
-            NSFileManager.defaultManager.fileExistsAtPath("$prefix/en.json")
+            NSFileManager.defaultManager.fileExistsAtPath("$prefix/en.json") ||
+                NSFileManager.defaultManager.fileExistsAtPath("$prefix/locales/en/shared.json")
         } ?: discoverStringsPrefix(resourceRoot)
 
     fun read(name: String): String? {
@@ -33,17 +34,39 @@ internal actual fun loadStringTable(areas: List<String>): StringTable {
         return null
     }
 
-    val words =
-        listOf("en", "ar").associateWith { language ->
-            read("$language.json")?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty().toMutableMap()
+    val legacyAreas: Map<String, Map<String, String>> by lazy {
+        val out = linkedMapOf<String, MutableMap<String, String>>()
+        for (area in areas) {
+            val texts = read("app/$area.json")?.let { Json.decodeFromString<Map<String, Map<String, String>>>(it) } ?: continue
+            for ((key, versions) in texts) {
+                for ((language, text) in versions) {
+                    out.getOrPut(language) { linkedMapOf() }[key] = text
+                }
+            }
         }
-    for (area in areas) {
-        val texts = read("app/$area.json")?.let { Json.decodeFromString<Map<String, Map<String, String>>>(it) } ?: continue
-        for ((key, versions) in texts) {
-            for ((language, text) in versions) words[language]?.put(key, text)
-        }
+        out
     }
-    return StringTable(words)
+
+    fun loadLocale(language: String): Map<String, String> {
+        val merged = linkedMapOf<String, String>()
+        if (language == AppLocale.ENGLISH || language == AppLocale.ARABIC) {
+            read("$language.json")?.let { merged.putAll(Json.decodeFromString<Map<String, String>>(it)) }
+            legacyAreas[language]?.let { merged.putAll(it) }
+        }
+        for (table in AppLocale.localeTables) {
+            read("locales/$language/$table.json")?.let {
+                merged.putAll(Json.decodeFromString<Map<String, String>>(it))
+            }
+        }
+        return merged
+    }
+
+    val preloaded =
+        mapOf(
+            AppLocale.ENGLISH to loadLocale(AppLocale.ENGLISH),
+            AppLocale.ARABIC to loadLocale(AppLocale.ARABIC),
+        )
+    return StringTable(preloaded, loader = ::loadLocale)
 }
 
 private fun discoverStringsPrefix(root: String): String? {

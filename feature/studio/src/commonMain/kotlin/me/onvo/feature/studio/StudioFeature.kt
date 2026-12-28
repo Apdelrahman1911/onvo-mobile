@@ -1,6 +1,7 @@
 package me.onvo.feature.studio
 
 import androidx.compose.runtime.Composable
+import me.onvo.feature.studio.create.RemixSheetRoot
 import me.onvo.feature.studio.fresh.NewGameRoot
 import me.onvo.feature.studio.handoff.HandoffRoot
 import me.onvo.feature.studio.importing.ImportRoot
@@ -20,5 +21,6 @@ object StudioFeature : Feature {
         sheet<Sheet.NewGame>(SheetStyle.Fitted) { InColumn { NewGameRoot() } }
         sheet<Sheet.ImportGame>(SheetStyle.Tall) { sheet -> InColumn { ImportRoot(sheet.gameId) } }
         sheet<Sheet.HandToAgent>(SheetStyle.Tall) { sheet -> InColumn { HandoffRoot(sheet.gameId) } }
+        sheet<Sheet.Remix>(SheetStyle.Tall) { sheet -> InColumn { RemixSheetRoot(sheet.gameId) } }
     }
 }

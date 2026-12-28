@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,15 +54,20 @@ import me.onvo.design.controls.OnvoButton
 import me.onvo.design.controls.OnvoMenu
 import me.onvo.design.controls.OnvoPage
 import me.onvo.design.controls.OnvoTopBar
+import me.onvo.design.controls.pressable
 import me.onvo.design.controls.rememberTopBarState
 import me.onvo.design.icons.OnvoIcon
+import me.onvo.design.text.RelativeTimeText
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoMotion
 import me.onvo.design.theme.OnvoSize
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.chats.ChatMessage
 import me.onvo.domain.chats.InboxFilter
 import me.onvo.navigation.Route
+import me.onvo.shared.people.AuthorAvatar
+import me.onvo.shared.people.AuthorName
 import me.onvo.shared.people.PersonRow
 
 /** What the bar of the inbox opens. */
@@ -116,8 +123,31 @@ internal fun InboxScreen(
                         label = tr("inbox.title"),
                     )
                 }
+                if (state.tags.isNotEmpty()) {
+                    item("tags") {
+                        val tagChoices =
+                            buildList {
+                                add(Choice<String?>(null, tr("inbox.filter.all")))
+                                state.tags.forEach { t ->
+                                    val label = t.gameTitle ?: t.tag.removePrefix("feedback:")
+                                    add(Choice<String?>(t.tag, "$label · ${t.count}"))
+                                }
+                            }.toImmutableList()
+                        ChipBar(
+                            selection = state.selectedTag,
+                            choices = tagChoices,
+                            onSelect = { onIntent(InboxIntent.SelectTag(it)) },
+                            modifier = Modifier.column().padding(bottom = OnvoSpacing.xs),
+                            label = tr("games.feedback.title"),
+                        )
+                    }
+                }
                 item("offline") { OfflineBanner(Modifier.column(), tr("inbox.list.offline")) }
-                content(state, onIntent, act, doors, chosen)
+                if (state.selectedTag != null) {
+                    feedbackContent(state, onIntent)
+                } else {
+                    content(state, onIntent, act, doors, chosen)
+                }
             }
             NewsPill(state.hasNews, Modifier.align(Alignment.TopCenter).padding(padding).padding(top = OnvoSpacing.sm)) {
                 scope.launch {
@@ -132,6 +162,61 @@ internal fun InboxScreen(
 
 /** A readable column in the middle of a tablet. */
 internal fun Modifier.column(): Modifier = widthIn(max = OnvoSize.readable).fillMaxWidth()
+
+private fun LazyListScope.feedbackContent(
+    state: InboxState,
+    onIntent: (InboxIntent) -> Unit,
+) {
+    if (state.isLoadingFeedback) {
+        item("feedback-loading") {
+            Box(Modifier.column().padding(OnvoSpacing.xl), contentAlignment = Alignment.Center) {
+                me.onvo.design.controls.Spinner()
+            }
+        }
+        return
+    }
+    if (state.feedbackMessages.isEmpty()) {
+        item("feedback-empty") {
+            EmptyState(
+                art = EmptyArt.Inbox,
+                title = tr("inbox.list.noMatches"),
+                modifier = Modifier.padding(top = OnvoSpacing.xl),
+            )
+        }
+        return
+    }
+    items(state.feedbackMessages, key = { "fb-${it.id}" }, contentType = { "feedback" }) { message ->
+        FeedbackMessageRow(
+            message = message,
+            onClick = { message.author?.let { onIntent(InboxIntent.Write(it)) } },
+            modifier = Modifier.column().padding(horizontal = OnvoSpacing.page, vertical = OnvoSpacing.sm),
+        )
+    }
+}
+
+@Composable
+private fun FeedbackMessageRow(
+    message: ChatMessage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.pressable(enabled = message.author != null, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+        verticalAlignment = Alignment.Top,
+    ) {
+        message.author?.let { AuthorAvatar(it, size = 40.dp) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                message.author?.let { AuthorName(it, Modifier.weight(1f, fill = false)) }
+                RelativeTimeText(message.createdAt, color = OnvoTheme.colors.textTertiary)
+            }
+            message.body?.let {
+                Text(it, style = OnvoTheme.type.body, color = OnvoTheme.colors.text)
+            }
+        }
+    }
+}
 
 private fun LazyListScope.content(
     state: InboxState,

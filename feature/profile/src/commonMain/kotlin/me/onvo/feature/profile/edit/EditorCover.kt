@@ -175,7 +175,7 @@ private fun Band(
                 // The button on it says the same.
                 .clearAndSetSemantics {},
         ) {
-            val pinned = (state.games as? Games.Loaded)?.let { it.pinned ?: it.all.firstOrNull() }?.takeIf { it.images.isNotEmpty() }
+            val pinned = (state.games as? Games.Loaded)?.pinned?.takeIf { it.images.isNotEmpty() }
             val art = Modifier.fillMaxSize()
             when {
                 draft.header == ProfileHeader.None -> Box(art.background(OnvoTheme.colors.fill))
@@ -294,7 +294,6 @@ private fun GameChoice(
         is Games.Loaded ->
             when (games.all.size) {
                 0 -> Hint(tr("editProfile.cover.noGames"))
-                1 -> Unit
                 else -> {
                     Hint(tr("editProfile.cover.pick"))
                     Row(

@@ -173,11 +173,33 @@ internal class AccountSession(
         val notice = _notice.value?.takeIf { it.id == id } ?: return
         dismissed.update { it.add(id) }
         _notice.compareAndSet(notice, null)
+        if (_state.value !is SessionState.Member) {
+            val seen = guestSeenIds() + id
+            settings.putString(GUEST_SEEN_WEBVIEWS, seen.joinToString(","))
+            return
+        }
         scope.launch {
             val route = if (notice is ServerNotice.WebPage) "webviews" else "dialogs"
             api.send(ApiRequest(HttpMethod.Post, "$route/$id/seen", isRepeatable = true))
         }
     }
+
+    override suspend fun checkGuestNotice() {
+        if (_state.value is SessionState.Member || _notice.value != null) return
+        val done = guestSeenIds()
+        val query = if (done.isEmpty()) emptyArray() else arrayOf("done" to done.joinToString(","))
+        val result = api.get("webviews/next", *query, auth = Auth.None) { it.row("web_modal")?.webPage() }
+        val page = (result as? AppResult.Success)?.value ?: return
+        if (page.id !in dismissed.value && page.id !in done && _state.value !is SessionState.Member) {
+            _notice.compareAndSet(null, page)
+        }
+    }
+
+    private fun guestSeenIds(): List<String> = settings
+        .getString(GUEST_SEEN_WEBVIEWS)
+        ?.split(',')
+        ?.filter(String::isNotBlank)
+        .orEmpty()
 
     // The badges
 
@@ -210,6 +232,7 @@ internal class AccountSession(
         val FIRST_ANSWER = 4.seconds
         const val GUEST = "looksAround"
         const val GUEST_AVATAR = "guestAvatarUrl"
+        const val GUEST_SEEN_WEBVIEWS = "guestSeenWebviews"
         val statusRequest = ApiRequest.get("auth/status", cached = true)
     }
 }

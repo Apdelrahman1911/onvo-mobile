@@ -136,6 +136,44 @@ sealed interface Sheet {
         val owner: String? = null,
         val panel: AppLink.StoryPanel? = null,
     ) : Sheet
+
+    /** Streamlined Remix sheet opened from Build or Game detail. */
+    @Serializable
+    data class Remix(
+        val gameId: String,
+    ) : Sheet
+
+    /** Gift ONVO Plus to a friend (`GET subscriptions/gifts/offer/{account}`). */
+    @Serializable
+    data class Gift(
+        val userId: String,
+        val username: String,
+        val displayName: String? = null,
+        val avatarUrl: String? = null,
+    ) : Sheet
+
+    /** Celebration sheet shown when a user receives a Plus gift. */
+    @Serializable
+    data class GiftArrival(
+        val order: String,
+    ) : Sheet
+
+    /** Pin a game on the creator's profile with an optional note (up to 3 pinned games). */
+    @Serializable
+    data class PinGame(
+        val gameId: String,
+    ) : Sheet
+
+    /** Send private feedback to a game's creator. */
+    @Serializable
+    data class Feedback(
+        val gameId: String,
+        val gameTitle: String,
+    ) : Sheet
+
+    /** Help for users who forgot their email/username/provider during sign-in. */
+    @Serializable
+    data object SignInHelp : Sheet
 }
 
 /** What a guest wanted to do. The sign-in sheet says why an account helps with exactly that. */
@@ -162,7 +200,7 @@ enum class SignInReason {
 
 /** What led to the plans, so that they open with the right plan and benefit. */
 @Serializable
-enum class MembershipTopic { Rooms, Voice, Messages, Builder, Badge, Profile, Links }
+enum class MembershipTopic { Rooms, Voice, Messages, Builder, Remix, Badge, Profile, Links, Themes, Crew }
 
 /** Games and their replies have an endpoint of their own. */
 @Serializable

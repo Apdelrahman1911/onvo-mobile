@@ -83,6 +83,7 @@ class QuestionsRepositoryTest {
         val posts = FakePosts()
         var inbox = listOf(9 to "k1", 7 to null, 5 to "k1")
         var archive = listOf(6 to "k2")
+        var senderBlocked = false
         var refusal: Pair<Int, String>? = null
         var isOffline = false
 
@@ -108,6 +109,7 @@ class QuestionsRepositoryTest {
             if (request.method.value != "GET") {
                 refusal?.let { (status, code) -> return json(TestServer.refusal(code), status) }
                 if (losesAnswer) throw IOException("Lost")
+                if (path == "mutes") senderBlocked = """"action":"mute"""" in request.text()
                 return json("""{"data":{"id":1,"post_id":"70","reply_id":"71"}}""")
             }
             val rows =
@@ -133,6 +135,7 @@ class QuestionsRepositoryTest {
         ) = listOfNotNull(
             """"id":"$id","body":"q$id","is_anonymous":true,"created_at":"2026-12-24T12:00:0${id}Z"""",
             key?.let { """"sender_vuse":"$it"""" },
+            if (senderBlocked && key?.startsWith("k1") == true) """"sender_muted":true""" else null,
             more,
         ).joinToString(",", "{", "}")
 
@@ -219,6 +222,18 @@ class QuestionsRepositoryTest {
     }
 
     @Test
+    fun theRecipientLabelIsSeparateFromTheBlockKey() {
+        val question =
+            Recording
+                .row(
+                    """{"id":"7","created_at":"2026-12-24T12:00:00Z","is_anonymous":true,"sender_vuse":"secret","sender_label":"#abcdef"}""",
+                ).question()
+        assertEquals("#abcdef", question.inboxLabel)
+        assertEquals("secret", question.senderKey)
+        assertTrue(question.canBlockSender)
+    }
+
+    @Test
     fun requestsAreTheRecordedOnes() = test {
         suspend fun same(
             name: String,
@@ -288,10 +303,14 @@ class QuestionsRepositoryTest {
 
     @Test
     fun blockingASenderShowsOnAllTheirQuestions() = test {
+        inbox = listOf(9 to "k1-9", 7 to null, 5 to "k1-5")
+        archive = listOf(6 to "k1-6")
         open(questions.received)
+        open(questions.archived)
         run { questions.setSenderBlocked("9", true) }
-        assertEquals("""POST mutes {"target_vuse":"k1","action":"mute"}""", requests.last())
+        assertTrue("""POST mutes {"target_vuse":"k1-9","action":"mute"}""" in requests)
         assertEquals(listOf(true, false, true), questions.received.items.map { it.isSenderBlocked })
+        assertTrue(questions.archived.items.single().isSenderBlocked)
         refusal = 500 to "x"
         run { questions.setSenderBlocked("9", false) }
         assertEquals(listOf(true, false, true), questions.received.items.map { it.isSenderBlocked })

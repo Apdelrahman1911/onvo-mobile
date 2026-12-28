@@ -2,6 +2,7 @@ package me.onvo.play.room
 
 import me.onvo.play.contract.ReleaseNotice
 import me.onvo.play.contract.RoomChatMessage
+import me.onvo.play.contract.RoomChatReaction
 import me.onvo.play.contract.RoomChatTarget
 import me.onvo.play.contract.RoomDataChange
 import me.onvo.play.contract.RoomEvent
@@ -43,6 +44,12 @@ internal sealed interface RoomFrame {
         val events: List<RoomEvent>,
     ) : RoomFrame
 
+    /** The room goes on with another game. Which one it is only the answer to the handoff says. */
+    class GameChanged(
+        val generation: Int?,
+        val keepsVoice: Boolean,
+    ) : RoomFrame
+
     /** A type from a newer server. */
     data object Unknown : RoomFrame
 
@@ -68,6 +75,8 @@ internal sealed interface RoomFrame {
             "signal" -> events(signal(frame))
             "event" -> events(event(frame))
             "chat" -> events(chat(frame)?.let(RoomEvent::Chat))
+            "reaction" -> events(reaction(frame)?.let(RoomEvent::Reaction))
+            "game_changed" -> GameChanged(frame.value("generation")?.int, frame.value("keepVoice")?.bool ?: false)
             "data" -> {
                 val collection = frame.string("collection") ?: return null
                 val key = frame.string("key") ?: return null
@@ -105,12 +114,21 @@ internal sealed interface RoomFrame {
             id = frame.string("id") ?: return null,
             from = frame.string("from") ?: return null,
             text = frame.string("text") ?: return null,
-            target =
-                when (frame.string("channel")) {
-                    "group" -> RoomChatTarget.Group
-                    "direct" -> RoomChatTarget.Direct(frame.string("to") ?: return null)
-                    else -> RoomChatTarget.Room
-                },
+            target = readers(frame) ?: return null,
+            reply = frame.string("reply"),
         )
+
+        private fun reaction(frame: JSONSlices): RoomChatReaction? = RoomChatReaction(
+            message = frame.string("message") ?: return null,
+            from = frame.string("from") ?: return null,
+            emoji = frame.string("emoji"),
+            target = readers(frame) ?: return null,
+        )
+
+        private fun readers(frame: JSONSlices): RoomChatTarget? = when (frame.string("channel")) {
+            "group" -> RoomChatTarget.Group
+            "direct" -> frame.string("to")?.let(RoomChatTarget::Direct)
+            else -> RoomChatTarget.Room
+        }
     }
 }

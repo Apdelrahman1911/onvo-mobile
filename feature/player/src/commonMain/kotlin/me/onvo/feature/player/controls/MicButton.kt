@@ -150,17 +150,13 @@ private fun Modifier.holdToTalk(
     }
 }
 
-/** The ring around a live microphone grows with the voice. */
+/** The aura around a live microphone grows with the voice. */
 @Composable
 internal fun LevelRing(modifier: Modifier = Modifier) {
     val source = LocalMicLevel.current
     val level by source.level.collectAsStateWithLifecycle()
     LaunchedEffect(source) { source.watch() }
-    val step = micLevelStep(level)
-    val isReduced = LocalReduceMotion.current
-    val width by animateFloatAsState(if (step == 0) 0f else 1f + 2f * (if (isReduced) 1 else step), tween(120))
-    val color = OnvoTheme.colors.action.copy(alpha = 0.46f)
-    Box(modifier.drawBehind { drawCircle(color, size.minDimension / 2 + width.dp.toPx()) })
+    VoiceAura(VoiceAuraSource.Level(level), modifier)
 }
 
 @Composable

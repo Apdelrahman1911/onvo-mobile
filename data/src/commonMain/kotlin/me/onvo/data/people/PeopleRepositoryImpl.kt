@@ -92,6 +92,9 @@ class PeopleRepositoryImpl(
 
     override fun following(userId: String): PageSource<Author> = people("users/follows/following", userId)
 
+    override fun affiliates(business: String): PageSource<Author> =
+        api.page({ ApiRequest.get("users/${business.trimStart('@')}/affiliates", "cursor" to it, "limit" to 30) }) { it.author() }
+
     private fun people(
         path: String,
         userId: String,

@@ -18,7 +18,15 @@ final class StoreKitBridge: NSObject, IosBillingHost {
     static let annualID = "me.onvo.ONVO.Annual"
     static let productIDs = [monthlyID, annualID]
 
+    static let giftIDs: [Int: String] = [
+        1: "me.onvo.ONVO.Gift.Plus.1",
+        3: "me.onvo.ONVO.Gift.Plus.3",
+        6: "me.onvo.ONVO.Gift.Plus.6",
+        12: "me.onvo.ONVO.Gift.Plus.12",
+    ]
+
     @MainActor private var storeProducts: [Product] = []
+    @MainActor private var giftStoreProducts: [String: Product] = [:]
     private var updatesTask: Task<Void, Never>?
 
     private override init() {
@@ -63,6 +71,56 @@ final class StoreKitBridge: NSObject, IosBillingHost {
         Task {
             await self.loadProductsInternal()
             callback.onComplete()
+        }
+    }
+
+    func loadGiftProducts(callback: any IosBillingVoidCallback) {
+        Task {
+            await self.loadGiftProductsInternal()
+            callback.onComplete()
+        }
+    }
+
+    func purchaseGift(
+        productId: String,
+        orderId: String,
+        callback: any IosBillingPurchaseCallback
+    ) {
+        Task {
+            if await MainActor.run(body: { self.giftStoreProducts[productId] == nil }) {
+                await self.loadGiftProductsInternal()
+            }
+            guard let product = await MainActor.run(body: { self.giftStoreProducts[productId] }) else {
+                callback.onFailed(message: "Gift product not available: \(productId)")
+                return
+            }
+            var options: Set<Product.PurchaseOption> = []
+            if let uuid = UUID(uuidString: orderId) {
+                options.insert(.appAccountToken(uuid))
+            }
+            do {
+                let result = try await product.purchase(options: options)
+                switch result {
+                case .success(let verification):
+                    guard case .verified(let transaction) = verification else {
+                        callback.onFailed(message: "Gift transaction verification failed")
+                        return
+                    }
+                    await transaction.finish()
+                    callback.onSuccess(
+                        productId: transaction.productID,
+                        jwsRepresentation: verification.jwsRepresentation
+                    )
+                case .pending:
+                    callback.onPending()
+                case .userCancelled:
+                    callback.onCancelled()
+                @unknown default:
+                    callback.onFailed(message: "Unknown gift purchase result")
+                }
+            } catch {
+                callback.onFailed(message: error.localizedDescription)
+            }
         }
     }
 
@@ -190,6 +248,34 @@ final class StoreKitBridge: NSObject, IosBillingHost {
         await refreshEntitlement()
     }
 
+    private func loadGiftProductsInternal() async {
+        do {
+            let loaded = try await Product.products(for: Array(Self.giftIDs.values))
+            var byId: [String: Product] = [:]
+            var mapped: [GiftBillingProduct] = []
+            for product in loaded {
+                byId[product.id] = product
+                if let months = Self.giftIDs.first(where: { $0.value == product.id })?.key {
+                    let micros = NSDecimalNumber(decimal: product.price * 1_000_000).int64Value
+                    mapped.append(
+                        GiftBillingProduct(
+                            months: Int32(months),
+                            productId: product.id,
+                            displayPrice: product.displayPrice,
+                            priceMicros: micros
+                        )
+                    )
+                }
+            }
+            await MainActor.run {
+                self.giftStoreProducts = byId
+                IosBillingBridge.shared.updateGiftProducts(products: mapped)
+            }
+        } catch {
+            // Keep existing list on transient StoreKit errors.
+        }
+    }
+
     private func reconcileInternal() async {
         for await result in Transaction.unfinished {
             guard case .verified(let transaction) = result,
@@ -203,6 +289,34 @@ final class StoreKitBridge: NSObject, IosBillingHost {
             _ = await verifyAndFinish(result)
         }
         await refreshEntitlement()
+    }
+
+    private func loadGiftProductsInternal() async {
+        do {
+            let loaded = try await Product.products(for: Array(Self.giftIDs.values))
+            var byId: [String: Product] = [:]
+            var mapped: [GiftBillingProduct] = []
+            for product in loaded {
+                byId[product.id] = product
+                if let months = Self.giftIDs.first(where: { $0.value == product.id })?.key {
+                    let micros = NSDecimalNumber(decimal: product.price * 1_000_000).int64Value
+                    mapped.append(
+                        GiftBillingProduct(
+                            months: Int32(months),
+                            productId: product.id,
+                            displayPrice: product.displayPrice,
+                            priceMicros: micros
+                        )
+                    )
+                }
+            }
+            await MainActor.run {
+                self.giftStoreProducts = byId
+                IosBillingBridge.shared.updateGiftProducts(products: mapped)
+            }
+        } catch {
+            // Keep existing list on transient StoreKit errors.
+        }
     }
 
     private func refreshEntitlement() async {

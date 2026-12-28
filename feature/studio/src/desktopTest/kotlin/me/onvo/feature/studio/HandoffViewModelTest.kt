@@ -12,13 +12,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import me.onvo.core.error.AppError
 import me.onvo.core.result.AppResult
 import me.onvo.domain.agents.AgentAccess
 import me.onvo.domain.agents.AgentConsent
 import me.onvo.domain.agents.AgentLink
 import me.onvo.domain.agents.AgentType
 import me.onvo.domain.build.AgentBriefing
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.feature.studio.handoff.Handoff
+import me.onvo.feature.studio.handoff.HandoffDesk
 import me.onvo.feature.studio.handoff.HandoffEffect
 import me.onvo.feature.studio.handoff.HandoffIntent
 import me.onvo.feature.studio.handoff.HandoffStage
@@ -33,7 +36,7 @@ internal class HandoffViewModelTest : ViewModelTest() {
         object : Clock {
             override fun now() = time
         }
-    private val link = AgentLink("a1", "https://agents.example/connect#ticket", now + 10.minutes)
+    private val link = AgentLink("a1", "https://agents.example/mcp/pair", "secret-ticket", now + 10.minutes)
     private val connected =
         AgentAccess(
             id = "a1",
@@ -57,13 +60,70 @@ internal class HandoffViewModelTest : ViewModelTest() {
         advanceUntilIdle()
         val copy = assertIs<HandoffEffect.Copy>(effects.single())
         assertEquals(AgentType.Claude, agents.linkedType)
-        assertTrue(link.url in copy.text && "A calm game" in copy.text)
+        assertTrue(link.pairEndpoint in copy.text && "A calm game" in copy.text)
+        assertTrue("\nsecret-ticket\n" in copy.text)
+        assertEquals(2, copy.text.split(link.ticket).size)
+        assertFalse("and stop" in copy.text)
         assertEquals(link.pendingUntil, copy.until)
         assertEquals("night_run", assertIs<AgentConsent.Custom>(agents.links.single().first).game)
         assertEquals(HandoffStage.Waiting, model.state.value.stage)
+        agents.link = AppResult.success(AgentLink("a2", link.pairEndpoint, "new-ticket", link.pendingUntil))
+        model.onIntent(HandoffIntent.Copy)
+        advanceUntilIdle()
+        val next = assertIs<HandoffEffect.Copy>(effects.last())
+        assertTrue("new-ticket" in next.text && link.ticket !in next.text)
+        assertFalse(model.canDeliver(copy))
+        assertTrue(model.canDeliver(next))
+        assertEquals(2, agents.links.size)
+        assertEquals(agents.links.first().first to link.id, agents.links.last())
+        assertEquals(AgentType.Claude, agents.linkedType)
+    }
+
+    @Test
+    fun `a consumed request refreshes instead of granting access again`() = runTest(dispatcher) {
+        agents.link = AppResult.success(link)
+        val model = model()
+        advanceUntilIdle()
+        val effects = collected(model.effects)
+        model.onIntent(HandoffIntent.Copy)
+        advanceUntilIdle()
+        agents.list = AppResult.success(listOf(connected))
+        agents.link = AppResult.failure(AppError.Network.Conflict())
+        model.onIntent(HandoffIntent.Share)
+        advanceUntilIdle()
+        assertEquals(HandoffStage.Connected, model.state.value.stage)
+        assertEquals(2, agents.links.size)
+        assertEquals(link.id, agents.links.last().second)
+        assertTrue(agents.revoked.isEmpty())
+        assertTrue(effects.none { it is HandoffEffect.Share })
+    }
+
+    @Test
+    fun `a new login cannot reuse a previous handoff`() = runTest(dispatcher) {
+        agents.link = AppResult.success(link)
+        val model = model()
+        advanceUntilIdle()
+        model.onIntent(HandoffIntent.Copy)
+        advanceUntilIdle()
+        SessionGeneration.advance()
         model.onIntent(HandoffIntent.Copy)
         advanceUntilIdle()
         assertEquals(1, agents.links.size)
+        assertNull(model.state.value.until)
+        assertTrue(
+            model.state.value.instructions
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `the next login cannot inherit the last private game briefing`() {
+        val desk = HandoffDesk()
+        val plan = Handoff(AgentBriefing("night_run", false, "A private plan"))
+        desk.put(plan)
+        assertEquals(plan, desk.handoff("night_run"))
+        SessionGeneration.advance()
+        assertEquals(AgentBriefing("night_run", true), desk.handoff("night_run").briefing)
     }
 
     @Test

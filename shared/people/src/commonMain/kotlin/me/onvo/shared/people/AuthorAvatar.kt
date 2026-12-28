@@ -12,11 +12,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import me.onvo.design.badges.BadgeAffiliation
 import me.onvo.design.badges.MemberName
 import me.onvo.design.media.Avatar
 import me.onvo.design.media.StoryRingState
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.people.Affiliation
 import me.onvo.domain.people.Author
 import me.onvo.domain.stories.StoryPerson
 import me.onvo.navigation.LocalNavigator
@@ -73,6 +75,7 @@ fun AuthorAvatar(
         modifier = modifier,
         size = size,
         isGuest = author.isGuest,
+        isBusiness = author.isBusiness,
         ring = state,
         isLive = isLive,
         fallbackUrl = author.avatarUrlLarge,
@@ -80,6 +83,9 @@ fun AuthorAvatar(
         onClick = open,
     )
 }
+
+/** Converts a domain [Affiliation] into the design-system badge logo model. */
+fun Affiliation.toBadge(): BadgeAffiliation = BadgeAffiliation(id = id, username = username, name = name, avatarUrl = avatarUrl)
 
 /** The name of a person with their seals. Anonymous people are "ONVO Guest" in the language of the app. */
 @Composable
@@ -97,6 +103,8 @@ fun AuthorName(
         membershipBadge = author.membershipBadge,
         creatorBadge = author.creatorBadge,
         badges = author.badges,
+        isBusiness = author.isBusiness,
+        affiliation = author.affiliation?.toBadge(),
         style = style,
         color = color,
         wraps = wraps,

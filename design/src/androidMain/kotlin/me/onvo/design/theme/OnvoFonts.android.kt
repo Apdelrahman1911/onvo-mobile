@@ -17,13 +17,17 @@ import androidx.compose.ui.text.font.FontLoadingStrategy
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import me.onvo.core.text.AppLocale
 import me.onvo.design.resources.Res
 
 @Composable
 internal actual fun rememberOnvoFamily(language: String): FontFamily {
+    if (!AppLocale.hasOnvoLetters(language) && !AppLocale.usesArabicFont(language)) {
+        return FontFamily.Default
+    }
     val assets = LocalContext.current.applicationContext.assets
-    // From Android 10 on one family serves both languages.
-    val leadsWithArabic = Build.VERSION.SDK_INT < 29 && language == "ar"
+    // From Android 10 on one family serves Latin + Arabic script; older Android leads with Arabic.
+    val leadsWithArabic = Build.VERSION.SDK_INT < 29 && AppLocale.usesArabicFont(language)
     return remember(assets, leadsWithArabic) { onvoFamily(leadsWithArabic) }
 }
 

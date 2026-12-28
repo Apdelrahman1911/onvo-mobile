@@ -139,6 +139,12 @@ interface BuildRepository {
         plan: GamePlan,
         picture: ByteArray? = null,
     )
+
+    /** Analytics for one game or all own games (`GET creator/analytics`). */
+    suspend fun report(
+        game: String? = null,
+        period: CreatorReport.Period = CreatorReport.Period.Week,
+    ): AppResult<CreatorReport, AppError> = AppResult.success(CreatorReport())
 }
 
 /** What the server wants to know about an encrypted archive before and after it was sent. */

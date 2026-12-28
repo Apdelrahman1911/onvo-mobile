@@ -42,6 +42,7 @@ import me.onvo.play.contract.RoomBenefits
 import me.onvo.play.contract.RoomCommand
 import me.onvo.play.contract.RoomJoinOptions
 import me.onvo.play.contract.RoomListing
+import me.onvo.play.contract.RoomMove
 import me.onvo.play.contract.RoomOptions
 import me.onvo.play.contract.RoomPerson
 import me.onvo.play.contract.RoomSnapshot
@@ -139,12 +140,12 @@ class PlaySession(
     private val roster = RoomPeople(scope) { room -> run.current().service.people(room) }
     private val releases = ReleaseWatcher(scope, parts.catalog::releases, parts.time)
     val chat =
-        RoomChatModel(deliver = {
-            text,
-            target,
-            ->
-            run.current().session.chat(text, target)
-        }, now = parts.time.now, wait = parts.time.sleep)
+        RoomChatModel(
+            deliver = { text, target, reply -> run.current().session.chat(text, target, reply) },
+            sendReaction = { messageId, emoji -> run.current().session.react(messageId, emoji) },
+            now = parts.time.now,
+            wait = parts.time.sleep,
+        )
     val voice =
         VoiceModel(parts.transport(scope), scope, VoiceVolumes(parts.preferences)) {
             run.current().session.voiceAccess()
@@ -183,6 +184,12 @@ class PlaySession(
 
     /** Worth a notification while the app is in the background. */
     var onNews: (RoomNews) -> Unit = {}
+
+    /** The host switched the room to another game; the center opens the new game and hands over the link. */
+    var onGameMoved: (RoomMove) -> Unit = {}
+
+    /** A room link carried over from a game switch, waiting for the new page to start. */
+    private var movedLink: me.onvo.play.contract.RoomLink? = null
 
     /** The way into a room that waits for the game to run. */
     private var pendingEntry: Way? = null
@@ -390,6 +397,7 @@ class PlaySession(
                 val from = event.message.from
                 chat.receive(event.message, isMine = from == room?.selfID, senderName = name(from))
             }
+            is SessionEvent.Reaction -> chat.receiveReaction(event.reaction)
             is SessionEvent.Release -> releases.receive(event.notice)
             is SessionEvent.Positions -> voice.move(event.seats)
             is SessionEvent.Panel -> gameAsked(event.request)
@@ -405,6 +413,11 @@ class PlaySession(
             runChanged()
             recordPlay()
             loadMe()
+        }
+        movedLink?.let { link ->
+            movedLink = null
+            scope.launch { run.engine?.session?.take(link) }
+            return
         }
         pendingEntry?.let {
             pendingEntry = null
@@ -450,6 +463,27 @@ class PlaySession(
     }
 
     private fun left(reason: String?) {
+        if (reason == "game_changed") {
+            val last = room
+            val engine = run.engine
+            if (last != null && engine != null) {
+                voice.leaveGame(keepsCall = last.keepsVoice)
+                scope.launch {
+                    val move =
+                        try {
+                            engine.session.followRoom()
+                        } catch (_: PlayError) {
+                            null
+                        }
+                    if (move != null) {
+                        onGameMoved(move)
+                    } else {
+                        left(reason = "closed")
+                    }
+                }
+                return
+            }
+        }
         // `leaveRoomNow` may have been here before the event.
         val last = room?.name
         if (last == null && reason == null) return
@@ -615,6 +649,27 @@ class PlaySession(
                 return
             }
         if (run.engine === engine) status.holdOwnRoom(info)
+    }
+
+    /** Carries a room link over from a previous game after a room switch. */
+    fun take(link: me.onvo.play.contract.RoomLink) {
+        val session = run.engine?.session
+        if (run.phase == PlayPhase.Running && session != null) {
+            scope.launch { session.take(link) }
+        } else {
+            movedLink = link
+        }
+    }
+
+    /** Switches the whole room to another game. Host only. */
+    suspend fun switchGame(to: Game) {
+        try {
+            run.current().session.switchGame(to.id)
+        } catch (error: PlayError) {
+            complain(PlayerWords.errorText(error, inRoom = room != null))
+            parts.haptics.error()
+            throw error
+        }
     }
 
     /**

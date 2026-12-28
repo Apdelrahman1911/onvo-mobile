@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
+import me.onvo.core.error.isNotFound
 import me.onvo.core.paging.PagedPhase
 import me.onvo.core.result.AppResult
 import me.onvo.core.result.EmptyResult
@@ -283,7 +284,17 @@ internal class NotificationsViewModel(
 
     private fun open(notice: AppNotification) {
         markRead(notice)
-        notice.target(around.session.me?.username)?.let { send(NotificationsEffect.Go(it)) }
+        val target = notice.target(around.session.me?.username) ?: return
+        if (target !is NoticeTarget.Gift) {
+            send(NotificationsEffect.Go(target))
+            return
+        }
+        member?.launch {
+            when (val result = notices.openGift(target.receipt.order)) {
+                is AppResult.Success -> send(NotificationsEffect.Go(target))
+                is AppResult.Failure -> say(if (result.error.isNotFound) AlertMessage.GiftGone else AlertMessage.Failed)
+            }
+        }
     }
 
     private fun markRead(notice: AppNotification) {

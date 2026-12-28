@@ -56,6 +56,8 @@ import me.onvo.domain.build.Project
 import me.onvo.domain.build.ProjectBoardState
 import me.onvo.feature.projects.StudioText
 import me.onvo.navigation.AppLink.ProjectFilter
+import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.Route
 
 /** "My games": everything a creator is working on. The last game is large, the others are rows. */
 @Composable
@@ -191,9 +193,16 @@ private fun WaysToStart(
     onIntent: (ProjectsIntent) -> Unit,
     showsNew: Boolean,
 ) {
+    val navigator = LocalNavigator.current
     GroupedSection(Modifier.padding(top = OnvoSpacing.sm)) {
         if (showsNew) {
             ActionRow(tr("studio.list.new"), { onIntent(ProjectsIntent.NewGame) }, icon = OnvoIcon.Plus, accessory = RowAccessory.Chevron)
+            ActionRow(
+                tr("studio.tab.analytics"),
+                { navigator.open(Route.Analytics(null)) },
+                icon = OnvoIcon.Chart,
+                accessory = RowAccessory.Chevron,
+            )
         }
         ActionRow(
             tr("studio.list.builder.title"),

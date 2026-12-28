@@ -17,6 +17,7 @@ import me.onvo.domain.play.PlayCenter
 import me.onvo.domain.session.SessionScopedCache
 import me.onvo.domain.session.SessionState
 import me.onvo.domain.session.SessionStore
+import me.onvo.feature.projects.analytics.AnalyticsRoot
 import me.onvo.feature.projects.list.ProjectsSection
 import me.onvo.feature.projects.list.ProjectsViewModel
 import me.onvo.feature.projects.project.ProjectModels
@@ -41,6 +42,7 @@ object ProjectsFeature : Feature {
 
     override fun EntryProviderScope<Route>.screens() {
         entry<Route.Project> { ProjectRoot(it) }
+        entry<Route.Analytics> { AnalyticsRoot(it.gameId) }
     }
 }
 

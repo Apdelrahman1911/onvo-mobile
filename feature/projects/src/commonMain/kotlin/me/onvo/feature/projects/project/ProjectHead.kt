@@ -125,7 +125,7 @@ internal fun ProjectTitle(
         Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
             ProjectStatusMark(project.status)
             Text(StudioText.title(project), Modifier.semantics { heading() }, style = type.largeTitle, color = colors.text)
-            val isPrivate = project.latest > 0 && project.live != project.latest && project.link?.version != project.latest
+            val isPrivate = project.latest > 0 && project.playId(project.latest) == null
             Text(
                 StudioText.joined(
                     StudioText.players(project.listing),
@@ -136,7 +136,7 @@ internal fun ProjectTitle(
             )
         }
         if (step == Project.NextStep.AddBuild) Text(tr("studio.next.addBuild.body"), style = type.callout, color = colors.text)
-        val isAlwaysPossible = step == Project.NextStep.Share || step == Project.NextStep.FixReview || step == Project.NextStep.UpdateStore
+        val isAlwaysPossible = step == Project.NextStep.Share || step == Project.NextStep.UpdateStore
         val next = @Composable { place: Modifier ->
             OnvoButton(
                 tr(stepTitle(step, state.model)),
@@ -245,7 +245,6 @@ private fun stepTitle(
     model: ProjectModelState,
 ): String = when (step) {
     Project.NextStep.AddBuild -> "studio.upload.intro"
-    Project.NextStep.FixReview -> "studio.next.fixReview"
     Project.NextStep.CreateLink, Project.NextStep.UpdateLink -> linkTitle(model)
     Project.NextStep.UpdateStore -> "studio.next.updateStore"
     Project.NextStep.Share -> "studio.next.share"
@@ -253,7 +252,6 @@ private fun stepTitle(
 
 private fun stepIcon(step: Project.NextStep): OnvoIcon = when (step) {
     Project.NextStep.AddBuild -> OnvoIcon.Upload
-    Project.NextStep.FixReview -> OnvoIcon.Pencil
     Project.NextStep.CreateLink, Project.NextStep.UpdateLink -> OnvoIcon.Link
     Project.NextStep.UpdateStore -> OnvoIcon.Store
     Project.NextStep.Share -> OnvoIcon.Share

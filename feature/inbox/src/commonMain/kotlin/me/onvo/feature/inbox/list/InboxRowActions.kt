@@ -115,6 +115,7 @@ class InboxRowActions(
             is InboxConfirmation.Unsend -> attempt({ send(InboxRowEffect.Unsent) }) { questions.unsend(confirmed.question.id) }
             is InboxConfirmation.Leave -> attempt { groups.leave(confirmed.group.groupId) }
             is InboxConfirmation.Block -> block(confirmed.person)
+            is InboxConfirmation.DeleteDirect -> attempt { chats.deleteDirect(confirmed.person.id) }
         }
     }
 

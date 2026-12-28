@@ -75,6 +75,8 @@ class DiGraphTest {
         val koin = app.koin
         assertTrue(koin.get<me.onvo.platform.media.MediaFiles>() === me.onvo.platform.media.PlatformMedia.files)
         assertTrue(koin.get<me.onvo.platform.media.MediaExporter>() === me.onvo.platform.media.PlatformMedia.exporter)
+        assertTrue(koin.getOrNull<me.onvo.domain.crew.CrewRepository>() != null, "CrewRepository is bound")
+        assertTrue(koin.getOrNull<me.onvo.domain.membership.GiftsRepository>() != null, "GiftsRepository is bound")
     }
 }
 

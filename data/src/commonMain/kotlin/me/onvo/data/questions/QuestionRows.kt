@@ -24,6 +24,7 @@ internal fun JsonRow.question(): Question = Question(
     media = postMedia(),
     about = about(),
     senderKey = text("sender_vuse"),
+    senderLabel = text("sender_label"),
     isSenderBlocked = flag("sender_muted", or = false),
     hint =
         row("sender_hint")?.let { hint ->

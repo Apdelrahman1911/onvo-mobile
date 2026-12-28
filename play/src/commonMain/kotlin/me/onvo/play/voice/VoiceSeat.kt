@@ -8,6 +8,10 @@ internal data class VoiceSeat(
     /** New in every room, so it also tells two rooms apart. */
     val id: String,
     val room: String,
+    /** Counts the games of the room. */
+    val generation: Int = 0,
+    /** The media room, where the service names it. */
+    val instance: String? = null,
     val revision: Int,
     val channel: Channel,
     /** The room socket is up. Voice needs it: only the room can take rights away in time. */
@@ -24,6 +28,20 @@ internal data class VoiceSeat(
 
     fun isSame(other: VoiceSeat) = id == other.id && room == other.room
 
+    /** The same call still serves this seat. */
+    fun hasSameMedia(other: VoiceSeat) =
+        isSame(other) && generation == other.generation && instance == other.instance && revision == other.revision
+
+    /** The next game of the room, with nothing else changed about who hears whom. */
+    fun continues(other: VoiceSeat) =
+        isSame(other) &&
+            generation == other.generation + 1 &&
+            instance != null &&
+            instance == other.instance &&
+            revision == other.revision &&
+            channel == other.channel &&
+            maySpeak == other.maySpeak
+
     companion object {
         /** Null when the room has no voice for this seat. */
         fun of(snapshot: RoomSnapshot?): VoiceSeat? {
@@ -33,6 +51,8 @@ internal data class VoiceSeat(
             return VoiceSeat(
                 id = snapshot.selfID,
                 room = snapshot.id,
+                generation = snapshot.generation,
+                instance = snapshot.voiceInstance,
                 revision = snapshot.voiceRevision,
                 channel = if (isGroup) Channel.Group(snapshot.audience.scope) else Channel.Room,
                 isConnected = isConnected,

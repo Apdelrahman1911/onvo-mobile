@@ -113,6 +113,13 @@ private fun MoreButton(
             isOpen,
             { isOpen = false },
             buildList {
+                if (!state.isCreator && !state.isLink) {
+                    add(
+                        MenuEntry(tr("games.feedback.action"), OnvoIcon.Chat) {
+                            navigator.asMember(SignInReason.General) { navigator.present(Sheet.Feedback(game.id, game.title)) }
+                        },
+                    )
+                }
                 add(MenuEntry(tr(if (state.isLink) "games.report.creator" else "games.report.game"), OnvoIcon.Flag, onClick = report))
                 when {
                     // Without an account there is no list of blocked people.

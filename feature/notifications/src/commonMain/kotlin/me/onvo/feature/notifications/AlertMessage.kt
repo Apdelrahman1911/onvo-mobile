@@ -18,6 +18,8 @@ sealed interface AlertMessage {
 
     data object RequestGone : AlertMessage
 
+    data object GiftGone : AlertMessage
+
     data class Removed(
         val notice: AppNotification,
     ) : AlertMessage
@@ -41,6 +43,7 @@ internal fun ToastCenter.say(
     when (message) {
         is AlertMessage.Approved -> success(Strings.text("alerts.requests.approved", "name" to message.person.name))
         is AlertMessage.Declined -> info(Strings.text("alerts.requests.declined"), undo)
+        AlertMessage.GiftGone -> info(Strings.text("notif.unavailable"))
         AlertMessage.RequestGone -> info(Strings.text("alerts.requests.gone"))
         is AlertMessage.Removed -> info(Strings.text("notif.removed"), undo)
         AlertMessage.SourceMuted -> success(Strings.text("notif.mutedSource"))

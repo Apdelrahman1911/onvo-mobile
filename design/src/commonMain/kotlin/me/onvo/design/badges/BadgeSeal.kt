@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import me.onvo.design.media.Avatar
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoColors
 import me.onvo.design.theme.OnvoTheme
@@ -32,10 +33,24 @@ fun BadgeSeal(
     seal: Color? = null,
     glyph: Color? = null,
 ) {
+    val label = mark.title
+    val business = mark.business
+    if (business != null) {
+        Avatar(
+            url = business.avatarUrl,
+            name = business.name,
+            modifier = modifier.semantics {
+                contentDescription = label
+                role = Role.Image
+            },
+            size = size,
+            isBusiness = true,
+        )
+        return
+    }
     val colors = OnvoTheme.colors
     val sealColor = seal ?: mark.artwork.sealColor(colors)
     val glyphColor = glyph ?: mark.artwork.glyphColor(colors)
-    val label = mark.title
     Canvas(
         modifier.size(size).semantics {
             contentDescription = label
@@ -58,7 +73,7 @@ fun BadgeSeal(
 
 /** What the seal says, for TalkBack and for the explanation under a profile name. */
 val BadgeMark.title: String
-    @Composable get() = tr(meaning.key)
+    @Composable get() = tr(meaning.key, "name" to (business?.name ?: ""))
 
 /** The seals next to a name that is written elsewhere. [MemberName] draws both. */
 @Composable
@@ -69,10 +84,19 @@ fun AuthorBadges(
     badges: List<String>,
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
+    isBusiness: Boolean = false,
+    affiliation: BadgeAffiliation? = null,
 ) {
     val marks =
-        remember(isVerified, membershipBadge, creatorBadge, badges) {
-            BadgeMark.marks(membershipBadge, creatorBadge, badges, isVerified = isVerified)
+        remember(isVerified, membershipBadge, creatorBadge, badges, isBusiness, affiliation) {
+            BadgeMark.marks(
+                membership = membershipBadge,
+                creatorStyle = creatorBadge,
+                badges = badges,
+                isVerified = isVerified,
+                isBusiness = isBusiness,
+                affiliation = affiliation,
+            )
         }
     BadgeRow(marks, modifier, size)
 }
@@ -93,10 +117,12 @@ internal fun BadgeArtwork.sealColor(colors: OnvoColors): Color = when (this) {
     BadgeArtwork.Plus -> colors.verified
     BadgeArtwork.Creator, BadgeArtwork.Onvo, BadgeArtwork.Play -> colors.action
     BadgeArtwork.Arcade, BadgeArtwork.Crown -> if (colors.isDark) Color(0xFFFFD167) else Color(0xFFA05900)
+    BadgeArtwork.Business, BadgeArtwork.Crew -> if (colors.isDark) Color(0xFFFFC52E) else Color(0xFFD48A00)
 }
 
 internal fun BadgeArtwork.glyphColor(colors: OnvoColors): Color = when (this) {
     BadgeArtwork.Plus -> if (colors.isDark) Color(0xFF001C37) else Color.White
     BadgeArtwork.Creator, BadgeArtwork.Onvo, BadgeArtwork.Play -> colors.onAction
-    BadgeArtwork.Arcade, BadgeArtwork.Crown -> if (colors.isDark) Color(0xFF361E00) else Color.White
+    BadgeArtwork.Arcade, BadgeArtwork.Crown, BadgeArtwork.Business, BadgeArtwork.Crew ->
+        if (colors.isDark) Color(0xFF361E00) else Color.White
 }

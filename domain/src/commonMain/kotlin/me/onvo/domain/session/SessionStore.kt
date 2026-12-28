@@ -32,6 +32,7 @@ data class MemberPermissions(
     /** Has Plus or Creator now. */
     val isPlus: Boolean = false,
     val isEmailVerified: Boolean = false,
+    val profileSetupRequired: Boolean = false,
 )
 
 /** Why a login ended without a sign-out on this device. */
@@ -95,6 +96,9 @@ interface SessionStore {
     fun acknowledgeEnding()
 
     fun dismissNotice(id: String)
+
+    /** Asks the server for a guest web modal (`GET webviews/next`), skipping already seen IDs. */
+    suspend fun checkGuestNotice() = Unit
 
     /** Asks the server for the account and the numbers of the badges. */
     suspend fun refresh(): EmptyResult<AppError>

@@ -87,7 +87,7 @@ internal fun PageSection(
                 EditorKind.Artwork,
                 OnvoIcon.Image,
                 tr("studio.section.artwork.note"),
-                OnvoFormat.leftToRight("$pictures / ${GameLimits.images}"),
+                OnvoFormat.leftToRight("$pictures / ${project.galleryLimit ?: GameLimits.images}"),
             )
             row(EditorKind.Players, OnvoIcon.People, players)
             row(EditorKind.Display, OnvoIcon.PhoneDevice, tr("studio.display.layout.${form.layout.wire}"))

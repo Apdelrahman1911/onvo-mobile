@@ -2,6 +2,7 @@ package me.onvo.data.people
 
 import kotlinx.collections.immutable.toImmutableList
 import me.onvo.data.api.JsonRow
+import me.onvo.domain.people.Affiliation
 import me.onvo.domain.people.Author
 import me.onvo.domain.people.FollowState
 import me.onvo.domain.people.LinkType
@@ -9,6 +10,14 @@ import me.onvo.domain.people.Profile
 import me.onvo.domain.people.ProfileHeader
 import me.onvo.domain.people.ProfileLink
 import me.onvo.domain.people.ProfileSkin
+
+/** The business that somebody belongs to. */
+fun JsonRow.affiliation(): Affiliation = Affiliation(
+    id = id("id") ?: missing("id"),
+    username = string("username").orEmpty(),
+    displayName = text("display_name"),
+    avatarUrl = text("avatar_url"),
+)
 
 /** A person as every list, post, comment and message carries them. */
 fun JsonRow.author(): Author = Author(
@@ -23,6 +32,8 @@ fun JsonRow.author(): Author = Author(
     membershipBadge = text("membership_badge"),
     creatorBadge = text("creator_badge"),
     badges = texts("badges").toImmutableList(),
+    isBusiness = text("account_type") == "business",
+    affiliation = row("affiliation")?.let { try { it.affiliation() } catch (_: IllegalArgumentException) { null } },
     isFollowing = flag("is_following"),
     followRequested = flag("follow_requested"),
     isPrivate = flag("is_private"),
@@ -40,6 +51,7 @@ fun JsonRow.profile(): Profile {
         author = author().with(follow),
         status = enum<Profile.Status>("status") ?: Profile.Status.Active,
         givenName = text("given_name"),
+        gender = text("gender")?.takeIf { it == "male" || it == "female" },
         country = text("country"),
         tagline = text("tagline"),
         plusActive = flag("plus_active", or = false),

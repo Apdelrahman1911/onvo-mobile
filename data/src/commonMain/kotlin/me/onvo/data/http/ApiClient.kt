@@ -18,6 +18,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.utils.unwrapCancellationException
 import io.ktor.http.ContentType
@@ -73,6 +74,7 @@ object StorageKeys {
     /** The token of a guest. Signing in or out leaves it: whoever comes back as a guest is the same guest. */
     const val GUEST_TOKEN = "guestToken"
     const val GUEST_VUSE = "guestVuse"
+    const val GUEST_PASS = "play.guest"
 
     /**
      * LEGACY (v2) — kept so not-yet-migrated code still compiles. No longer written or read by the
@@ -151,6 +153,9 @@ private fun authPlugin(
     }
 }
 
+/** Presents the device's guest pass to the token endpoint only. The app also uses it for rooms. */
+typealias GuestGrant = suspend (send: suspend (cookie: String?) -> HttpResponse) -> HttpResponse
+
 class ApiClientFactory(
     private val engineFactory: HttpClientEngineFactory<*>,
     private val baseUrlProvider: BaseUrlProvider,
@@ -177,6 +182,7 @@ class ApiClientFactory(
     private val signals: SessionSignals = SessionSignals(),
     /** Says which app and device this is. */
     private val identity: ClientIdentity = ClientIdentity(),
+    private val guestGrant: GuestGrant = { send -> send(null) },
 ) {
     /** Single-flight guard so concurrent 401s trigger at most one refresh round-trip. */
     private val refreshMutex = Mutex()
@@ -186,8 +192,7 @@ class ApiClientFactory(
     fun create(): HttpClient {
         val apiRoot = baseUrlProvider.get().apiBaseUrl
 
-        // Plugin-free client used ONLY for `POST /v3/auth/refresh` so the refresh call never
-        // recurses through authPlugin / the HttpSend refresh interceptor below.
+        // Token grants and refreshes must never recurse through the auth interceptor below.
         val refreshClient =
             HttpClient(engineFactory) {
                 expectSuccess = false
@@ -209,7 +214,7 @@ class ApiClientFactory(
                         }
                     // The refresh request/response carry tokens — never log bodies, redact bearer.
                     level = if (isDebug) LogLevel.HEADERS else LogLevel.NONE
-                    sanitizeHeader { name -> name in secretHeaders }
+                    sanitizeHeader { name -> secretHeaders.any { name.equals(it, ignoreCase = true) } }
                 }
             }
 
@@ -245,7 +250,7 @@ class ApiClientFactory(
                     }
                 level = if (isDebug) LogLevel.HEADERS else LogLevel.NONE
                 // Redact the bearer token so the access JWT never lands in logs.
-                sanitizeHeader { name -> name in secretHeaders }
+                sanitizeHeader { name -> secretHeaders.any { name.equals(it, ignoreCase = true) } }
             }
 
             install(authPlugin(secureStorage, apiRoot))
@@ -347,9 +352,12 @@ class ApiClientFactory(
         guestAskedAt = now
         try {
             val response =
-                client.post {
-                    url(apiRoot + "v3/auth/token")
-                    contentType(ContentType.Application.Json)
+                guestGrant { cookie ->
+                    client.post {
+                        url(apiRoot + "v3/auth/token")
+                        contentType(ContentType.Application.Json)
+                        if (cookie != null) header(HttpHeaders.Cookie, cookie)
+                    }
                 }
             val guest = if (response.status.isSuccess()) response.body<GuestEnvelope>().data else null
             val token = guest?.token?.takeIf { it.isNotEmpty() } ?: return@withLock null

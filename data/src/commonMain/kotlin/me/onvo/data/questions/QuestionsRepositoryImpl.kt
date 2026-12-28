@@ -180,10 +180,16 @@ class QuestionsRepositoryImpl(
                     body = jsonBody("target_vuse" to key, "action" to if (blocked) "mute" else "unmute"),
                     isRepeatable = true,
                 ),
-            ).onFailure { lists.showBlocked(key, !blocked) }
+            ).onFailure { lists.showBlocked(key, question.isSenderBlocked) }
+            .onSuccess {
+                // Only the server can group message-specific handles by sender.
+                // The short label is for display, never for a blocking decision.
+                if (lists.received.items.isNotEmpty()) lists.received.refresh()
+                if (lists.archived.items.isNotEmpty()) lists.archived.refresh()
+            }
     }
 
-    /** One sender can have asked several questions. */
+    /** Optimistically update the question while the block request is in flight. */
     private fun Lists.showBlocked(
         key: String,
         isBlocked: Boolean,

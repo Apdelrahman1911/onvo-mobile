@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -13,11 +14,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
 import me.onvo.core.error.AppError
 import me.onvo.core.result.AppResult
 import me.onvo.core.result.getOrNull
+import me.onvo.data.api.ApiJson
+import me.onvo.data.api.JsonRow
 import me.onvo.data.media.UploadsRepositoryImpl
 import me.onvo.data.posts.PostNews
+import me.onvo.data.session.accountStatus
 import me.onvo.data.social.Answer
 import me.onvo.data.social.FakeServer
 import me.onvo.domain.people.Author
@@ -52,6 +57,19 @@ class PeopleTest {
     private val open = Author("5", "open")
     private val private = Author("61", "theo", isPrivate = true)
     private val following = """{"data":{"following":true,"requested":false}}"""
+
+    @Test
+    fun profileSetupAndPublicDetails() {
+        fun read(json: String) = JsonRow(ApiJson.parseToJsonElement(json).jsonObject)
+        val status = read("""{"user":{"id":"7","profile_setup_required":true}}""").accountStatus()
+        assertTrue(checkNotNull(status).permissions.profileSetupRequired)
+        val profile = read("""{"id":"7","country":"JO","gender":"female"}""").profile()
+        assertEquals("JO", profile.country)
+        assertEquals("female", profile.gender)
+        val privateProfile = read("""{"id":"7","country":null,"gender":null}""").profile()
+        assertNull(privateProfile.country)
+        assertNull(privateProfile.gender)
+    }
 
     @Test
     fun readsRecordedProfiles() = runTest {

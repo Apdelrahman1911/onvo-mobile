@@ -308,8 +308,8 @@
     "ar": "مجهول"
   },
   "rooms.preview.anonymous.note": {
-    "en": "Your profile stays hidden. Players can see your country.",
-    "ar": "يبقى حسابك مخفيًا. يمكن للاعبين رؤية بلدك."
+    "en": "Your profile and gender stay hidden. Your country follows your privacy settings.",
+    "ar": "لن يظهر ملفك الشخصي أو جنسك، وتظهر دولتك وفقًا لإعدادات الخصوصية."
   },
   "rooms.preview.guest": {
     "en": "Joining as a guest",
@@ -452,8 +452,8 @@
     "ar": "الاستضافة كمجهول"
   },
   "rooms.setup.anonymous.hint": {
-    "en": "Your profile stays hidden and you keep host controls. Players can see your country.",
-    "ar": "يبقى حسابك مخفيًا وتحتفظ بإدارة الغرفة. يمكن للاعبين رؤية بلدك."
+    "en": "You keep host controls. Your profile and gender stay hidden. Your country follows your privacy settings.",
+    "ar": "تحتفظ بإدارة الغرفة. لن يظهر ملفك الشخصي أو جنسك، وتظهر دولتك وفقًا لإعدادات الخصوصية."
   },
   "rooms.setup.guests": {
     "en": "Allow guests",

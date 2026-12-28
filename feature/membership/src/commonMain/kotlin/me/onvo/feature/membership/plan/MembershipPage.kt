@@ -171,27 +171,14 @@ private fun Plans(
     onIntent: (MembershipIntent) -> Unit,
     isRaised: Boolean,
 ) {
-    val colors = OnvoTheme.colors
     val shown = state.effectiveShown
     val isCreator = shown == Membership.Creator
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg)) {
-        PlanSeal(shown.seal, Modifier.padding(top = OnvoSpacing.lg), tilt = { if (isCreator) -10f else 10f })
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                tr(state.headingKey),
-                Modifier.semantics { heading() },
-                style = OnvoTheme.type.largeTitle,
-                color = colors.text,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                tr(if (isCreator) "membership.android.purposeCreator" else "membership.purpose.plus"),
-                style = OnvoTheme.type.callout,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
+    PlanHero(
+        art = shown.seal,
+        title = tr(state.headingKey),
+        text = tr(if (isCreator) "membership.android.purposeCreator" else "membership.purpose.plus"),
+        person = state.me,
+    )
     if (state.showsCreatorTab) {
         SegmentedPills(
             selection = shown,

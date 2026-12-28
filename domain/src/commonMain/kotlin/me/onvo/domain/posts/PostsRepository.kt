@@ -23,6 +23,9 @@ interface PostsRepository {
     /** People the viewer follows, newest first. */
     fun following(): PageSource<Post>
 
+    /** Public posts that share a game or room, newest first (`GET posts?media_type=game`). */
+    fun games(): PageSource<Post> = latest()
+
     /** Every public post, newest first. Guests can read it. */
     fun latest(category: Category? = null): PageSource<Post>
 

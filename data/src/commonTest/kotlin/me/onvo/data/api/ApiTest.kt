@@ -256,6 +256,31 @@ class ApiTest {
     }
 
     @Test
+    fun onlyTheGuestGrantReceivesTheRoomPass() = runTest {
+        val pass = "onvo_play_guest=same-device"
+        val renewed = "onvo_play_guest=next-device; Path=/v3; Secure; HttpOnly"
+        val guest = TestServer.token("anon")
+        val server =
+            server { request ->
+                if (request.url.encodedPath == "/v3/auth/token") {
+                    json("""{"data":{"token":"$guest"}}""", 200, HttpHeaders.SetCookie to renewed)
+                } else {
+                    json(one)
+                }
+            }
+        var saved: String? = null
+        server.guestGrant = { send ->
+            send(pass).also { saved = it.headers[HttpHeaders.SetCookie] }
+        }
+        server.api.get("questions", auth = Auth.AnonOrUser) { it }
+        server.api.get("feed", auth = Auth.None) { it }
+        assertEquals(renewed, saved)
+        assertEquals(listOf(pass, null, null), server.requests.map { it.headers[HttpHeaders.Cookie] })
+        assertEquals(guest, server.requests[1].bearer)
+        assertTrue(server.logs.none { it.contains("onvo_play_guest=") })
+    }
+
+    @Test
     fun aServerWithoutGuestTokensIsNotAskedAgainAtOnce() = runTest {
         val server = server { if (it.url.encodedPath == "/v3/auth/token") json("", 503) else json(one) }
         repeat(3) { server.api.get("a", auth = Auth.AnonOrUser) { it }.value() }

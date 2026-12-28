@@ -65,18 +65,22 @@ internal fun StoreSection(
         SectionHeader(tr("studio.section.store"))
         Card(spacing = OnvoSpacing.lg) {
             StoreSteps(stage)
+            if (project.liveInReview) {
+                val live = tr("studio.link.isLive", "version" to project.live)
+                Text(live + " · " + tr("ui.status.inReview"), style = OnvoTheme.type.callout, color = colors.warning)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr(title(stage)), style = OnvoTheme.type.headline, color = colors.text)
                 if (stage !=
                     StoreStage.ChangesRequested
                 ) {
-                    Text(tr(note(stage)), style = OnvoTheme.type.callout, color = colors.textSecondary)
+                    Text(tr(note(stage, project.live != null)), style = OnvoTheme.type.callout, color = colors.textSecondary)
                 }
             }
             val review = project.review
             if (stage == StoreStage.ChangesRequested && review != null) {
                 ReviewIssues(review) { onIntent(ProjectIntent.Repair(it)) }
-            } else if (stage != StoreStage.Published && stage != StoreStage.Approved) {
+            } else if (stage != StoreStage.Published && stage != StoreStage.Approved && stage != StoreStage.InReview) {
                 Checklist(project, onIntent)
             }
             if (state.model.hasEdits && stage != StoreStage.NeedsBuild && stage != StoreStage.Published) {
@@ -101,12 +105,14 @@ internal fun StoreSection(
 
 private fun title(stage: StoreStage): String = when (stage) {
     StoreStage.Published -> "studio.store.published"
+    StoreStage.InReview -> "ui.status.inReview"
     StoreStage.Approved -> "studio.store.approved"
     StoreStage.ChangesRequested -> "studio.store.changes"
     StoreStage.NeedsBuild, StoreStage.NeedsReview, StoreStage.NeedsUpdate -> "studio.store.required"
 }
 
-private fun note(stage: StoreStage): String = when (stage) {
+private fun note(stage: StoreStage, hasLive: Boolean): String = when (stage) {
+    StoreStage.InReview -> if (hasLive) "studio.store.note.update" else "studio.store.note.pending"
     StoreStage.Published -> "studio.store.note.published"
     StoreStage.Approved -> "studio.store.note.approved"
     StoreStage.NeedsUpdate -> "studio.store.note.update"
@@ -124,6 +130,13 @@ private fun StoreButtons(
     FlowLayout {
         when (stage) {
             StoreStage.Published -> Unit
+            StoreStage.InReview ->
+                OnvoButton(
+                    tr("studio.project.refresh"),
+                    { onIntent(ProjectIntent.Refresh) },
+                    isLoading = state.isRefreshing,
+                    enabled = !state.isRefreshing,
+                )
             // The large button at the top adds the first files.
             StoreStage.NeedsBuild -> Unit
             StoreStage.Approved ->
@@ -134,9 +147,15 @@ private fun StoreButtons(
                     kind = ButtonKind.Inverse,
                     enabled = state.canWrite && !state.model.hasEdits,
                 )
-            StoreStage.ChangesRequested, StoreStage.NeedsReview, StoreStage.NeedsUpdate ->
+            StoreStage.ChangesRequested ->
                 OnvoButton(
-                    tr(if (stage == StoreStage.ChangesRequested) "studio.store.resubmit" else "studio.store.submit"),
+                    tr("studio.next.fixReview"),
+                    { onIntent(ProjectIntent.Open(ProjectSheet.Editor(EditorKind.Details))) },
+                    enabled = state.canWrite,
+                )
+            StoreStage.NeedsReview, StoreStage.NeedsUpdate ->
+                OnvoButton(
+                    tr("studio.store.submit"),
                     { onIntent(ProjectIntent.Review()) },
                     kind = ButtonKind.Inverse,
                     isLoading = state.model.work == Work.Review,
@@ -160,7 +179,7 @@ private fun StoreSteps(stage: StoreStage) {
     val done =
         when (stage) {
             StoreStage.NeedsBuild -> 0
-            StoreStage.NeedsReview, StoreStage.NeedsUpdate, StoreStage.ChangesRequested -> 1
+            StoreStage.InReview, StoreStage.NeedsReview, StoreStage.NeedsUpdate, StoreStage.ChangesRequested -> 1
             StoreStage.Approved -> 2
             StoreStage.Published -> 3
         }
@@ -267,7 +286,12 @@ internal fun ReviewIssues(
 ) {
     val colors = OnvoTheme.colors
     Column {
-        if (review.issues.isEmpty()) Text(tr("studio.issue.unknown"), style = OnvoTheme.type.callout, color = colors.textSecondary)
+        val note = review.note
+        if (!note.isNullOrBlank()) {
+            Text(note, style = OnvoTheme.type.callout, color = colors.textSecondary)
+        } else if (review.issues.isEmpty()) {
+            Text(tr("studio.issue.unknown"), style = OnvoTheme.type.callout, color = colors.textSecondary)
+        }
         for (issue in review.issues) {
             Row(
                 Modifier

@@ -15,6 +15,6 @@ val playModule =
             val addresses = get<BaseUrlProvider>().get()
             PlayAddresses(api = addresses.apiBaseUrl.trimEnd('/') + "/v3", web = addresses.webBaseUrl)
         }
-        single<PlayAccount> { MemberPlayAccount(storage = get(), api = get(), dispatchers = get()) }
+        single<PlayAccount> { MemberPlayAccount(storage = get(), api = get(), dispatchers = get(), guestPass = get()) }
         single<PlayCatalog> { AppPlayCatalog(games = get(), rooms = get(), api = get()) }
     }

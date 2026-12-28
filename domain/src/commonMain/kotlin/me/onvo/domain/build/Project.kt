@@ -24,11 +24,19 @@ data class Project(
     /** Only right after publishing: how many people in rooms were told about the new version. */
     val notified: Int? = null,
     val pageUrl: String? = null,
+    val galleryLimit: Int? = null,
+    /** The public version can be in review while work continues on a later version. */
+    val liveReview: GameReview? = null,
 ) {
     val title: String get() = listing.title
     val cover: String? get() = listing.cover
     val updated: Instant? get() = Instant.parseOrNull(updatedAt)
     val isPublished: Boolean get() = live != null
+    val liveInReview: Boolean
+        get() {
+            val current = liveReview?.takeIf { it.version == live } ?: review ?: return false
+            return current.version == live && current.decision == GameReview.Decision.Pending
+        }
 
     /**
      * Takes over the answer of a write. It says nothing about the link, the check and whether the
@@ -36,7 +44,9 @@ data class Project(
      */
     fun taking(answer: Project): Project = answer.copy(
         link = answer.link ?: link,
+        galleryLimit = answer.galleryLimit ?: galleryLimit,
         review = answer.review ?: review.takeIf { answer.latest == latest },
+        liveReview = answer.liveReview ?: liveReview.takeIf { answer.live == live },
         isListingChanged = answer.isListingChanged ?: isListingChanged,
     )
 
@@ -52,6 +62,8 @@ data class Project(
             val behind: Boolean,
         ) : Status
 
+        data object InReview : Status
+
         data object Approved : Status
 
         data object ChangesRequested : Status
@@ -62,8 +74,9 @@ data class Project(
     val status: Status
         get() {
             val isEdited = isListingChanged ?: false
-            val decision = review?.decision
+            val decision = newestDecision
             return when {
+                liveInReview || (!isEdited && decision == GameReview.Decision.Pending) -> Status.InReview
                 live != null -> Status.Store(live, behind = isEdited || live != latest)
                 link != null -> Status.Link(link.version, behind = isEdited || link.version != latest)
                 isEdited || decision == null -> Status.Draft
@@ -83,24 +96,32 @@ data class Project(
                 else -> Place.Drafts
             }
 
-    /** The one thing the page suggests. */
-    enum class NextStep { AddBuild, FixReview, CreateLink, UpdateStore, UpdateLink, Share }
+    /** Only an active destination for this exact version can open it with other players. */
+    fun playId(version: Int): String? =
+        if (live == version) id else link?.takeIf { it.version == version }?.id
+
+    /** Prefer the newest shared version, keeping the Store address for a tie. */
+    val sharedId: String? get() = if (live != null && live >= (link?.version ?: 0)) id else link?.id
+
+    /** Store feedback and repairs stay in the Store section. */
+    enum class NextStep { AddBuild, CreateLink, UpdateStore, UpdateLink, Share }
 
     /** @param isCurrent the newest version has exactly the listing on screen. */
     fun nextStep(isCurrent: Boolean): NextStep = when {
         latest == 0 -> NextStep.AddBuild
-        isCurrent && newestDecision == GameReview.Decision.ChangesRequested -> NextStep.FixReview
-        live != null -> if (isCurrent && live == latest) NextStep.Share else NextStep.UpdateStore
+        isCurrent && playId(latest) != null -> NextStep.Share
+        live != null && (!isCurrent || newestDecision == null || newestDecision == GameReview.Decision.Approved) -> NextStep.UpdateStore
         link == null -> NextStep.CreateLink
-        else -> if (isCurrent && link.version == latest) NextStep.Share else NextStep.UpdateLink
+        else -> NextStep.UpdateLink
     }
 
     /** Where the way into the Store stands. */
-    enum class StoreStage { NeedsBuild, Published, Approved, ChangesRequested, NeedsUpdate, NeedsReview }
+    enum class StoreStage { NeedsBuild, Published, InReview, Approved, ChangesRequested, NeedsUpdate, NeedsReview }
 
     fun storeStage(isCurrent: Boolean): StoreStage = when {
         latest == 0 -> StoreStage.NeedsBuild
-        isCurrent && live == latest -> StoreStage.Published
+        isCurrent && live == latest -> if (liveInReview) StoreStage.InReview else StoreStage.Published
+        isCurrent && newestDecision == GameReview.Decision.Pending -> StoreStage.InReview
         isCurrent && newestDecision == GameReview.Decision.Approved -> StoreStage.Approved
         isCurrent && newestDecision == GameReview.Decision.ChangesRequested -> StoreStage.ChangesRequested
         live != null -> StoreStage.NeedsUpdate
@@ -110,9 +131,10 @@ data class Project(
     private val newestDecision: GameReview.Decision? get() = review?.takeIf { it.version == latest }?.decision
 
     /** What one version of the game is right now. */
-    enum class VersionState { StoreAndLink, Store, Link, Approved, ChangesRequested, Private }
+    enum class VersionState { StoreAndLink, Store, Link, InReview, Approved, ChangesRequested, Private }
 
     fun state(of: GameBuild): VersionState = when {
+        of.review?.decision == GameReview.Decision.Pending || (live == of.version && liveInReview) -> VersionState.InReview
         live == of.version && link?.version == of.version -> VersionState.StoreAndLink
         live == of.version -> VersionState.Store
         link?.version == of.version -> VersionState.Link

@@ -18,7 +18,7 @@ enum class ProfileHeader(
 ) {
     None("none"),
 
-    /** The first game of the account. */
+    /** The game the creator pinned, if any. */
     Game("game"),
     Image("image"),
 }
@@ -29,6 +29,7 @@ data class Profile(
     val status: Status = Status.Active,
     val givenName: String? = null,
     val country: String? = null,
+    val gender: String? = null,
     val tagline: String? = null,
     val plusActive: Boolean = false,
     val skin: ProfileSkin = ProfileSkin.Classic,

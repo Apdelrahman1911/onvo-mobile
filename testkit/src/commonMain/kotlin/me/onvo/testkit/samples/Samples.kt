@@ -255,7 +255,7 @@ object Samples {
         )
 
     /** Portrait pictures for posts and stories, 4 by 5. */
-    val photos = listOf("street", "island", "ramen", "torii").map { "$SAMPLE_HOST/photos/$it.webp" }
+    val photos = listOf("road", "reef", "alley", "forest").map { "$SAMPLE_HOST/photos/$it.jpg" }
 
     fun person(id: String) = people.first { it.id == id }
 

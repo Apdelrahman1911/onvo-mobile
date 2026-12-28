@@ -2,6 +2,8 @@ package me.onvo.domain.account
 
 /** One thing in the settings that is saved by itself and can fail by itself. */
 sealed interface PreferenceField {
+    data object DirectMessages : PreferenceField
+
     data object PrivateAccount : PreferenceField
 
     data object Language : PreferenceField
@@ -34,11 +36,25 @@ enum class SafetyPreference(
     StoriesForGuests("allow_anon_stories", true),
 }
 
+enum class DirectAudience(
+    val wire: String,
+) {
+    Everyone("everyone"),
+    Followers("followers"),
+    Following("following"),
+    Plus("plus"),
+    Nobody("nobody"),
+    ;
+
+    val titleKey get() = "settings.inbox.dm.$wire"
+}
+
 enum class InboxPreference(
     override val wire: String,
 ) : PreferenceKey {
-    FollowersOnly("dm_followers_only"),
     FollowingOnly("allow_only_following"),
+    StopAnonymous("stop_anonymous"),
+    PlusOnly("allow_only_plus"),
     Paused("stop_all"),
     NoDrawings("stop_drawing"),
     NoMusic("stop_music"),

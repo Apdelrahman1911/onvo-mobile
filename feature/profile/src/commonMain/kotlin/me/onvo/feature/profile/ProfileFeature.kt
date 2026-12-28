@@ -5,10 +5,12 @@ import androidx.navigation3.runtime.EntryProviderScope
 import me.onvo.core.dispatcher.AppCoroutineScope
 import me.onvo.feature.profile.edit.EditProfileRoot
 import me.onvo.feature.profile.edit.EditProfileViewModel
+import me.onvo.feature.profile.page.AffiliatesRoot
 import me.onvo.feature.profile.page.ProfileRoot
 import me.onvo.feature.profile.page.ProfileTab
 import me.onvo.feature.profile.page.ProfileTarget
 import me.onvo.feature.profile.page.ProfileViewModel
+import me.onvo.feature.profile.pins.PinGameSheetRoot
 import me.onvo.feature.profile.you.SignOut
 import me.onvo.feature.profile.you.YouRoot
 import me.onvo.navigation.AppTab
@@ -39,12 +41,19 @@ object ProfileFeature : Feature {
         entry<Route.Profile> { route ->
             ProfileRoot(ProfileTarget(route.handle, ProfileTab.of(route.section), route.asks, route.story))
         }
+        entry<Route.Affiliates> { route ->
+            AffiliatesRoot(route.business)
+        }
     }
 
     override fun SheetScope.sheets() {
         sheet<Sheet.EditProfile> {
             val navigator = LocalNavigator.current
             EditProfileRoot(navigator::dismiss)
+        }
+        sheet<Sheet.PinGame> { sheet ->
+            val navigator = LocalNavigator.current
+            PinGameSheetRoot(sheet.gameId, navigator::dismiss)
         }
     }
 }

@@ -86,8 +86,10 @@ class ChatViewModel(
             ChatIntent.Submit -> submit()
             is ChatIntent.Attach -> writing.value?.attach(intent.game)
             is ChatIntent.SetMuted -> withThread { setMuted(intent.isMuted) }
+            is ChatIntent.SetTheme -> withThread { setTheme(intent.theme) }
             ChatIntent.AskBlock -> update { copy(question = ChatQuestion.Block) }
             ChatIntent.AskLeave -> update { copy(question = ChatQuestion.Leave) }
+            ChatIntent.AskDeleteDirect -> update { copy(question = ChatQuestion.DeleteDirect) }
             ChatIntent.Cancel -> update { copy(question = null) }
             is ChatIntent.Confirm -> confirm(intent.question)
         }
@@ -319,6 +321,17 @@ class ChatViewModel(
             }
             ChatQuestion.Block -> state.value.person?.let { send(ChatEffect.Block(it)) }
             ChatQuestion.Leave -> leave()
+            ChatQuestion.DeleteDirect -> deleteDirect()
+        }
+    }
+
+    private fun deleteDirect() {
+        val chat = thread?.chat as? ChatID.Direct ?: return
+        viewModelScope.launch {
+            when (chats.deleteDirect(chat.userId)) {
+                is AppResult.Success -> send(ChatEffect.Deleted)
+                is AppResult.Failure -> send(ChatEffect.Say(ChatNotice.NetworkError))
+            }
         }
     }
 

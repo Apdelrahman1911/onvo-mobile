@@ -56,6 +56,7 @@ import me.onvo.domain.rooms.RoomEntry
 import me.onvo.domain.rooms.RoomProblem
 import me.onvo.domain.rooms.RoomRoster
 import me.onvo.domain.rooms.RoomsRepository
+import me.onvo.domain.rooms.SharedRoom
 import me.onvo.domain.rooms.roomOrder
 import me.onvo.domain.session.SessionState
 import me.onvo.domain.session.member
@@ -236,6 +237,32 @@ class RoomsRepositoryImpl(
             if (fresh is AppResult.Success && fresh.value.version != game.version) return look(fresh.value, room).toCheck()
         }
         return answer.toCheck()
+    }
+
+    override suspend fun listing(
+        room: String,
+        game: String,
+        version: Int,
+    ): AppResult<SharedRoom?, AppError> {
+        val answer = api.answer(ApiRequest.get("games/$game/rooms/$room/listing", "version" to version))
+        return when (answer) {
+            is AppResult.Failure -> answer
+            is AppResult.Success -> {
+                val obj = answer.value.data as? JsonObject ?: return AppResult.success(null)
+                val row = JsonRow(obj)
+                val parsed =
+                    try {
+                        SharedRoom(
+                            game = row.string("game") ?: row.missing("game"),
+                            version = row.int("version") ?: row.missing("version"),
+                            room = row.row("room")?.room() ?: row.missing("room"),
+                        )
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                AppResult.success(parsed)
+            }
+        }
     }
 
     private suspend fun look(

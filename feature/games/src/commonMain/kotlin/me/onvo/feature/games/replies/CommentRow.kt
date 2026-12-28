@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.onvo.core.format.OnvoFormat
+import me.onvo.design.badges.BadgeMark
+import me.onvo.design.badges.BadgeSeal
 import me.onvo.design.components.FlowLayout
 import me.onvo.design.controls.MenuEntry
 import me.onvo.design.controls.OnvoMenu
@@ -51,6 +53,7 @@ import me.onvo.domain.games.GameComment
 import me.onvo.navigation.LocalNavigator
 import me.onvo.navigation.Route
 import me.onvo.shared.cards.game.GameWords
+import me.onvo.shared.people.toBadge
 
 /** What a tap on a comment does. */
 internal class CommentTaps(
@@ -78,7 +81,14 @@ internal fun CommentRow(
         modifier.fillMaxWidth().contextMenu(menu, header = comment.name),
         Arrangement.spacedBy(10.dp),
     ) {
-        Avatar(comment.avatarUrl, comment.name, size = if (isReply) 28.dp else 36.dp, label = comment.name, onClick = openAuthor)
+        Avatar(
+            comment.avatarUrl,
+            comment.name,
+            size = if (isReply) 28.dp else 36.dp,
+            label = comment.name,
+            isBusiness = comment.isBusiness,
+            onClick = openAuthor,
+        )
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Heading(comment, state, openAuthor)
             ContentText(
@@ -108,6 +118,18 @@ private fun Heading(
             Modifier.align(Alignment.CenterVertically).pressable(onClick = onAuthor),
             color = colors.text,
         )
+        val marks =
+            BadgeMark.marks(
+                isVerified = comment.isVerified,
+                membership = comment.membershipBadge,
+                creatorStyle = comment.creatorBadge,
+                badges = comment.badges,
+                isBusiness = comment.isBusiness,
+                affiliation = comment.affiliation?.toBadge(),
+            )
+        for (mark in marks) {
+            BadgeSeal(mark, size = 14.dp, modifier = Modifier.align(Alignment.CenterVertically))
+        }
         val stars = state.stars(comment)
         if (state.isCreator(comment)) {
             Label(

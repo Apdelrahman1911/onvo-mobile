@@ -19,6 +19,7 @@ import me.onvo.domain.account.AuthRepository
 import me.onvo.domain.account.BlockedAccount
 import me.onvo.domain.account.ClockHours
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.DailySchedule
 import me.onvo.domain.account.Device
 import me.onvo.domain.account.DevicesRepository
@@ -133,6 +134,10 @@ internal class FakePreferences(
             }
         (result as? AppResult.Failure)?.let { preferences.value = preferences.value.copy(failures = persistentMapOf(key to it.error)) }
         return result
+    }
+
+    override suspend fun setDirectAudience(audience: DirectAudience) = change("audience ${audience.wire}") {
+        preferences.value = preferences.value.copy(shown = preferences.value.shown?.copy(directAudience = audience))
     }
 
     override suspend fun setCountries(

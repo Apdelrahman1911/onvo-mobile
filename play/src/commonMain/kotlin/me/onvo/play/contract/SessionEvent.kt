@@ -68,6 +68,10 @@ sealed interface SessionEvent {
         val message: RoomChatMessage,
     ) : SessionEvent
 
+    data class Reaction(
+        val reaction: RoomChatReaction,
+    ) : SessionEvent
+
     data class Release(
         val notice: ReleaseNotice,
     ) : SessionEvent

@@ -226,11 +226,11 @@ class ShareViewModelTest {
         val model = model(showsCard = true)
         var drawn = 0
         val picture = suspend { ImageBitmap(4, 4).also { drawn++ } }
-        model.onIntent(ShareIntent.Choose(ShareCardTemplate.Aurora))
+        model.onIntent(ShareIntent.Choose(ShareCardTemplate.Holo))
         assertTrue(model.state.value.isLocked)
         model.onIntent(ShareIntent.Send(CardTarget.Save, picture))
         assertEquals(0, drawn)
-        model.onIntent(ShareIntent.Choose(ShareCardTemplate.Mono))
+        model.onIntent(ShareIntent.Choose(ShareCardTemplate.Cinema))
         model.onIntent(ShareIntent.Send(CardTarget.Save, picture))
         assertEquals(ShareEffect.Saved, model.effects.first())
         assertEquals("onvo-maya", out.single())

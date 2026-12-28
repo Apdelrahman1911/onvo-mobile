@@ -20,13 +20,16 @@ import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
+import platform.Security.errSecMissingEntitlement
 import platform.Security.errSecSuccess
+import platform.Security.kSecAttrAccessGroup
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrAccount
@@ -41,38 +44,60 @@ import platform.posix.memcpy
 
 internal const val SECURE_KEYCHAIN_SERVICE = "me.onvo.secure"
 
+private fun sharedAccessGroup(): String? =
+    (NSBundle.mainBundle.objectForInfoDictionaryKey("OnvoSharedGroup") as? String)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && !it.contains("$(") }
+
 class IosKeychainStorage(
     private val service: String = SECURE_KEYCHAIN_SERVICE,
+    private val accessGroup: String? = sharedAccessGroup(),
 ) : SecureStorage {
+    private fun baseEntries(
+        key: String?,
+        includeGroup: Boolean,
+    ): List<CfEntry> =
+        buildList {
+            add(CfEntry.Raw(kSecClass, kSecClassGenericPassword))
+            add(CfEntry.Obj(kSecAttrService, service))
+            if (key != null) add(CfEntry.Obj(kSecAttrAccount, key))
+            if (includeGroup && accessGroup != null) add(CfEntry.Obj(kSecAttrAccessGroup, accessGroup))
+        }
+
     override fun putString(
         key: String,
         value: String,
     ) {
         val data = value.encodeToByteArray().toNSData()
-        val baseEntries =
-            listOf(
-                CfEntry.Raw(kSecClass, kSecClassGenericPassword),
-                CfEntry.Obj(kSecAttrService, service),
-                CfEntry.Obj(kSecAttrAccount, key),
-            )
-        val exists =
-            withCfDictionary(baseEntries) { query ->
-                SecItemCopyMatching(query, null) == errSecSuccess
-            }
-        if (exists) {
+        val status = putWithGroup(key, data, includeGroup = accessGroup != null)
+        // Unsigned/simulator Linux builds may lack keychain-access-groups entitlement (-34018): fall back cleanly.
+        if (status == errSecMissingEntitlement && accessGroup != null) {
+            putWithGroup(key, data, includeGroup = false)
+        }
+    }
+
+    private fun putWithGroup(
+        key: String,
+        data: NSData,
+        includeGroup: Boolean,
+    ): Int {
+        val base = baseEntries(key, includeGroup)
+        val probe = withCfDictionary(base) { query -> SecItemCopyMatching(query, null) }
+        if (probe == errSecMissingEntitlement) return probe
+        return if (probe == errSecSuccess) {
             val updateEntries =
                 listOf(
                     CfEntry.Obj(kSecValueData, data),
                     CfEntry.Raw(kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
                 )
-            withCfDictionary(baseEntries) { query ->
+            withCfDictionary(base) { query ->
                 withCfDictionary(updateEntries) { attrs ->
                     SecItemUpdate(query, attrs)
                 }
             }
         } else {
             val addEntries =
-                baseEntries +
+                base +
                     listOf(
                         CfEntry.Obj(kSecValueData, data),
                         CfEntry.Raw(kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
@@ -83,59 +108,49 @@ class IosKeychainStorage(
         }
     }
 
-    override fun getString(key: String): String? = readKeychainString(service = service, account = key)
+    override fun getString(key: String): String? =
+        readKeychainString(service = service, account = key, accessGroup = accessGroup)
+            ?: if (accessGroup != null) readKeychainString(service = service, account = key, accessGroup = null) else null
 
     override fun remove(key: String) {
-        withCfDictionary(
-            listOf(
-                CfEntry.Raw(kSecClass, kSecClassGenericPassword),
-                CfEntry.Obj(kSecAttrService, service),
-                CfEntry.Obj(kSecAttrAccount, key),
-            ),
-        ) { query ->
-            SecItemDelete(query)
+        if (accessGroup != null) {
+            withCfDictionary(baseEntries(key, includeGroup = true)) { SecItemDelete(it) }
         }
+        withCfDictionary(baseEntries(key, includeGroup = false)) { SecItemDelete(it) }
     }
 
     override fun clear() {
-        withCfDictionary(
-            listOf(
-                CfEntry.Raw(kSecClass, kSecClassGenericPassword),
-                CfEntry.Obj(kSecAttrService, service),
-            ),
-        ) { query ->
-            SecItemDelete(query)
+        if (accessGroup != null) {
+            withCfDictionary(baseEntries(key = null, includeGroup = true)) { SecItemDelete(it) }
         }
+        withCfDictionary(baseEntries(key = null, includeGroup = false)) { SecItemDelete(it) }
     }
 
-    override fun contains(key: String): Boolean = withCfDictionary(
-        listOf(
-            CfEntry.Raw(kSecClass, kSecClassGenericPassword),
-            CfEntry.Obj(kSecAttrService, service),
-            CfEntry.Obj(kSecAttrAccount, key),
-        ),
-    ) { query ->
-        SecItemCopyMatching(query, null) == errSecSuccess
+    override fun contains(key: String): Boolean {
+        if (accessGroup != null) {
+            val status = withCfDictionary(baseEntries(key, includeGroup = true)) { SecItemCopyMatching(it, null) }
+            if (status == errSecSuccess) return true
+        }
+        return withCfDictionary(baseEntries(key, includeGroup = false)) { SecItemCopyMatching(it, null) == errSecSuccess }
     }
 }
 
 internal fun readKeychainString(
     service: String,
     account: String,
+    accessGroup: String? = null,
 ): String? = memScoped {
     val resultPtr = alloc<CFTypeRefVar>()
-    val status =
-        withCfDictionary(
-            listOf(
-                CfEntry.Raw(kSecClass, kSecClassGenericPassword),
-                CfEntry.Obj(kSecAttrService, service),
-                CfEntry.Obj(kSecAttrAccount, account),
-                CfEntry.Raw(kSecReturnData, kCFBooleanTrue),
-                CfEntry.Raw(kSecMatchLimit, kSecMatchLimitOne),
-            ),
-        ) { query ->
-            SecItemCopyMatching(query, resultPtr.ptr)
+    val entries =
+        buildList {
+            add(CfEntry.Raw(kSecClass, kSecClassGenericPassword))
+            add(CfEntry.Obj(kSecAttrService, service))
+            add(CfEntry.Obj(kSecAttrAccount, account))
+            if (accessGroup != null) add(CfEntry.Obj(kSecAttrAccessGroup, accessGroup))
+            add(CfEntry.Raw(kSecReturnData, kCFBooleanTrue))
+            add(CfEntry.Raw(kSecMatchLimit, kSecMatchLimitOne))
         }
+    val status = withCfDictionary(entries) { query -> SecItemCopyMatching(query, resultPtr.ptr) }
     if (status != errSecSuccess) return@memScoped null
     val data = CFBridgingRelease(resultPtr.value) as? NSData ?: return@memScoped null
     data.toByteArray().decodeToString()

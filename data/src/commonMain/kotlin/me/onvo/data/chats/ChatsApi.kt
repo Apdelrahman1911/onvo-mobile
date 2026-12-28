@@ -13,11 +13,15 @@ import me.onvo.data.api.ApiRequest
 import me.onvo.data.api.jsonBody
 import me.onvo.data.posts.body
 import me.onvo.data.session.withNumber
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import me.onvo.domain.chats.ChatChange
 import me.onvo.domain.chats.ChatID
 import me.onvo.domain.chats.ChatPage
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.GroupChat
+import me.onvo.domain.chats.MessageTagCount
 import me.onvo.domain.chats.OutboxMessage
 
 /** The routes below `dms` and `groups`. Most work the same in both, and nothing above this has to know which one it is. */
@@ -54,6 +58,15 @@ internal class ChatsApi(
 
     suspend fun groupShare(messageId: String): AppResult<GroupChat?, AppError> =
         api.list("groups", "filter" to "games", "message_id" to messageId) { it.groupChat() }.map { it.firstOrNull() }
+
+    suspend fun tags(): AppResult<ImmutableList<MessageTagCount>, AppError> =
+        api.list("dms/tags") { it.messageTagCount() }.map { it.toImmutableList() }
+
+    fun feedback(game: String): PageSource<DirectChat> = api.page({ cursor ->
+        ApiRequest.get("dms", "cursor" to cursor, "limit" to LIST_PAGE, "filter" to "feedback", "game" to game)
+    }) { it.directChat() }
+
+    suspend fun deleteDirect(userId: String): EmptyResult<AppError> = api.delete("dms/$userId")
 
     // One chat
 
@@ -147,6 +160,11 @@ internal class ChatsApi(
         chat: ChatID,
         muted: Boolean,
     ): EmptyResult<AppError> = api.put(chat.path + "/mute", jsonBody("muted" to muted))
+
+    suspend fun setTheme(
+        chat: ChatID,
+        theme: ChatSkin?,
+    ): EmptyResult<AppError> = api.put(chat.path + "/theme", jsonBody("theme" to (theme?.wire?.let(::JsonPrimitive) ?: JsonNull)))
 
     // Groups
 

@@ -50,8 +50,9 @@ private class LinkParser(
             "home", "timeline", "posts" ->
                 when {
                     next != null && isNumber(next) -> AppLink.Thread(next, reply())
-                    next != null && next != "following" -> null
-                    next == "following" || query["filter"] == "following" -> AppLink.Home(AppLink.HomeFeed.Following)
+                    next == "following" || (next == null && query["filter"] == "following") -> AppLink.Home(AppLink.HomeFeed.Following)
+                    next == "games" || (next == null && query["filter"] == "games") -> AppLink.Home(AppLink.HomeFeed.Games)
+                    next != null -> null
                     else -> AppLink.Home()
                 }
             "thread" -> next?.takeIf(::isNumber)?.let { AppLink.Thread(it, reply()) }

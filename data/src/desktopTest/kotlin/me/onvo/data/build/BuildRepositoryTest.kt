@@ -167,6 +167,14 @@ class BuildRepositoryTest {
         val build = build(server)
         val project = build.project("tidekeeper").ok()
         build.impact("tidekeeper").ok()
+        server.on(
+            "POST games/tidekeeper/review",
+            data("""{"version":${project.latest},"decision":"pending","issues":[],"submitted_at":"2026-12-24T21:00:00.000Z","reviewed_at":null}"""),
+        )
+        val pending = build.review(project.latest, "tidekeeper").ok()
+        assertNotNull(pending.submittedAt)
+        assertNull(pending.reviewedAt)
+        assertEquals(GameReview.Decision.Pending, build.peek("tidekeeper")?.review?.decision)
         server.on("POST games/tidekeeper/review", data("""{"version":${project.latest},"decision":"approved","issues":[]}"""))
         assertEquals(GameReview.Decision.Approved, build.review(project.latest, "tidekeeper").ok().decision)
         assertEquals(GameReview.Decision.Approved, build.peek("tidekeeper")?.review?.decision)

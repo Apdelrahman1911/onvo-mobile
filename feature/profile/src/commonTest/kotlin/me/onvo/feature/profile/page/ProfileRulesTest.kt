@@ -43,7 +43,7 @@ class ProfileRulesTest {
     @Test
     fun tabsNeedSomethingToShow() {
         assertEquals(ProfileTab.entries.toList(), ProfileTab.shown(isSelf = true, games = 2).toList())
-        assertEquals(listOf(ProfileTab.Posts, ProfileTab.Answers), ProfileTab.shown(isSelf = false, games = 0).toList())
+        assertEquals(listOf(ProfileTab.Posts, ProfileTab.Answers, ProfileTab.About), ProfileTab.shown(isSelf = false, games = 0).toList())
     }
 
     @Test
@@ -55,10 +55,19 @@ class ProfileRulesTest {
     }
 
     @Test
+    fun publishingDoesNotChooseAHeader() {
+        val latest = game("new")
+        assertEquals(ProfileBand.Face, band(sana, listOf(latest)))
+        val bare = game("bare", images = emptyList(), pinned = true)
+        assertEquals(ProfileBand.Face, band(sana, listOf(latest, bare)))
+    }
+
+    @Test
     fun theArtFollowsTheChoiceOfThePerson() {
-        val games = listOf(game("bare", images = emptyList()), game("a"))
+        val games = listOf(game("new"), game("a", pinned = true))
         assertEquals(ProfileBand.OfGame("a", "2.webp"), band(sana, games))
-        assertEquals(ProfileBand.OfGame("one", "1.webp"), band(sana, listOf(game("one", images = listOf("1.webp")))))
+        val onlyGame = game("one", images = listOf("1.webp"), pinned = true)
+        assertEquals(ProfileBand.OfGame("one", "1.webp"), band(sana, listOf(onlyGame)))
         assertEquals(ProfileBand.Face, band(sana, emptyList()))
         assertEquals(ProfileBand.None, band(sana.copy(header = ProfileHeader.None), games))
         assertEquals(ProfileBand.Picture("h.webp"), band(sana.copy(header = ProfileHeader.Image, headerUrl = "h.webp"), games))

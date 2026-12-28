@@ -44,10 +44,10 @@ enum class PlanFeature(
 
         fun of(topic: MembershipTopic?): PlanFeature? = when (topic) {
             MembershipTopic.Rooms, MembershipTopic.Voice -> Rooms
-            MembershipTopic.Messages -> Senders
-            MembershipTopic.Badge, MembershipTopic.Profile -> Badge
+            MembershipTopic.Messages, MembershipTopic.Themes -> Senders
+            MembershipTopic.Badge, MembershipTopic.Profile, MembershipTopic.Crew -> Badge
             MembershipTopic.Links -> Link
-            MembershipTopic.Builder, null -> null
+            MembershipTopic.Builder, MembershipTopic.Remix, null -> null
         }
     }
 }

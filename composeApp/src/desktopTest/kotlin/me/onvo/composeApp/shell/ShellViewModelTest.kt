@@ -60,6 +60,27 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun aProfilePromptLeavesLinksOpenAndStaysDismissedUntilSignOut() {
+        val incomplete = mia.copy(permissions = mia.permissions.copy(profileSetupRequired = true))
+        val session = FakeSession(incomplete)
+        val shell = shell(session)
+        assertEquals(Stage.Open, shell.stage.value)
+        assertEquals(mia.id, shell.profilePrompt.value)
+        shell.receive(AppLink.Game("mosslight"))
+        shell.dismissProfilePrompt(mia.id)
+        session.state.value = incomplete.copy(permissions = incomplete.permissions.copy(isPlus = true))
+        assertNull(shell.profilePrompt.value)
+        assertEquals(listOf<Route>(Route.Game("mosslight")), shell.routes())
+        assertTrue((session.state.value as SessionState.Member).permissions.profileSetupRequired)
+        session.state.value = SessionState.SignedOut
+        assertNull(shell.profilePrompt.value)
+        session.state.value = incomplete
+        assertEquals(mia.id, shell.profilePrompt.value)
+        session.state.value = mia
+        assertNull(shell.profilePrompt.value)
+    }
+
+    @Test
     fun aLinkLeadsSomewhereWithoutAnAccount() {
         val session = FakeSession(SessionState.Launching)
         val shell = starting(session)

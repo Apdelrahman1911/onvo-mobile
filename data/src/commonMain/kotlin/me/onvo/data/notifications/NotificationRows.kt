@@ -1,9 +1,12 @@
 package me.onvo.data.notifications
 
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.JsonNull
 import me.onvo.data.api.JsonRow
+import me.onvo.data.people.affiliation
 import me.onvo.domain.notifications.AppNotification
 import me.onvo.domain.notifications.AppNotification.Destination
 import me.onvo.domain.notifications.AppNotification.Kind
@@ -41,7 +44,7 @@ fun JsonRow.notification(): AppNotification? {
 private val fromGuests = setOf(Kind.Question, Kind.Reply, Kind.Answer, Kind.StoryComment)
 
 /** These have no text of their own. What the server adds there belongs to something else. */
-private val withoutText = setOf(Kind.StoryLike, Kind.StoryView, Kind.Follow)
+private val withoutText = setOf(Kind.StoryLike, Kind.StoryView, Kind.Follow, Kind.PlusGift)
 
 private fun kind(
     type: String?,
@@ -63,21 +66,31 @@ private fun kind(
 
     "story_comment" -> Kind.StoryComment
 
+    "plus_gift" -> Kind.PlusGift
+
     "system" ->
         when (detail) {
             "game_comment" -> Kind.GameComment
             "room_ready" -> Kind.RoomReady
+            "crew_invite" -> Kind.CrewInvite
+            "crew_joined" -> Kind.CrewJoined
             else -> null
         }
 
     else -> null
 }
 
+@OptIn(ExperimentalUuidApi::class)
 private fun JsonRow.destination(): Destination? = when (string("type")) {
     "post" -> id("post_id")?.let { Destination.Post(it, id("message_id")) }
     "profile" -> text("username")?.let(Destination::Profile)
     "story" -> id("story_id")?.let(Destination::Story)
     "inbox" -> id("message_id")?.let(Destination::Question)
+    "gift" -> {
+        val order = text("order")?.let { Uuid.parseOrNull(it) }
+        val months = int("months")
+        if (order != null && months != null && months in 1..12) Destination.Gift(order.toString(), months) else null
+    }
     "game" -> text("game")?.let { game -> id("comment_id")?.let { Destination.Game(game, it) } }
     else -> null
 }
@@ -91,7 +104,7 @@ private fun destination(
     Kind.Reply, Kind.Answer, Kind.Like, Kind.Repost -> target?.let { Destination.Post(it) }
     Kind.Follow -> actor?.let(Destination::Profile)
     Kind.StoryLike, Kind.StoryView, Kind.StoryComment -> target?.let(Destination::Story)
-    Kind.GameComment, Kind.RoomReady -> null
+    Kind.GameComment, Kind.RoomReady, Kind.PlusGift, Kind.CrewInvite, Kind.CrewJoined -> null
 }
 
 /** The only place where the API calls a display name `name`. */
@@ -101,4 +114,9 @@ private fun JsonRow.actor(): Author = Author(
     displayName = string("name"),
     avatarUrl = text("avatar_url"),
     avatarUrlLarge = text("avatar_url_large"),
+    membershipBadge = text("membership_badge"),
+    creatorBadge = text("creator_badge"),
+    badges = texts("badges").toImmutableList(),
+    isBusiness = text("account_type") == "business",
+    affiliation = row("affiliation")?.let { try { it.affiliation() } catch (_: IllegalArgumentException) { null } },
 )

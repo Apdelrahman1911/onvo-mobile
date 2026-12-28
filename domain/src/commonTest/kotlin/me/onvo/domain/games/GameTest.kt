@@ -43,6 +43,12 @@ class GameTest {
     }
 
     @Test
+    fun aGameForTwoOrMoreNeedsOthers() {
+        assertFalse(testGame().needsOthers)
+        assertTrue(testGame(manifest = GameManifest(title = "Duel", minPlayers = 2)).needsOthers)
+    }
+
+    @Test
     fun aGameSpeaksTheLanguageOfTheApp() {
         val manifest = GameManifest(title = "Reef", translations = persistentMapOf("ar" to GameText("الشعاب", "")))
         assertEquals("الشعاب", testGame(manifest = manifest).text("ar").title)

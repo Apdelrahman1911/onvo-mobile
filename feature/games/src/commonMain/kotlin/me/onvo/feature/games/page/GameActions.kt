@@ -69,18 +69,22 @@ internal fun GameActions(
                         },
                     )
                 }
-                if (state.canRemix) {
+                if (!state.isLink && !state.isCreator) {
                     add(
                         Second(
                             "games.remix",
                             OnvoIcon.Shuffle,
-                        ) { navigator.asMember(SignInReason.Build) { navigator.open(AppLink.Remix(game.id)) } },
+                        ) { navigator.asMember(SignInReason.Build) { navigator.present(Sheet.Remix(game.id)) } },
                     )
                 }
                 if (state.canManage) {
                     add(Second("games.owner.manage", OnvoIcon.Hammer) { navigator.open(AppLink.Project(game.id)) })
                     val pin = if (game.pinned) "games.owner.unpin" else "games.owner.pin"
-                    add(Second(pin, OnvoIcon.Pin) { onIntent(GamePageIntent.TogglePinned) })
+                    add(
+                        Second(pin, OnvoIcon.Pin) {
+                            if (game.pinned) onIntent(GamePageIntent.TogglePinned) else navigator.present(Sheet.PinGame(game.id))
+                        },
+                    )
                 }
             }
         if (isLargeText()) {

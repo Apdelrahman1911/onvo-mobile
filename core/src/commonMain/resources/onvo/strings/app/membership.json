@@ -131,7 +131,7 @@
   "membership.cards.title": { "en": "Make your share cards stand out", "ar": "ميّز بطاقات المشاركة" },
   "membership.storage.full": { "en": "Your ONVO storage is full.", "ar": "مساحة التخزين لديك في ONVO ممتلئة." },
   "membership.storage.month": { "en": "You’ve reached this month’s upload limit.", "ar": "وصلت إلى حد الرفع لهذا الشهر." },
-  "membership.storage.plus": { "en": "Plus gives you 5 GB of storage and 2 GB of uploads a month.", "ar": "تمنحك بلس مساحة تخزين 5 غيغابايت ورفع 2 غيغابايت شهريًا." },
+  "membership.storage.plus": { "en": "Plus includes 10 GiB of image storage and 5 GiB of image uploads a month. Creator includes 50 GiB and 25 GiB respectively.", "ar": "تمنحك بلس 10 غيغابايت لتخزين الصور و5 غيغابايت لرفعها شهريًا. تمنحك باقة صانع الألعاب 50 غيغابايت للتخزين و25 غيغابايت للرفع شهريًا." },
   "membership.storage.free": { "en": "Delete uploads you no longer need and try again.", "ar": "احذف الملفات التي لا تحتاجها ثم حاول مرة أخرى." },
   "membership.storage.wait": { "en": "Try again next month.", "ar": "حاول مرة أخرى الشهر القادم." },
 

@@ -18,6 +18,8 @@ import me.onvo.design.theme.LocalLanguage
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.account.AccountDetails
 import me.onvo.domain.account.AccountPreferences
+import me.onvo.domain.account.BirthDates
+import me.onvo.domain.account.PersonalDetails
 import me.onvo.domain.account.BlockedAccount
 import me.onvo.domain.account.ClockHours
 import me.onvo.domain.account.ClockTime
@@ -37,6 +39,7 @@ import me.onvo.feature.settings.account.Contact
 import me.onvo.feature.settings.account.ContactEditor
 import me.onvo.feature.settings.account.ContactState
 import me.onvo.feature.settings.account.PasswordEditor
+import me.onvo.feature.settings.account.PersonalDetailsSheet
 import me.onvo.feature.settings.account.PasswordState
 import me.onvo.feature.settings.appearance.AppearanceScreen
 import me.onvo.feature.settings.appearance.AppearanceState
@@ -162,6 +165,22 @@ class SettingsShots {
     private fun BehindSheet(sheet: @Composable () -> Unit) {
         AccountScreen(AccountState(account()), {}, {}, {}, {}, {}, {})
         sheet()
+    }
+
+    @Test
+    fun profileSetup() = page("profile-setup", more = large.take(1)) {
+        val dates = BirthDates(now)
+        PersonalDetailsSheet(
+            isPrompt = true,
+            draft = PersonalDetails(account().copy(country = "JO", showCountry = false, gender = "female", birthDate = "2001-02-24"), dates),
+            dates = dates,
+            saving = false,
+            error = null,
+            edit = {},
+            onRetry = {},
+            onDismiss = {},
+            onSave = {},
+        )
     }
 
     @Test

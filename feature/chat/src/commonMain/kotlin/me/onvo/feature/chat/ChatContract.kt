@@ -8,6 +8,7 @@ import me.onvo.domain.chats.ChatID
 import me.onvo.domain.chats.ChatLine
 import me.onvo.domain.chats.ChatNotice
 import me.onvo.domain.chats.ChatQuote
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.ChatThreadState
 import me.onvo.domain.chats.GroupLeaving
 import me.onvo.domain.chats.MessageAction
@@ -88,6 +89,8 @@ sealed interface ChatQuestion {
     data object Block : ChatQuestion
 
     data object Leave : ChatQuestion
+
+    data object DeleteDirect : ChatQuestion
 }
 
 sealed interface ChatIntent {
@@ -141,9 +144,15 @@ sealed interface ChatIntent {
         val isMuted: Boolean,
     ) : ChatIntent
 
+    data class SetTheme(
+        val theme: ChatSkin?,
+    ) : ChatIntent
+
     data object AskBlock : ChatIntent
 
     data object AskLeave : ChatIntent
+
+    data object AskDeleteDirect : ChatIntent
 
     /** The dialog closes before it answers, so the answer says to what. */
     data class Confirm(
@@ -186,4 +195,7 @@ sealed interface ChatEffect {
     data class Left(
         val groupId: String,
     ) : ChatEffect
+
+    /** The direct conversation was deleted, so it leaves the stack. */
+    data object Deleted : ChatEffect
 }

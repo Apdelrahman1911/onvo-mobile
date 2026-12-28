@@ -38,6 +38,8 @@ interface PreferencesRepository {
         value: Boolean,
     ): EmptyResult<AppError>
 
+    suspend fun setDirectAudience(audience: DirectAudience): EmptyResult<AppError>
+
     /** A rule with an empty list is not sent, see [CountryRule.isValid]. */
     suspend fun setCountries(
         channel: CountryRule.Channel,

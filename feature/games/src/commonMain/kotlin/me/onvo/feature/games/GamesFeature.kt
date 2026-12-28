@@ -6,6 +6,7 @@ import me.onvo.feature.games.genre.GenreRoot
 import me.onvo.feature.games.genre.GenreViewModel
 import me.onvo.feature.games.library.LibraryRoot
 import me.onvo.feature.games.library.LibraryViewModel
+import me.onvo.feature.games.page.FeedbackSheetRoot
 import me.onvo.feature.games.page.GamePageRoot
 import me.onvo.feature.games.page.gamePageModule
 import me.onvo.feature.games.replies.GameRepliesRoot
@@ -16,7 +17,10 @@ import me.onvo.feature.games.store.GamesRoot
 import me.onvo.feature.games.store.StoreViewModel
 import me.onvo.navigation.AppTab
 import me.onvo.navigation.Feature
+import me.onvo.navigation.LocalNavigator
 import me.onvo.navigation.Route
+import me.onvo.navigation.Sheet
+import me.onvo.navigation.SheetScope
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -31,6 +35,13 @@ object GamesFeature : Feature {
         entry<Route.Genre> { GenreRoot(it.category) }
         entry<Route.Library> { LibraryRoot(it.shelf) }
         entry<Route.GameSearch> { GameSearchRoot(it.shelf) }
+    }
+
+    override fun SheetScope.sheets() {
+        sheet<Sheet.Feedback> { sheet ->
+            val navigator = LocalNavigator.current
+            FeedbackSheetRoot(sheet.gameId, navigator::dismiss)
+        }
     }
 }
 

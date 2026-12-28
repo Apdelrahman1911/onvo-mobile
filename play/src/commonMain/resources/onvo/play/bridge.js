@@ -42,12 +42,14 @@ function run(mount) {
       const row = (id) => {
         const identity = next.identities?.[id] ?? (next.online ? 'guest' : 'solo');
         const label = identity === 'guest' ? 'Guest' : identity === 'anonymous' ? 'Anonymous' : 'Player';
+        const gender = identity === 'public' && next.genders?.[id];
         return Object.freeze({
           id,
           identity,
           isSignedIn: identity === 'public' || (identity === 'solo' && next.soloProfile === true),
           isHost: id === next.host,
           country: next.countries?.[id] ?? null,
+          ...(gender === 'male' || gender === 'female' ? { gender } : {}),
           displayName: next.names?.[id] || label + ' ' + id.slice(-4).toUpperCase(),
           connected: next.connected && next.players.includes(id),
         });
@@ -62,6 +64,7 @@ function run(mount) {
         next.soloProfile,
         next.names,
         next.countries,
+        next.genders,
         next.connected,
       ]);
       if (key === rosterKey) return;

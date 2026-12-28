@@ -264,13 +264,15 @@ private fun RowScope.Actions(
         OnvoButton(tr("common.done"), { dismiss?.invoke() }, Modifier.weight(1f), size = ButtonSize.Large, fullWidth = true)
         return
     }
-    val hasCopied = state.hasCopied && state.stage != HandoffStage.Expired
+    val hasCopied = state.hasCopied && isConnected
     OnvoButton(
         tr(
             if (hasCopied) {
                 "agents.brief.copied"
             } else if (isConnected) {
                 "agents.brief.copy"
+            } else if (state.stage == HandoffStage.Waiting) {
+                "agents.connect.copyNew"
             } else {
                 "agents.connect.copy"
             },

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ internal fun ProfileFace(
     val photo = person.photo
     val open = if (stories != null) onStory else onPhoto.takeIf { photo != null }
     val seesPhoto = MenuEntry(tr("profile.viewAvatar"), OnvoIcon.PersonCircle, onClick = onPhoto)
+    val haloShape = if (person.isBusiness) RoundedCornerShape(percent = 28) else CircleShape
     Avatar(
         url = person.avatarUrlLarge ?: person.avatarUrl,
         name = person.name,
@@ -70,8 +72,9 @@ internal fun ProfileFace(
         modifier =
             modifier
                 .contextMenu(if (stories != null && photo != null) listOf(seesPhoto) else emptyList())
-                .then(if (isOnArt) Modifier.background(OnvoTheme.colors.canvas, CircleShape).padding(6.dp) else Modifier),
+                .then(if (isOnArt) Modifier.background(OnvoTheme.colors.canvas, haloShape).padding(6.dp) else Modifier),
         size = if (isSmall) 62.dp else 86.dp,
+        isBusiness = person.isBusiness,
         ring =
             when (stories?.areSeen) {
                 null -> StoryRingState.None

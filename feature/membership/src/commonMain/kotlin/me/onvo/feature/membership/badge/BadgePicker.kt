@@ -54,6 +54,8 @@ private val BadgeArtwork.nameKey: String
             BadgeArtwork.Crown -> "badge.crown"
             BadgeArtwork.Play -> "badge.play"
             BadgeArtwork.Onvo -> "badge.onvo"
+            BadgeArtwork.Business -> "badge.business"
+            BadgeArtwork.Crew -> "badge.crew"
         }
 
 /** The artwork next to a Creator's name. A tap saves it. */

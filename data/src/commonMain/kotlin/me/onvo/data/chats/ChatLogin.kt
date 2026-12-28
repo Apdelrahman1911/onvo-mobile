@@ -17,6 +17,7 @@ import me.onvo.data.session.AccountFile
 import me.onvo.data.session.LoginScope
 import me.onvo.domain.chats.ChatGroup
 import me.onvo.domain.chats.ChatID
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.live.LiveUpdates
 
 /** Everything about chats that belongs to one login. Lists and open chats tell each other through it. */
@@ -41,6 +42,10 @@ internal class ChatLogin(
     private val muted = MutableStateFlow<Map<ChatID, Boolean>>(emptyMap())
     val mutedChats: StateFlow<Map<ChatID, Boolean>> = muted.asStateFlow()
 
+    /** The skin of each open chat, kept in sync across the thread and picker. */
+    private val themes = MutableStateFlow<Map<ChatID, ChatSkin?>>(emptyMap())
+    val chatThemes: StateFlow<Map<ChatID, ChatSkin?>> = themes.asStateFlow()
+
     /** The message a chat should open at. */
     val places = HashMap<ChatID, String>()
 
@@ -53,12 +58,37 @@ internal class ChatLogin(
     fun learned(group: ChatGroup) {
         known.update { it + (group.id to group) }
         learnedMuted(ChatID.Group(group.id), group.muted)
+        learnedTheme(ChatID.Group(group.id), group.theme)
     }
 
     fun learnedMuted(
         chat: ChatID,
         isMuted: Boolean,
     ) = muted.update { it + (chat to isMuted) }
+
+    fun learnedTheme(
+        chat: ChatID,
+        theme: ChatSkin?,
+    ) = themes.update { it + (chat to theme) }
+
+    suspend fun setTheme(
+        chat: ChatID,
+        theme: ChatSkin?,
+    ): EmptyResult<AppError> {
+        val before = themes.value[chat]
+        learnedTheme(chat, theme)
+        return api.setTheme(chat, theme).onFailure { learnedTheme(chat, before) }
+    }
+
+    suspend fun deleteDirect(userId: String): EmptyResult<AppError> {
+        val chat = ChatID.Direct(userId)
+        val row = direct.items.firstOrNull { it.chat == chat }
+        val answer = if (row == null) api.deleteDirect(userId) else direct.remove(row.id) { api.deleteDirect(userId) }
+        return answer.onSuccess {
+            outbox.clear(chat)
+            directGames.items.filter { it.chat == chat }.forEach { directGames.remove(it.id) }
+        }
+    }
 
     /** An open chat told the server what was read. Its row has no dot when the reader comes back. */
     fun wasRead(

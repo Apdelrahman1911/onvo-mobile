@@ -38,7 +38,7 @@ class PostRulesTest {
     }
 
     @Test
-    fun onlyTheAuthorEditsAndOnlyTheOwnerOfAThreadDeletesReplies() {
+    fun onlyTheAuthorEditsAndTheOwnerOfAThreadDeletesRepliesToo() {
         val own = PostPermissions.of(post, me = "7")
         assertTrue(own.canEdit && own.canDelete)
         assertFalse(own.canReport || own.canBlock || own.canHide)
@@ -47,7 +47,7 @@ class PostRulesTest {
 
         val reply = post.copy(id = "2", isComment = true, author = Author("8", "leo"))
         assertTrue(PostPermissions.of(reply, me = "8", threadOwner = "7").canEdit)
-        assertFalse(PostPermissions.of(reply, me = "8", threadOwner = "7").canDelete)
+        assertTrue(PostPermissions.of(reply, me = "8", threadOwner = "7").canDelete)
         assertTrue(PostPermissions.of(reply, me = "7", threadOwner = "7").canDelete)
         val anonymous = post.copy(isAnonymous = true, author = null, isComment = true)
         assertFalse(PostPermissions.of(anonymous, me = "7").canBlock)

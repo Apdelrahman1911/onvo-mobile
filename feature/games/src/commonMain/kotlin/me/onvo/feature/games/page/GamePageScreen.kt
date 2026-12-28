@@ -336,13 +336,22 @@ private class PageContent(
         Column(modifier, Arrangement.spacedBy(OnvoSpacing.sm), Alignment.CenterHorizontally) {
             GameInfoCard(state, game, { onIntent(GamePageIntent.RemoveDownload) })
             if (state.canReport && !state.isLink) {
-                OnvoButton(
-                    tr("games.report.game"),
-                    { navigator.asMember(SignInReason.General) { navigator.present(Sheet.Report(ReportKind.Game, game.id)) } },
-                    icon = OnvoIcon.Flag,
-                    kind = ButtonKind.Plain,
-                    size = ButtonSize.Small,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                    OnvoButton(
+                        tr("games.feedback.action"),
+                        { navigator.asMember(SignInReason.General) { navigator.present(Sheet.Feedback(game.id, game.title)) } },
+                        icon = OnvoIcon.Chat,
+                        kind = ButtonKind.Plain,
+                        size = ButtonSize.Small,
+                    )
+                    OnvoButton(
+                        tr("games.report.game"),
+                        { navigator.asMember(SignInReason.General) { navigator.present(Sheet.Report(ReportKind.Game, game.id)) } },
+                        icon = OnvoIcon.Flag,
+                        kind = ButtonKind.Plain,
+                        size = ButtonSize.Small,
+                    )
+                }
             }
         }
     }

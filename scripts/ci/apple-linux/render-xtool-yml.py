@@ -36,6 +36,7 @@ def main() -> None:
             f"    application-identifier: {q('ONVOTEST00.' + bundle)}\n"
             "    keychain-access-groups:\n"
             f"      - {q('ONVOTEST00.' + bundle)}\n"
+            f"      - {q('ONVOTEST00.' + bundle + '.shared')}\n"
         )
     assets_block = '  assetCatalogs: ["iosApp/iosApp/Assets.xcassets"]\n  appIcon: "AppIcon"\n' if cfg["has_assets"] else ""
     sources_yaml = "".join(f"    - {q(src)}\n" for src in sources)
@@ -55,6 +56,7 @@ host:
   infoOverrides:
     CADisableMinimumFrameDurationOnPhone: true
     CFBundleDisplayName: "ONVO"
+    NSSupportsLiveActivities: true
     ONVO_API_BASE_URL: "https://api.onvo.me/v3"
     ONVO_FB_APP_ID: ""
     SCSDKClientId: ""

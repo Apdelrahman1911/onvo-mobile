@@ -608,12 +608,12 @@
     "ar": "جارٍ التحقق من الصور…"
   },
   "studio.art.error.count": {
-    "en": "Choose up to eight images in total.",
-    "ar": "اختر ثماني صور كحد أقصى."
+    "en": "Choose fewer images to fit your gallery limit.",
+    "ar": "اختر صورًا أقل لتناسب حد المعرض."
   },
   "studio.art.error.file": {
-    "en": "Choose a JPG, PNG or WebP up to 6 MB.",
-    "ar": "اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز ٦ ميغابايت."
+    "en": "Choose a JPG, PNG or WebP within your plan’s image limit.",
+    "ar": "اختر صورة JPG أو PNG أو WebP ضمن حدّ حجم الصور في باقتك."
   },
   "studio.art.error.open": {
     "en": "An image couldn’t be opened. Try a different file.",
@@ -1306,6 +1306,10 @@
   "studio.store.note.first": {
     "en": "Get discovered in search and categories. We review your game and listing first. You choose when to publish.",
     "ar": "اعرض لعبتك في البحث والتصنيفات. نراجع اللعبة وصفحتها أولًا، وأنت تختار وقت النشر."
+  },
+  "studio.store.note.pending": {
+    "en": "ONVO is reviewing this version. Once approved, you decide when to publish.",
+    "ar": "يراجع فريق ONVO هذا الإصدار. بعد الموافقة، تختار أنت وقت النشر."
   },
   "studio.store.submit": {
     "en": "Submit for review",

@@ -19,7 +19,7 @@ class MediaShots {
     @Test
     fun viewer() {
         val items =
-            MediaItem.list(listOf("$SAMPLE_HOST/covers/abyss.webp", "$SAMPLE_HOST/photos/ramen.webp")).mapIndexed { index, item ->
+            MediaItem.list(listOf("$SAMPLE_HOST/covers/abyss.webp", "$SAMPLE_HOST/photos/alley.jpg")).mapIndexed { index, item ->
                 item.copy(caption = "The deep end, painted for the second chapter.".takeIf { index == 0 })
             }
         for (start in items.indices) {

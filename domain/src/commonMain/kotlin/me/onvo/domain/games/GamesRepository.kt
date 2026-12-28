@@ -131,7 +131,7 @@ sealed interface GameReportTarget {
 
 /** The shelves above the grid of the Store. */
 data class StoreSections(
-    /** The newest games, for the large pages at the top. */
+    /** Store banners in the order chosen by the server. */
     val featured: ImmutableList<Game> = persistentListOf(),
     /** Games with votes, best first. Empty when there are fewer than three: that is no ranking. */
     val topRated: ImmutableList<Game> = persistentListOf(),

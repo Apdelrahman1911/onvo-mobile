@@ -34,7 +34,7 @@ data class AccountDetails(
     val header: String = "game",
     val headerUrl: String? = null,
     val smallAvatar: Boolean = false,
-    val showCountry: Boolean = true,
+    val showCountry: Boolean = false,
     /** Shows the public room this person is in on their profile. */
     val showRoom: Boolean = false,
     val createdAt: Instant? = null,

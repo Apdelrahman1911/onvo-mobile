@@ -1896,8 +1896,8 @@
                                      "ar":  "جلسات سُجّل فيها وقت اللعب"
                                  },
     "studio.insights.playtime":  {
-                                     "en":  "Recorded time",
-                                     "ar":  "وقت اللعب المسجّل"
+                                     "en":  "Playtime",
+                                     "ar":  "وقت اللعب"
                                  },
     "studio.insights.opens":  {
                                   "en":  "Page opens",

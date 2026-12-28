@@ -64,7 +64,7 @@ private fun JsonRow.accountDetails() = AccountDetails(
     header = text("profile_header") ?: "game",
     headerUrl = text("header_url"),
     smallAvatar = flag("small_avatar", or = false),
-    showCountry = flag("show_country", or = true),
+    showCountry = flag("show_country", or = false),
     showRoom = flag("show_room", or = false),
     createdAt = date("created_at"),
 )

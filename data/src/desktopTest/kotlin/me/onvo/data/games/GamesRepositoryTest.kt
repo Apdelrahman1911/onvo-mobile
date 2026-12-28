@@ -211,10 +211,14 @@ class GamesRepositoryTest {
     }
 
     @Test
-    fun theStoreAndItsGridShareTheFirstPage() = runTest {
+    fun storeBannersKeepServerOrderIndependentlyOfTheGrid() = runTest {
         val world = GamesWorld(this)
         val plays = """"plays":4"""
         val votes = """"rating_count":2,"rating_average":4.5"""
+        world.server.on("GET games/discover/featured") { call ->
+            assertTrue(call.query.isEmpty())
+            rows(row("mosslight"), row("manual", "\"images\":[\"https://media.example/art.png\"]"), row("hot"), row("up"))
+        }
         world.server.on("GET games") { call ->
             when (call.query["sort"]) {
                 "rating" -> rows(row("a", votes), row("b", votes), row("c"))
@@ -231,20 +235,24 @@ class GamesRepositoryTest {
                 .ok()
         shelves.join()
         runCurrent()
-        assertEquals(4, world.server.calls.size)
+        assertEquals(5, world.server.calls.size)
+        assertEquals(1, world.server.count("GET games/discover/featured"))
         assertEquals(6, page.items.size)
         assertEquals(Offsets.cursor(6), page.next)
         val store = world.games.store.value
-        assertEquals(listOf("new1", "new2", "new3", "new4"), store.featured.map { it.id })
+        assertEquals(listOf("mosslight", "manual", "hot", "up"), store.featured.map { it.id })
         // Two games with votes are no ranking, and nobody has played b.
         assertTrue(store.topRated.isEmpty())
         assertEquals(listOf("a"), store.popular.map { it.id })
         assertEquals(listOf("old"), store.played.map { it.id })
         assertTrue(store.isLoaded && !store.isLoading)
         world.games.loadStore()
-        assertEquals(4, world.server.calls.size)
+        assertEquals(5, world.server.calls.size)
+        world.server.on("GET games/discover/featured") { rows() }
         world.games.loadStore(isForced = true)
-        assertEquals(8, world.server.calls.size)
+        runCurrent()
+        assertEquals(9, world.server.calls.size)
+        assertTrue(world.games.store.value.featured.isEmpty())
     }
 
     @Test
@@ -270,7 +278,7 @@ class GamesRepositoryTest {
     }
 
     @Test
-    fun postersNeedAPicture() = runTest {
+    fun olderServersUseTheNewestGamesWithPictures() = runTest {
         val world = GamesWorld(this)
         val cover = "\"images\":[\"https://media.example/a.png\"]"
         world.server.on("GET games") { rows(row("plain"), row("a", cover), row("b", cover)) }

@@ -27,9 +27,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
 import me.onvo.core.error.isNotFound
+import me.onvo.core.error.status
 import me.onvo.core.paging.PageSource
 import me.onvo.core.result.AppResult
 import me.onvo.core.result.EmptyResult
+import me.onvo.core.result.map
 import me.onvo.core.state.Backoff
 import me.onvo.core.state.LoadState
 import me.onvo.core.text.trimmedTo
@@ -139,7 +141,7 @@ class GamesRepositoryImpl(
     // The Store
 
     private data class Shelves(
-        val newest: List<Game> = emptyList(),
+        val featured: List<Game> = emptyList(),
         val rated: List<Game> = emptyList(),
         val popular: List<Game> = emptyList(),
         val played: List<Game> = emptyList(),
@@ -163,9 +165,8 @@ class GamesRepositoryImpl(
                     .take(StoreSections.RATED)
             StoreSections(
                 featured =
-                    shelves.newest
+                    shelves.featured
                         .now()
-                        .postersFirst()
                         .take(StoreSections.FEATURED)
                         .toImmutableList(),
                 topRated = if (rated.size < StoreSections.FEWEST_RATED) persistentListOf() else rated.toImmutableList(),
@@ -192,14 +193,14 @@ class GamesRepositoryImpl(
         if (!shelves.value.isLoaded) showSaved(readsPlayed)
         shelves.update { it.copy(isLoading = true) }
         try {
-            val newest = async { lists.load(GameLists.Shelf.Store, GameQuery()) }
+            val featured = async { readFeatured() }
             val rated = async { lists.load(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Rating)) }
             val popular = async { lists.load(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Popular)) }
             val played = async { if (readsPlayed) lists.load(GameLists.Shelf.Played, GameQuery()) else AppResult.success(emptyList()) }
-            val answers = listOf(newest.await(), rated.await(), popular.await(), played.await())
+            val answers = listOf(featured.await(), rated.await(), popular.await(), played.await())
             shelves.update { old ->
                 Shelves(
-                    newest = answers[0].or(old.newest),
+                    featured = answers[0].or(old.featured),
                     rated = answers[1].or(old.rated),
                     popular = answers[2].or(old.popular),
                     played = answers[3].or(old.played),
@@ -214,12 +215,24 @@ class GamesRepositoryImpl(
         }
     }
 
+    /** The server selects eligible artwork and ordering. Only older servers need the poster heuristic. */
+    private suspend fun readFeatured(): AppResult<List<Game>, AppError> {
+        val banners = lists.load(GameLists.Shelf.Featured, GameQuery())
+        if (banners is AppResult.Failure && (banners.error.status == 404 || banners.error.status == 405)) {
+            return lists.load(GameLists.Shelf.Store, GameQuery()).map { it.postersFirst() }
+        }
+        return banners
+    }
+
     /** What the last visit showed, until the server answers. */
     private suspend fun showSaved(readsPlayed: Boolean) {
-        val newest = lists.saved(GameLists.Shelf.Store, GameQuery()) ?: return
+        val featured =
+            lists.saved(GameLists.Shelf.Featured, GameQuery())
+                ?: lists.saved(GameLists.Shelf.Store, GameQuery())?.postersFirst()
+                ?: return
         val old =
             Shelves(
-                newest = newest,
+                featured = featured,
                 rated = lists.saved(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Rating)).orEmpty(),
                 popular = lists.saved(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Popular)).orEmpty(),
                 played = if (readsPlayed) lists.saved(GameLists.Shelf.Played, GameQuery()).orEmpty() else emptyList(),

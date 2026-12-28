@@ -31,7 +31,7 @@ data class ProfileDraft(
     val smallAvatar: Boolean = false,
     /** ISO code of two letters. */
     val country: String? = null,
-    val showCountry: Boolean = true,
+    val showCountry: Boolean = false,
     val showGender: Boolean = true,
     val showRoom: Boolean = false,
     val links: ImmutableList<Link> = persistentListOf(),

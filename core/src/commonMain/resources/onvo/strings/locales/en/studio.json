@@ -415,7 +415,7 @@
   "studio.tab.analytics": "Analytics",
   "studio.insights.plays": "Plays",
   "studio.insights.withTime": "Plays with time data",
-  "studio.insights.playtime": "Recorded time",
+  "studio.insights.playtime": "Playtime",
   "studio.insights.opens": "Page opens",
   "studio.insights.empty": "No activity in this period",
   "studio.insights.empty.new": "Share a play link or publish in the Store to see your first players here.",

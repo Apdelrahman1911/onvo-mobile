@@ -90,6 +90,6 @@ class NoticeRulesTest {
 
     @Test
     fun repostsAndGiftsHaveNoSwitch() {
-        assertEquals(listOf(Kind.Repost, Kind.PlusGift), Kind.entries.filter { it.preference == null })
+        assertEquals(listOf(Kind.Repost, Kind.PlusGift, Kind.CrewInvite, Kind.CrewJoined), Kind.entries.filter { it.preference == null })
     }
 }

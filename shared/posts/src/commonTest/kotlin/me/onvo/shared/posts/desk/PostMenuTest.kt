@@ -59,10 +59,12 @@ class PostMenuTest {
 
     @Test
     fun `only the owner of a thread deletes a reply`() {
-        val reply = samples.reply(21, "1", samples.me)
+        val otherReply = samples.reply(21, "1", samples.person("p-3"))
+        val ownReply = samples.reply(22, "1", samples.me)
         val delete = say("feed.menu.deleteReply").single()
-        assertTrue(delete !in titles(reply, "p-1", samples.person("p-2")))
-        assertTrue(delete in titles(reply, "p-1", samples.me))
+        assertTrue(delete !in titles(otherReply, "p-1", samples.person("p-2")))
+        assertTrue(delete in titles(otherReply, "p-1", samples.me))
+        assertTrue(delete in titles(ownReply, "p-1", samples.person("p-2")))
     }
 
     @Test

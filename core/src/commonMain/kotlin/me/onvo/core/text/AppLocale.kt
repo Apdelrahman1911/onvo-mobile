@@ -104,11 +104,17 @@ object AppLocale {
 
     fun normalize(code: String?): String = of(code)?.code ?: ENGLISH
 
-    fun isRtl(code: String?): Boolean = normalize(code).substringBefore('-') in RTL_BASES
+    private fun baseOf(code: String?): String {
+        val clean = code?.trim()?.replace('_', '-')?.lowercase()
+        if (clean.isNullOrEmpty()) return ENGLISH
+        return of(clean)?.base ?: clean.substringBefore('-')
+    }
 
-    fun hasOnvoLetters(code: String?): Boolean = normalize(code).substringBefore('-') !in NON_ONVO_LETTER_BASES
+    fun isRtl(code: String?): Boolean = baseOf(code) in RTL_BASES
 
-    fun usesArabicFont(code: String?): Boolean = normalize(code).substringBefore('-') in ARABIC_SCRIPT_BASES
+    fun hasOnvoLetters(code: String?): Boolean = baseOf(code) !in NON_ONVO_LETTER_BASES
+
+    fun usesArabicFont(code: String?): Boolean = baseOf(code) in ARABIC_SCRIPT_BASES
 
     fun nativeName(code: String?): String = of(code)?.nativeName ?: "English"
 }

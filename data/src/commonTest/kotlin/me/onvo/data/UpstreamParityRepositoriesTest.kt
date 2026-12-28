@@ -24,13 +24,21 @@ class UpstreamParityRepositoriesTest {
                     """
                     {
                       "data": {
-                        "business": { "id": "b1", "username": "acme", "display_name": "Acme Studio", "account_type": "business" },
-                        "seats": { "used": 2, "limit": 5, "total": 5 },
+                        "may_lead": true,
+                        "verified": false,
+                        "leads": true,
+                        "crown": true,
+                        "square": false,
+                        "limit": 5,
                         "members": [
-                          { "id": "u1", "username": "sara", "display_name": "Sara", "role": "owner" }
+                          { "id": "u1", "username": "sara", "display_name": "Sara" }
                         ],
                         "invites": [
-                          { "id": "inv1", "status": "pending", "business": { "id": "b1", "username": "acme", "display_name": "Acme Studio" } }
+                          { "id": "u2", "username": "omar", "display_name": "Omar" }
+                        ],
+                        "home": { "id": "b1", "username": "acme", "display_name": "Acme Studio", "account_type": "business" },
+                        "invitations": [
+                          { "id": "b2", "username": "pixel", "display_name": "Pixel Lab" }
                         ]
                       }
                     }
@@ -39,14 +47,16 @@ class UpstreamParityRepositoriesTest {
             }
         srv.signIn()
         val repo = CrewRepositoryImpl(srv.api)
-        val res = repo.load()
+        val res = repo.read()
         assertIs<AppResult.Success<*>>(res)
         val crew = (res as AppResult.Success).value
-        assertEquals("acme", crew.business?.username)
-        assertEquals(2, crew.seats.used)
-        assertEquals(5, crew.seats.limit)
+        assertTrue(crew.leads)
+        assertTrue(crew.crown)
+        assertEquals(5, crew.limit)
+        assertEquals("acme", crew.home?.username)
         assertEquals(1, crew.members.size)
-        assertEquals(1, crew.offers.size)
+        assertEquals(1, crew.invites.size)
+        assertEquals(1, crew.invitations.size)
     }
 
     @Test
@@ -100,7 +110,7 @@ class UpstreamParityRepositoriesTest {
             }
         srv.signIn()
         val repo = BuildRepositoryImpl(srv.api, plans = PlanKeeper(null, Dispatchers.Unconfined, { null }), scope = backgroundScope)
-        val res = repo.report(gameId = "g1", period = CreatorReport.Period.Month)
+        val res = repo.report(game = "g1", period = CreatorReport.Period.Month)
         val report = (res as AppResult.Success).value
         assertEquals(420, report.totals.starts)
         assertEquals(300, report.previous.starts)

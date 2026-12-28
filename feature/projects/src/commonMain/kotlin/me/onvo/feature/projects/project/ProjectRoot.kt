@@ -68,7 +68,7 @@ private fun MemberProject(
     Effects(model, navigator, places)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.onIntent(ProjectIntent.Visible(true)) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { model.onIntent(ProjectIntent.Visible(false)) }
-    ProjectScreen(state, model::onIntent, navigator::back, places = places)
+    ProjectScreen(state, model::onIntent, navigator::back, places = places, onAnalytics = { navigator.open(Route.Analytics(it)) })
     ProjectSheets(state, model::onIntent) { board.pictureAddress(target.id, it) }
 }
 

@@ -102,8 +102,9 @@ data class BadgeMark(
                     leads -> listOf(BadgeMark(BadgeArtwork.Crew))
                     else -> emptyList()
                 }
+            val goldOnly = setOf(BadgeArtwork.Business, BadgeArtwork.Crew)
             val artworks =
-                (badges.mapNotNull { BadgeArtwork.of(it)?.takeIf { art -> art !in restricted } } + listOfNotNull(own)).distinct()
+                (badges.mapNotNull { BadgeArtwork.of(it)?.takeIf { art -> art !in goldOnly } } + listOfNotNull(own)).distinct()
             if (artworks.isEmpty()) {
                 val base = if (isVerified && gold.isEmpty()) listOf(Verified) else gold
                 return base + logo

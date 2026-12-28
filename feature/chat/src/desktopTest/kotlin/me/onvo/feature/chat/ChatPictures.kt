@@ -144,6 +144,8 @@ internal object NoOutside : ChatOutside {
 
     override fun openPreferences() = Unit
 
+    override fun openThemes() = Unit
+
     override fun setMuted(isMuted: Boolean) = Unit
 
     override fun report() = Unit

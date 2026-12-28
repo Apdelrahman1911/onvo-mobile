@@ -93,7 +93,13 @@ private fun MemberProjects(navigator: Navigator) {
             else -> model.onIntent(intent)
         }
     }
-    ProjectsScreen(state.copy(filter = filter, chosen = (chosen as? Route.Project)?.id), ::take, bars(), grid) { scroll.offset = it }
+    ProjectsScreen(
+        state = state.copy(filter = filter, chosen = (chosen as? Route.Project)?.id),
+        onIntent = ::take,
+        padding = bars(),
+        grid = grid,
+        onAnalytics = { navigator.open(Route.Analytics(null)) },
+    ) { scroll.offset = it }
 }
 
 /** What the bars of the tab cover. */

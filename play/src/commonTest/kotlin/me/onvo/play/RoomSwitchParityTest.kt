@@ -42,8 +42,8 @@ class RoomSwitchParityTest {
         val before = VoiceSeat.of(snapshot(generation = 1, voiceInstance = "vi-1"))!!
         val after = VoiceSeat.of(snapshot(generation = 2, voiceInstance = "vi-1"))!!
         val differentInstance = VoiceSeat.of(snapshot(generation = 2, voiceInstance = "vi-2"))!!
-        assertTrue(before.continues(after))
-        assertFalse(before.continues(differentInstance))
+        assertTrue(after.continues(before))
+        assertFalse(differentInstance.continues(before))
     }
 
     @Test

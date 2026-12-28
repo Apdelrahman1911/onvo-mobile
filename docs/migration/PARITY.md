@@ -2,7 +2,17 @@
 
 Tracks 1:1 migration of all **133 Swift files** under `ONVO-me/onvo@4f94027a:apps/ios/Sources/` (Appendix A.1–A.4), supporting non-Swift files (Appendix A.5), and all **29 iOS bugs** remediated during conversion (§2.9).
 
-**Final Status Snapshot (`main@b20f1f1` — Live Production Dual-Runner Visual & Functional Parity):**
+**Final Status Snapshot (`ONVO 4.0 Parity Sync` — `oblien/onvo@485e6b87` Dual-Runner Visual & Functional Parity):**
+- **Full ONVO 4.0 upstream parity (`oblien/onvo@485e6b87`, incl. PR #16 solo-play min-players & PR #17 PlayActivity + CreatorReport timing/coverage + 30-locale i18n)** synced across all 38 Gradle modules, iOS (`ComposeApp.framework` + `IosWebGameHost`/`GameSession` relay + `NSURLSession` `PlayClient` + `StoreKitBridge`), Android, and Desktop.
+- **Native Swift vs. KMP Dual-Runner Live E2E Verified Green (`ubuntu-24.04`, `DemoMode` OFF, real backend `https://api.onvo.me/v3`, identical QA account):**
+  - `CI`: [`52384127227`](https://github.com/ONVO-me/onvo-mobile/actions/runs/52384127227) (`success`, all 38 modules + JVM unit/DI/PlayActivity tests + `Android assembleDebug` + `ios-klib` compile).
+  - `KMP iOS (x86sim)`: [`52384142029`](https://github.com/ONVO-me/onvo-mobile/actions/runs/52384142029) (`success`, **43 live screenshots**, 0 crashes, 30-language searchable picker, Arabic RTL Dark Mode verified, `onvo://u/...` deep link verified).
+  - `Swift Ref (x86sim, untouched oblien/onvo@9137ea4a apps/ios)`: [`52372014056`](https://github.com/Apdelrahman1911/onvo-apple-inputs-staging/actions/runs/52372014056) (`success`, **41 live screenshots**, 0 crashes).
+  - `KMP Android (API 35 KVM)`: [`52350118350`](https://github.com/ONVO-me/onvo-mobile/actions/runs/52350118350) (`success`, 30+ live screenshots, re-verified on final commit after host-DNS emulator fix).
+- **1:1 Visual UI Parity** verified side-by-side between `Swift Ref` and `KMP iOS` across Lemon Poster Welcome, Home (`For you` / `Games` / `Following`), Stories (`Your story` + lemon `+` badge), rounded PostCards, Games Store & Rooms, Build Studio, Inbox & DMs, Notifications, Self & Peer Profiles (centered avatar + flanking Followers/Following + lemon `+` add-story badge), Settings, Membership (Plus/Creator hero), 30-language Picker, and Arabic RTL Dark Mode.
+- **100% 30-Locale i18n Parity:** all 30 locales under `core/src/commonMain/resources/onvo/strings/locales/` + bilingual `app/` bundles aligned with `oblien/onvo@485e6b87`.
+
+**Previous Baseline Snapshot (`main@b20f1f1`):**
 - **133 / 133** Swift files mapped, verified against live production `ONVO-me/onvo` `main` (`apps/ios`), and **on `main`** (`0` pending, `0` open PRs; 82 dead legacy `apps/android` files ~10k LOC purged).
 - **29 / 29** §2.9 iOS bugs fixed and **on `main`**.
 - **Dual-Runner Live E2E Verified Green (`ubuntu-24.04`, `DemoMode` OFF, real backend `https://api.onvo.me/v3`, identical QA account):**

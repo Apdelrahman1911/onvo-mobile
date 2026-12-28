@@ -35,6 +35,21 @@ export ANDROID_AVD_HOME="$avd_home"
 adb start-server
 echo no | "$tools/avdmanager" create avd --force --name onvo-ci --package "$image" --path "$avd_home/onvo-ci.avd" >/dev/null
 
+# Prefer the runner host's upstream DNS resolvers (AWS GitHub runners block or drop direct
+# UDP/53 to 8.8.8.8/1.1.1.1 and require the VPC resolver), with 8.8.8.8,1.1.1.1 as fallback.
+host_dns="$(
+  {
+    grep -E '^nameserver[[:space:]]+' /run/systemd/resolve/resolv.conf 2>/dev/null || true
+    grep -E '^nameserver[[:space:]]+' /etc/resolv.conf 2>/dev/null || true
+  } | awk '{print $2}' | grep -Ev '^(127\.|::1)' | awk '!seen[$0]++' | head -n 2 | paste -sd, -
+)"
+if [[ -n "$host_dns" ]]; then
+  dns_servers="${host_dns},8.8.8.8,1.1.1.1"
+else
+  dns_servers="8.8.8.8,1.1.1.1"
+fi
+echo "android_emulator_dns=$dns_servers"
+
 emu_log="${RUNNER_TEMP:-/tmp}/emulator-${port}.log"
 "$ANDROID_HOME/emulator/emulator" \
   -avd onvo-ci \
@@ -44,7 +59,7 @@ emu_log="${RUNNER_TEMP:-/tmp}/emulator-${port}.log"
   -no-audio \
   -no-snapshot \
   -no-boot-anim \
-  -dns-server 8.8.8.8,1.1.1.1 \
+  -dns-server "$dns_servers" \
   -gpu swangle_indirect \
   -feature -Vulkan \
   </dev/null > "$emu_log" 2>&1 &

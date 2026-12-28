@@ -49,7 +49,7 @@ fun FeedbackSheetRoot(
 
     OnvoSheet(onDismiss) {
         Column(Modifier.fillMaxWidth()) {
-            SheetHeader(tr("games.feedback.title"), onClose = onDismiss)
+            SheetHeader(tr("feedback.title"), onClose = onDismiss)
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -57,23 +57,24 @@ fun FeedbackSheetRoot(
                     .padding(top = OnvoSpacing.sm, bottom = OnvoSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg),
             ) {
+                val creatorName = remember(gameId) { gamesRepo.peek(gameId)?.creatorProfile?.name.orEmpty().ifBlank { "Creator" } }
                 Text(
-                    tr("games.feedback.note"),
+                    tr("feedback.text", "name" to creatorName),
                     style = OnvoTheme.type.meta,
                     color = OnvoTheme.colors.textSecondary,
                 )
                 OnvoTextField(
-                    label = tr("games.feedback.label"),
+                    label = tr("feedback.title"),
                     text = text,
                     onTextChange = { text = it },
-                    prompt = tr("games.feedback.placeholder"),
+                    prompt = tr("feedback.prompt"),
                     error = problem,
                     limit = 1000,
                     minLines = 3,
                     maxLines = 6,
                 )
                 OnvoButton(
-                    title = tr("games.feedback.send"),
+                    title = tr("inbox.composer.send"),
                     onClick = {
                         if (isBusy || trimmed.isEmpty()) return@OnvoButton
                         isBusy = true
@@ -82,7 +83,7 @@ fun FeedbackSheetRoot(
                             try {
                                 when (val res = gamesRepo.sendFeedback(gameId, trimmed, clientId)) {
                                     is AppResult.Success -> {
-                                        toasts.success(Strings.text("games.feedback.sent"))
+                                        toasts.success(Strings.text("feedback.sent", "name" to creatorName))
                                         onDismiss()
                                     }
                                     is AppResult.Failure -> problem = res.error.text()

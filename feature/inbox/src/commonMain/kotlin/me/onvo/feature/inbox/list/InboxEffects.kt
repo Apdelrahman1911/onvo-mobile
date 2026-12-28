@@ -99,9 +99,9 @@ internal fun InboxConfirmationDialog(
             confirm = tr("confirm.block")
         }
         is InboxConfirmation.DeleteDirect -> {
-            title = tr("inbox.row.deleteChat")
-            message = tr("inbox.row.deleteChatMessage")
-            confirm = tr("common.delete")
+            title = tr("inbox.row.deleteTitle")
+            message = tr("inbox.row.deleteText", "name" to about.person.name)
+            confirm = tr("confirm.delete")
         }
     }
     ConfirmDialog(

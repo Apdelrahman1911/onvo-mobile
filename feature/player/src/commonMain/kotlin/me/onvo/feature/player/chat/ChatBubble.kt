@@ -253,7 +253,7 @@ private fun bubbleMenu(
     val person = state.person(seat)
     val direct = RoomChatTarget.Direct(seat)
     val copy = MenuEntry(tr("player.chat.copy"), OnvoIcon.Copy) { onIntent(PlayerIntent.CopyText(entry.message.text)) }
-    val reply = MenuEntry(tr("inbox.message.reply"), OnvoIcon.Reply) { onIntent(PlayerIntent.ReplyTo(entry)) }
+    val reply = MenuEntry(tr("post.reply"), OnvoIcon.Reply) { onIntent(PlayerIntent.ReplyTo(entry)) }
     val canReact = state.room?.takesReactions == true && !entry.isPending
     val reactEntries =
         if (canReact) {

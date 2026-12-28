@@ -138,7 +138,7 @@ internal fun InboxScreen(
                             choices = tagChoices,
                             onSelect = { onIntent(InboxIntent.SelectTag(it)) },
                             modifier = Modifier.column().padding(bottom = OnvoSpacing.xs),
-                            label = tr("games.feedback.title"),
+                            label = tr("feedback.title"),
                         )
                     }
                 }

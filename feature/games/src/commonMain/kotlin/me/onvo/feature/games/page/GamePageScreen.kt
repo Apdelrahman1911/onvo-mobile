@@ -338,7 +338,7 @@ private class PageContent(
             if (state.canReport && !state.isLink) {
                 Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
                     OnvoButton(
-                        tr("games.feedback.action"),
+                        tr("feedback.title"),
                         { navigator.asMember(SignInReason.General) { navigator.present(Sheet.Feedback(game.id, game.title)) } },
                         icon = OnvoIcon.Chat,
                         kind = ButtonKind.Plain,

@@ -164,7 +164,7 @@ private fun entries(
     onReport: () -> Unit,
 ): List<MenuEntry> {
     val ask = MenuEntry(tr("profile.sendAnonymous"), OnvoIcon.Incognito, onClick = menu.onAsk)
-    val gift = MenuEntry(tr("gift.action"), OnvoIcon.Gift, onClick = onGift)
+    val gift = MenuEntry(tr("crew.gift"), OnvoIcon.Gift, onClick = onGift)
     val share = MenuEntry(tr("profile.share"), OnvoIcon.Share, onClick = menu.onShare)
     val copy = MenuEntry(tr("profile.copyLink"), OnvoIcon.Link, onClick = menu.onCopyLink)
     val suggested = menu.suggestedTitle?.let { MenuEntry(tr(it), OnvoIcon.People, onClick = menu.onSuggested) }

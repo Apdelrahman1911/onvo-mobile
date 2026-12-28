@@ -345,7 +345,7 @@ private fun CrewStage(
         )
         MemberName(name = name, marks = previewMarks, style = OnvoTheme.type.title2)
         Text(
-            tr("crew.stage.subtitle"),
+            tr("crew.lead"),
             style = OnvoTheme.type.meta,
             color = colors.textSecondary,
             textAlign = TextAlign.Center,

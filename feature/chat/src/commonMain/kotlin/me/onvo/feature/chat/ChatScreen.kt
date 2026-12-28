@@ -448,9 +448,9 @@ private fun Questions(
             )
         ChatQuestion.DeleteDirect ->
             ConfirmDialog(
-                tr("inbox.row.deleteChat"),
-                tr("inbox.row.deleteChatMessage"),
-                tr("common.delete"),
+                tr("inbox.row.deleteTitle"),
+                tr("inbox.row.deleteText", "name" to state.person?.name.orEmpty()),
+                tr("confirm.delete"),
                 confirm,
                 cancel,
                 isDestructive = true,

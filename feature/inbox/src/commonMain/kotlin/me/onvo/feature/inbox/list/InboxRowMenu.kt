@@ -107,7 +107,7 @@ internal fun rowMenu(
                 MenuEntry(tr("shell.viewProfile"), OnvoIcon.Person) { navigator.open(Route.Profile(entry.row.peer.handle)) } +
                 listOfNotNull(
                     MenuEntry(
-                        tr("inbox.row.deleteChat"),
+                        tr("inbox.row.delete"),
                         OnvoIcon.Trash,
                         isDestructive = true,
                         startsSection = true,

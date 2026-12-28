@@ -436,30 +436,39 @@ def _set_appearance_via_settings(
     target_lang = current_lang
     if language in ("ar", "en"):
         lang_key = "arabic" if language == "ar" else "english"
+        # Look for an inline button first; ONVO 4.0 opens a searchable 30-language LanguagePickerSheet
+        # via the clickable Language row ("Language  English >"). Avoid tapping the section heading!
+        lang_row = find_label_key(ui.nodes(), "language_row", current_lang, roles={"button"})
+        if not lang_row:
+            # Fallback: find any visible node labeled Language/اللغة that is NOT a heading (or lowest one)
+            candidates = [
+                n for n in ui.nodes()
+                if is_visible(n)
+                and node_role(n) not in {"heading"}
+                and any(t.lower().strip().startswith(("language", "اللغة")) for t in node_texts(n))
+            ]
+            candidates.sort(key=lambda n: -(n.get("bounds") or {}).get("y", 0))
+            if candidates:
+                lang_row = candidates[0]
+        if lang_row:
+            ui.click_node(lang_row)
+            time.sleep(1.4)
+            if evidence is not None and screenshots is not None and language == "ar":
+                ui.capture(evidence, screenshots, "43b-language-picker")
         btn = find_label_key(ui.nodes(), lang_key, current_lang)
-        # ONVO 4.0 uses a 30-language searchable LanguagePickerSheet opened via the Language row.
-        if not btn or (btn.get("bounds") or {}).get("y", 0) < 120:
-            lang_row = find_label_key(ui.nodes(), "language_row", current_lang)
-            if not lang_row:
-                vw, vh = _viewport(ui)
-                _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.28), duration_ms=340)
-                lang_row = find_label_key(ui.nodes(), "language_row", current_lang)
-            if lang_row:
-                ui.click_node(lang_row)
-                time.sleep(1.2)
-                if evidence is not None and screenshots is not None and language == "ar":
-                    ui.capture(evidence, screenshots, "43b-language-picker")
+        if not btn:
+            search_field = _find_single_input(ui.nodes(), "search_field")
+            if search_field:
+                ui.set_text(search_field, "العربية" if language == "ar" else "English")
+                time.sleep(0.9)
                 btn = find_label_key(ui.nodes(), lang_key, current_lang)
-                if not btn:
-                    # Try searching in LanguagePickerSheet search field
-                    search_field = _find_single_input(ui.nodes(), "search_field")
-                    if search_field:
-                        ui.set_text(search_field, "العربية" if language == "ar" else "English")
-                        time.sleep(0.8)
-                        btn = find_label_key(ui.nodes(), lang_key, current_lang)
+        if not btn:
+            vw, vh = _viewport(ui)
+            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
+            btn = find_label_key(ui.nodes(), lang_key, current_lang)
         if btn:
             ui.click_node(btn)
-            time.sleep(1.5)
+            time.sleep(1.6)
             target_lang = language
 
     _dismiss_overlay_or_back(ui, target_lang, max_steps=6)
@@ -923,14 +932,6 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     if _open_settings_from_profile(ui, "en"):
         ui.capture(evidence, screenshots, "33-settings-main")
 
-        # 8a-crew. Crew settings screen
-        crew_row = find_label_key(ui.nodes(), "settings_crew", "en")
-        if crew_row:
-            ui.click_node(crew_row)
-            time.sleep(1.4)
-            ui.capture(evidence, screenshots, "33b-settings-crew")
-            _step_back(ui, "en")
-
         # 8a. Sign-in and security
         acc_row = find_label_key(ui.nodes(), "settings_account", "en")
         if acc_row:
@@ -957,13 +958,12 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 _step_back(ui, "en")
             _step_back(ui, "en")
 
-        # 8c. Membership / ONVO Plus paywall (StoreKit 2 + Google Play Billing + Restore Purchases)
+        # 8c. Membership / ONVO Plus paywall + Crew (scroll above bottom tab bar first)
+        vw, vh = _viewport(ui)
+        _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.36), duration_ms=350)
+        time.sleep(0.6)
         plus_row = find_label_key(ui.nodes(), "premium", "en")
-        if not plus_row:
-            vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.76), vw // 2, int(vh * 0.30), duration_ms=350)
-            plus_row = find_label_key(ui.nodes(), "premium", "en")
-        if plus_row:
+        if plus_row and (plus_row.get("bounds") or {}).get("y", 999) < vh * 0.80:
             ui.click_node(plus_row)
             time.sleep(2.0)
             ui.capture(evidence, screenshots, "37-membership-paywall")
@@ -971,6 +971,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             if ok_alert:
                 ui.click_node(ok_alert)
                 time.sleep(0.8)
+            _step_back(ui, "en")
+
+        crew_row = find_label_key(ui.nodes(), "settings_crew", "en")
+        if crew_row and (crew_row.get("bounds") or {}).get("y", 999) < vh * 0.80:
+            ui.click_node(crew_row)
+            time.sleep(1.5)
+            ui.capture(evidence, screenshots, "33b-settings-crew")
             _step_back(ui, "en")
 
     # 8d. Light Mode Sweep

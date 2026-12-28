@@ -205,7 +205,7 @@ private fun MoreMenu(
                 mute.takeIf { state.stage == ChatState.Stage.Ready },
                 preferences,
                 MenuEntry(
-                    tr("inbox.row.deleteChat"),
+                    tr("inbox.row.delete"),
                     OnvoIcon.Trash,
                     isDestructive = true,
                     startsSection = true,

@@ -115,7 +115,7 @@ private fun MoreButton(
             buildList {
                 if (!state.isCreator && !state.isLink) {
                     add(
-                        MenuEntry(tr("games.feedback.action"), OnvoIcon.Chat) {
+                        MenuEntry(tr("feedback.title"), OnvoIcon.Chat) {
                             navigator.asMember(SignInReason.General) { navigator.present(Sheet.Feedback(game.id, game.title)) }
                         },
                     )

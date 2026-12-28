@@ -195,7 +195,7 @@ private fun RoomStage(person: Author?) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(
                 Modifier
-                    .glass(shape = OnvoShape.pill)
+                    .background(Color.Black.copy(alpha = 0.52f), OnvoShape.pill)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -257,7 +257,7 @@ private fun IdeaStage() {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    tr("membership.creator.builder"),
+                    tr("membership.creator.badge"),
                     style = OnvoTheme.type.callout.copy(fontWeight = FontWeight.Medium),
                     color = OnvoColors.Ink,
                     maxLines = 2,
@@ -272,7 +272,7 @@ private fun IdeaStage() {
                 Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .glass(shape = OnvoShape.pill)
+                    .background(Color.Black.copy(alpha = 0.56f), OnvoShape.pill)
                     .padding(start = 20.dp, end = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

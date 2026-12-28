@@ -274,7 +274,7 @@ private fun Account(
         title = "crew.title",
         icon = OnvoIcon.People,
         onOpen = { actions.open(SettingsSection.Crew) },
-        detail = tr("crew.subtitle"),
+        detail = tr("crew.settings"),
     )
 }
 

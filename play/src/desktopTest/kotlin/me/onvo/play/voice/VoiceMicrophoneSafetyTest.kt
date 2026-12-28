@@ -75,7 +75,7 @@ class VoiceMicrophoneSafetyTest {
                     is Effect.CloseMicrophone -> open -= effect.capture
                     is Effect.Publish -> published += effect
                     is Effect.StartWishTimer -> wish = effect.wish
-                    is Effect.Connect, is Effect.Disconnect, is Effect.StartRotationTimer, is Effect.Unpublish -> Unit
+                    is Effect.Connect, is Effect.Disconnect, is Effect.StartRotationTimer, is Effect.StartMoveTimer, is Effect.Unpublish -> Unit
                 }
             }
         }

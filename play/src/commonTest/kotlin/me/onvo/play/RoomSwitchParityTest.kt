@@ -8,7 +8,8 @@ import me.onvo.play.contract.RoomAudience
 import me.onvo.play.contract.RoomListing
 import me.onvo.play.contract.RoomMember
 import me.onvo.play.contract.RoomSnapshot
-import me.onvo.play.room.PlayEndpoint
+import me.onvo.play.contract.RoomVoiceChannel
+import me.onvo.play.network.PlayEndpoint
 import me.onvo.play.voice.VoiceSeat
 
 class RoomSwitchParityTest {
@@ -18,18 +19,19 @@ class RoomSwitchParityTest {
         isHost: Boolean = true,
         takesSwitch: Boolean = true,
     ) = RoomSnapshot(
-        id = "room-1",
-        selfID = "s1",
-        status = RoomSnapshot.Status.Connected,
-        listing = RoomListing(id = "room-1", name = "Lobby", occupied = 2, capacity = 6, game = "g1"),
-        members =
-            listOf(
-                RoomMember(id = "s1", host = isHost, connected = true),
-                RoomMember(id = "s2", host = false, connected = true),
-            ),
-        audience = RoomAudience(canChat = true, canSpeak = true, voiceChannel = "ch-1", voiceRevision = 1),
+        listing = RoomListing(id = "room-1", name = "Lobby", capacity = 6, occupied = 2, playing = 2, game = "g1"),
         voice = true,
         voiceAvailable = true,
+        voiceRevision = 1,
+        audience = RoomAudience(canChat = true, canSpeak = true, voice = RoomVoiceChannel.Room),
+        hostID = if (isHost) "s1" else "s2",
+        members =
+            listOf(
+                RoomMember(id = "s1", connected = true),
+                RoomMember(id = "s2", connected = true),
+            ),
+        selfID = "s1",
+        status = RoomSnapshot.Status.Connected,
         generation = generation,
         switchCapacity = if (takesSwitch) 8 else null,
         voiceInstance = voiceInstance,
@@ -53,9 +55,9 @@ class RoomSwitchParityTest {
 
     @Test
     fun `endpoint switches game path cleanly`() {
-        val ep = PlayEndpoint(baseURL = "https://api.onvo.me/v3", gameID = "g1")
+        val ep = PlayEndpoint(api = "https://api.onvo.me/v3", game = "g1")
         val next = ep.withGame("g2")
-        assertEquals("g2", next.gameID)
-        assertEquals("https://api.onvo.me/v3", next.baseURL)
+        assertEquals("g2", next.game)
+        assertTrue(next.play("rooms").contains("/play/g2/rooms"))
     }
 }

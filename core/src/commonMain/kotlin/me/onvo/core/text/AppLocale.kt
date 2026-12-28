@@ -9,9 +9,9 @@ data class AppLocaleInfo(
     val nativeName: String,
 ) {
     val base: String get() = code.substringBefore('-')
-    val isRtl: Boolean get() = base in RTL_BASES
-    val hasOnvoLetters: Boolean get() = base !in NON_ONVO_LETTER_BASES
-    val usesArabicFont: Boolean get() = base in ARABIC_SCRIPT_BASES
+    val isRtl: Boolean get() = base in AppLocale.RTL_BASES
+    val hasOnvoLetters: Boolean get() = base !in AppLocale.NON_ONVO_LETTER_BASES
+    val usesArabicFont: Boolean get() = base in AppLocale.ARABIC_SCRIPT_BASES
 }
 
 object AppLocale {

@@ -267,9 +267,11 @@ final class StoreKitBridge: NSObject, IosBillingHost {
                     )
                 }
             }
+            let finalById = byId
+            let finalMapped = mapped
             await MainActor.run {
-                self.giftStoreProducts = byId
-                IosBillingBridge.shared.updateGiftProducts(products: mapped)
+                self.giftStoreProducts = finalById
+                IosBillingBridge.shared.updateGiftProducts(products: finalMapped)
             }
         } catch {
             // Keep existing list on transient StoreKit errors.
@@ -289,34 +291,6 @@ final class StoreKitBridge: NSObject, IosBillingHost {
             _ = await verifyAndFinish(result)
         }
         await refreshEntitlement()
-    }
-
-    private func loadGiftProductsInternal() async {
-        do {
-            let loaded = try await Product.products(for: Array(Self.giftIDs.values))
-            var byId: [String: Product] = [:]
-            var mapped: [GiftBillingProduct] = []
-            for product in loaded {
-                byId[product.id] = product
-                if let months = Self.giftIDs.first(where: { $0.value == product.id })?.key {
-                    let micros = NSDecimalNumber(decimal: product.price * 1_000_000).int64Value
-                    mapped.append(
-                        GiftBillingProduct(
-                            months: Int32(months),
-                            productId: product.id,
-                            displayPrice: product.displayPrice,
-                            priceMicros: micros
-                        )
-                    )
-                }
-            }
-            await MainActor.run {
-                self.giftStoreProducts = byId
-                IosBillingBridge.shared.updateGiftProducts(products: mapped)
-            }
-        } catch {
-            // Keep existing list on transient StoreKit errors.
-        }
     }
 
     private func refreshEntitlement() async {

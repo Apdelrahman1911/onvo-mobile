@@ -8,6 +8,6 @@ import org.koin.dsl.module
 internal val gamePageModule =
     module {
         factory { GamePageSources(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-        viewModel { (id: String) -> GamePageViewModel(id, get()) }
+        viewModel { (id: String) -> GamePageViewModel(id, get(), getOrNull()) }
         viewModel { (game: String, comment: String?) -> GameRepliesViewModel(game, comment, get(), get(), get(), get(), get()) }
     }

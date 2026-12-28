@@ -39,6 +39,7 @@ internal actual val playerSystemModule: Module =
                 system = get<AndroidPlaySystem>(),
                 haptics = get(),
                 preferences = SharedPlayPreferences(context),
+                activity = getOrNull(),
                 transport = { scope -> LiveKitTransport(context, scope, farewells = get(PlayScope), permission = gate) },
             )
         }

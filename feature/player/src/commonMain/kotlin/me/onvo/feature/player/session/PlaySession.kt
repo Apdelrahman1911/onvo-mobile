@@ -22,6 +22,7 @@ import me.onvo.core.result.AppResult
 import me.onvo.core.text.Strings
 import me.onvo.design.icons.OnvoIcon
 import me.onvo.domain.games.Game
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.domain.play.PlayEntry
 import me.onvo.domain.play.PlayRequest
 import me.onvo.feature.player.chat.RoomChatModel
@@ -102,6 +103,7 @@ class PlayParts(
     /** One for each session, because it holds the audio of its room. */
     val transport: (CoroutineScope) -> VoiceTransport,
     val time: PlayTime = PlayTime(),
+    val activity: PlayActivityApi? = null,
 )
 
 /**
@@ -135,6 +137,8 @@ class PlaySession(
             scope = scope,
             farewells = parent,
             time = parts.time,
+            activityApi = parts.activity,
+            fromRoom = request.entry != PlayEntry.Solo,
         )
     private val status = RoomStatus(scope, parts.time, parts.haptics)
     private val roster = RoomPeople(scope) { room -> run.current().service.people(room) }
@@ -429,7 +433,8 @@ class PlaySession(
     private fun recordPlay() {
         val state = run.state.value
         val game = state.game ?: return
-        if (!state.hasAccount || isPreview || game.isLink) return
+        // The legacy endpoint records another game.start. Never call both for the same launch.
+        if (parts.activity != null || !state.hasAccount || isPreview || game.isLink) return
         scope.launch { parts.catalog.recordPlay(game.id, game.version) }
     }
 

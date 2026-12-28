@@ -4,11 +4,14 @@ import android.app.Application
 import com.google.android.gms.ads.MobileAds
 import me.onvo.composeApp.di.appModules
 import me.onvo.composeApp.di.picturesModule
+import me.onvo.data.games.PlayActivityHttp
 import me.onvo.design.media.OnvoImages
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.onvo.BuildConfig
 import me.onvo.platform.AppContextHolder
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.dsl.module
 
 class OnvoApplication : Application() {
     override fun onCreate() {
@@ -18,6 +21,9 @@ class OnvoApplication : Application() {
         startKoin {
             androidContext(this@OnvoApplication)
             modules(appModules() + picturesModule)
+            if (BuildConfig.PLAY_ACTIVITY) {
+                modules(module { single<PlayActivityApi> { PlayActivityHttp(get(), get(), get(), get(), platform = "android") } })
+            }
         }
 
         OnvoImages.install()

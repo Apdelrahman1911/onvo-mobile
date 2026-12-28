@@ -7,12 +7,30 @@ import kotlinx.collections.immutable.persistentListOf
 data class CreatorReport(
     val online: Int = 0,
     val totals: Metrics = Metrics(),
+    val timing: Timing? = null,
     val previous: Metrics = Metrics(),
     val daily: ImmutableList<Day> = persistentListOf(),
     val sources: ImmutableList<Source> = persistentListOf(),
     val retention: ImmutableList<Retention> = persistentListOf(),
 ) {
-    val isEmpty: Boolean get() = totals.starts == 0 && totals.opens == 0 && totals.impressions == 0
+    val hasPlaytime: Boolean get() = totals.seconds > 0
+    val isEmpty: Boolean get() = totals.starts == 0 && totals.opens == 0 && totals.impressions == 0 && !hasPlaytime
+
+    /**
+     * Only starts in this period with measured activity. Total time also includes
+     * sessions that started before the first day.
+     */
+    data class Timing(
+        val measuredStarts: Int,
+        val measuredSeconds: Int,
+    ) {
+        fun fits(totals: Metrics): Boolean =
+            measuredStarts >= 0 &&
+                measuredStarts <= totals.starts &&
+                measuredSeconds >= measuredStarts &&
+                measuredSeconds <= totals.seconds &&
+                (measuredStarts > 0 || measuredSeconds == 0)
+    }
 
     data class Metrics(
         val opens: Int = 0,

@@ -212,15 +212,18 @@ internal fun AnalyticsRoot(
                         )
                     else -> {
                         val loaded = report ?: return@Column
+                        val selectedMetric = if (metric == AnalyticsMetric.Playtime && !loaded.hasPlaytime) AnalyticsMetric.Plays else metric
                         Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
                             AnalyticsMetric.entries.chunked(2).forEach { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
                                     row.forEach { item ->
+                                        val missing = item == AnalyticsMetric.Playtime && !loaded.hasPlaytime
                                         MetricTile(
                                             metric = item,
                                             now = item.value(loaded.totals),
-                                            before = item.value(loaded.previous),
-                                            selected = item == metric,
+                                            before = if (missing) 0 else item.value(loaded.previous),
+                                            selected = item == selectedMetric,
+                                            missing = missing,
                                             onClick = {
                                                 haptics.select()
                                                 metric = item
@@ -230,7 +233,26 @@ internal fun AnalyticsRoot(
                                     }
                                 }
                             }
-                            DailyChartCard(loaded, metric)
+                            val timing = loaded.timing
+                            if (timing != null && loaded.totals.starts > 0) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.sm),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        tr("studio.insights.withTime"),
+                                        style = OnvoTheme.type.callout,
+                                        color = OnvoTheme.colors.textSecondary,
+                                    )
+                                    Text(
+                                        "\u2066${OnvoFormat.grouped(timing.measuredStarts)} / ${OnvoFormat.grouped(loaded.totals.starts)}\u2069",
+                                        style = OnvoTheme.type.callout.tabular(),
+                                        color = OnvoTheme.colors.text,
+                                    )
+                                }
+                            }
+                            DailyChartCard(loaded, selectedMetric)
                         }
                         AudienceSection(loaded.totals)
                         if (loaded.sources.any { it.starts > 0 }) {
@@ -253,6 +275,7 @@ private fun MetricTile(
     now: Int,
     before: Int,
     selected: Boolean,
+    missing: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -263,12 +286,12 @@ private fun MetricTile(
             .clip(OnvoShape.xl)
             .background(colors.card)
             .border(1.6.dp, if (selected) colors.ring else Color.Transparent, OnvoShape.xl)
-            .pressable(shape = OnvoShape.xl, onClick = onClick)
+            .pressable(shape = OnvoShape.xl, enabled = !missing, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(tr(metric.key), style = OnvoTheme.type.meta, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(metric.format(now), style = OnvoTheme.type.title.tabular(), color = colors.text, maxLines = 1)
+        Text(if (missing) "—" else metric.format(now), style = OnvoTheme.type.title.tabular(), color = colors.text, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (share != null && abs(share) >= 0.005) {
                 val up = share > 0

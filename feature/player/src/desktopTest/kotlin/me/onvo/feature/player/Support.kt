@@ -26,6 +26,7 @@ import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameCreator
 import me.onvo.domain.games.GameManifest
 import me.onvo.domain.games.GamePackage
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.domain.rooms.Room
 import me.onvo.feature.player.host.GameDocument
 import me.onvo.feature.player.host.GameHost
@@ -91,7 +92,7 @@ fun playTest(body: (Clockwork) -> Unit) {
 class Clockwork {
     private val scheduler = TestCoroutineScheduler()
     val scope = CoroutineScope(SupervisorJob() + MainThread(StandardTestDispatcher(scheduler)))
-    val time = PlayTime(now = { START + scheduler.currentTime }, sleep = { delay(it) })
+    val time = PlayTime(now = { START + scheduler.currentTime }, sleep = { delay(it) }, monotonicMs = { scheduler.currentTime })
 
     /** Everything that is ready has happened. */
     fun settle() = scheduler.runCurrent()
@@ -213,6 +214,7 @@ class TestCatalog(
     vararg games: Game = arrayOf(testGame()),
 ) : PlayCatalog {
     val games = games.associateBy { it.id }
+    var played = 0
     var rooms = mapOf<String, Room>()
 
     override fun known(gameId: String) = games[gameId]
@@ -240,7 +242,9 @@ class TestCatalog(
     override suspend fun recordPlay(
         gameId: String,
         version: Int,
-    ) = Unit
+    ) {
+        played++
+    }
 
     override fun releases(gameId: String): Flow<ReleaseNotice> = emptyFlow()
 }
@@ -451,9 +455,11 @@ class TestLauncher : PlayLauncher {
         card: Game?,
         needsCurrent: Boolean,
         isSignedIn: Boolean,
+        onResolved: (Game) -> Unit,
         progress: (Double) -> Unit,
     ): PlayLaunch {
         launches += 1
+        onResolved(card ?: testGame(gameId))
         download?.await()
         failure?.let { throw PlayFailureException(it) }
         stored += gameId
@@ -523,6 +529,7 @@ class CenterBench(
     val clock: Clockwork,
     val preferences: MemoryPreferences = MemoryPreferences(),
     val catalog: TestCatalog = TestCatalog(testGame(), testGame("fern")),
+    activity: PlayActivityApi? = null,
 ) {
     val launcher = TestLauncher()
     val hosts = TestHosts()
@@ -539,6 +546,7 @@ class CenterBench(
             preferences = preferences,
             transport = { UnavailableVoiceTransport() },
             time = clock.time,
+            activity = activity,
         )
     val center = PlayCenterImpl(parts, clock.scope)
 

@@ -249,6 +249,8 @@ class ApiClientFactory(
                         }
                     }
                 level = if (isDebug) LogLevel.HEADERS else LogLevel.NONE
+                // A private play link is an access credential in the game path.
+                filter { request -> !request.url.encodedPath.contains("/games/link_") }
                 // Redact the bearer token so the access JWT never lands in logs.
                 sanitizeHeader { name -> secretHeaders.any { name.equals(it, ignoreCase = true) } }
             }

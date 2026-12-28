@@ -116,6 +116,7 @@ internal class WebGameHost(
 
     override var onStop: (() -> Unit)? = null
     override val hasPage: Boolean get() = page != null
+    override val idleMs: Long? get() = page?.webView?.idleMs
 
     override var presence: GameHost.Presence = GameHost.Presence.Covered
         set(value) {

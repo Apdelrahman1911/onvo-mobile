@@ -172,6 +172,7 @@ android {
     buildFeatures.resValues = true
 
     defaultConfig {
+        buildConfigField("boolean", "PLAY_ACTIVITY", (findProperty("onvo.playActivity") == "true").toString())
         // D7: base URLs are NOT defined here. The runtime DI binds `platformBaseUrlProvider()`,
         // whose Android actual reads `:data`'s BuildConfig (`ONVO_API_BASE_URL` etc., see
         // data/build.gradle.kts + AndroidBaseUrl.kt) — that is the single authoritative channel.

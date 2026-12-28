@@ -277,6 +277,10 @@ class GamesRepositoryImpl(
         return answer
     }
 
+    override fun playRecorded(id: String) {
+        if (isMember && !GameID.isLink(id)) lists.played(id)
+    }
+
     // For the creator
 
     override suspend fun setPinned(

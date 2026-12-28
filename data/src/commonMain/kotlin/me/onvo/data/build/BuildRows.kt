@@ -63,26 +63,38 @@ internal fun JsonRow.gameBuild() = GameBuild(
 
 internal fun JsonRow.gameImpact() = GameImpact(live = int("live"), players = int("players"), rooms = int("rooms"))
 
-internal fun JsonRow.creatorReport(): CreatorReport = CreatorReport(
-    online = int("online") ?: 0,
-    totals = row("totals")?.reportMetrics() ?: CreatorReport.Metrics(),
-    previous = row("previous")?.reportMetrics() ?: CreatorReport.Metrics(),
-    daily = list("daily") { CreatorReport.Day(day = it.text("day") ?: it.missing("day"), metrics = it.reportMetrics()) }.toImmutableList(),
-    sources = list("sources") {
-        CreatorReport.Source(
-            source = it.text("source") ?: it.missing("source"),
-            opens = it.int("opens") ?: 0,
-            starts = it.int("starts") ?: 0,
-        )
-    }.toImmutableList(),
-    retention = list("retention") {
-        CreatorReport.Retention(
-            day = it.int("day") ?: it.missing("day"),
-            cohort = it.int("cohort") ?: 0,
-            retained = it.int("retained") ?: 0,
-        )
-    }.toImmutableList(),
-)
+internal fun JsonRow.creatorReport(): CreatorReport {
+    val totals = row("totals")?.reportMetrics() ?: CreatorReport.Metrics()
+    val measured =
+        row("timing")?.let { timing ->
+            val starts = timing.int("measuredStarts") ?: timing.int("measured_starts")
+            val seconds = timing.int("measuredSeconds") ?: timing.int("measured_seconds")
+            if (starts != null && seconds != null) CreatorReport.Timing(starts, seconds) else null
+        }
+    return CreatorReport(
+        online = int("online") ?: 0,
+        totals = totals,
+        timing = measured?.takeIf { it.fits(totals) },
+        previous = row("previous")?.reportMetrics() ?: CreatorReport.Metrics(),
+        daily = list("daily") { CreatorReport.Day(day = it.text("day") ?: it.missing("day"), metrics = it.reportMetrics()) }.toImmutableList(),
+        sources =
+            list("sources") {
+                CreatorReport.Source(
+                    source = it.text("source") ?: it.missing("source"),
+                    opens = it.int("opens") ?: 0,
+                    starts = it.int("starts") ?: 0,
+                )
+            }.toImmutableList(),
+        retention =
+            list("retention") {
+                CreatorReport.Retention(
+                    day = it.int("day") ?: it.missing("day"),
+                    cohort = it.int("cohort") ?: 0,
+                    retained = it.int("retained") ?: 0,
+                )
+            }.toImmutableList(),
+    )
+}
 
 private fun JsonRow.reportMetrics(): CreatorReport.Metrics = CreatorReport.Metrics(
     opens = int("opens") ?: 0,

@@ -176,7 +176,11 @@ private fun Identity(
                             .size(30.dp)
                             .border(2.5.dp, OnvoTheme.colors.canvas, CircleShape)
                             .background(OnvoTheme.colors.action, CircleShape)
-                            .pressable(label = addLabel, shape = CircleShape) { navigator.present(Sheet.ComposeStory()) },
+                            .pressable(
+                                onClick = { navigator.present(Sheet.ComposeStory()) },
+                                label = addLabel,
+                                shape = CircleShape,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(OnvoIcon.Plus, null, size = 16.dp, tint = OnvoTheme.colors.onAction)

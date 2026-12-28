@@ -7,6 +7,11 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import me.onvo.core.result.AppResult
 import me.onvo.domain.games.Game
 import me.onvo.feature.player.host.GameDocument
@@ -17,6 +22,7 @@ import me.onvo.feature.player.host.IosWebGameHost
 import me.onvo.feature.player.service.PlaySystem
 import me.onvo.feature.player.service.QuietPlaySystem
 import me.onvo.feature.player.session.AppState
+import me.onvo.feature.player.session.PlayAccount
 import me.onvo.feature.player.session.PlayCatalog
 import me.onvo.feature.player.session.PlayEngine
 import me.onvo.feature.player.session.PlayFailure
@@ -30,18 +36,19 @@ import me.onvo.feature.player.voice.UnavailableVoiceTransport
 import me.onvo.play.contract.DocumentMeta
 import me.onvo.play.contract.DocumentStore
 import me.onvo.play.contract.PlayError
+import me.onvo.play.contract.PlayGame
 import me.onvo.play.contract.PlayService
-import me.onvo.play.contract.RoomBenefits
-import me.onvo.play.contract.RoomJoinOptions
-import me.onvo.play.contract.RoomLink
-import me.onvo.play.contract.RoomListing
-import me.onvo.play.contract.RoomOptions
-import me.onvo.play.contract.RoomPerson
-import me.onvo.play.contract.RoomSeatProfile
-import me.onvo.play.contract.RoomWait
 import me.onvo.play.contract.SoloSaveStore
 import me.onvo.play.contract.StoredDocument
 import me.onvo.play.json.RawJSON
+import me.onvo.play.network.HTTPRequest
+import me.onvo.play.network.HTTPResponse
+import me.onvo.play.network.PlayClient
+import me.onvo.play.network.PlayEnvironment
+import me.onvo.play.network.PlaySocket
+import me.onvo.play.network.PlaySocketDialer
+import me.onvo.play.network.PlayTransport
+import me.onvo.play.network.SocketEvent
 import me.onvo.play.session.GameSession
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -49,27 +56,47 @@ import platform.CoreCrypto.CC_SHA256
 import platform.CoreCrypto.CC_SHA256_DIGEST_LENGTH
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
+import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSISO8601DateFormatter
+import platform.Foundation.NSMutableURLRequest
+import platform.Foundation.NSString
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
+import platform.Foundation.NSURLSession
+import platform.Foundation.NSURLSessionConfiguration
+import platform.Foundation.NSURLSessionWebSocketCloseCodeNormalClosure
+import platform.Foundation.NSURLSessionWebSocketMessage
+import platform.Foundation.NSURLSessionWebSocketMessageTypeData
+import platform.Foundation.NSURLSessionWebSocketMessageTypeString
+import platform.Foundation.NSURLSessionWebSocketTask
+import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDefaults
+import platform.Foundation.create
+import platform.Foundation.dataTaskWithRequest
+import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataWithContentsOfURL
+import platform.Foundation.setHTTPBody
+import platform.Foundation.setHTTPMethod
+import platform.Foundation.setValue
 import platform.posix.memcpy
 
 internal actual val playerSystemModule: Module =
     module {
         single<PlaySystem> { QuietPlaySystem().apply { appState.value = AppState.Active } }
         single {
+            val services = IosPlayServices(addresses = get(), account = get())
             PlayParts(
-                launcher = IosPlayLauncher(catalog = get()),
+                launcher = IosPlayLauncher(catalog = get(), service = services::service),
                 hosts =
                     object : GameHostFactory {
-                        override fun create(session: GameSession): GameHost = IosWebGameHost()
+                        override fun create(session: GameSession): GameHost = IosWebGameHost(session)
                     },
                 account = get(),
                 catalog = get(),
                 system = get(),
                 haptics = get(),
                 preferences = IosPlayPreferences(),
+                activity = getOrNull(),
                 transport = { UnavailableVoiceTransport() },
             )
         }
@@ -94,6 +121,7 @@ private class IosPlayPreferences : PlayPreferences {
 
 private class IosPlayLauncher(
     private val catalog: PlayCatalog,
+    private val service: (PlayGame, String?) -> PlayService,
 ) : PlayLauncher {
     private val cache = mutableMapOf<String, ByteArray>()
 
@@ -103,6 +131,7 @@ private class IosPlayLauncher(
         card: Game?,
         needsCurrent: Boolean,
         isSignedIn: Boolean,
+        onResolved: (Game) -> Unit,
         progress: (Double) -> Unit,
     ): PlayLaunch {
         val resolved =
@@ -121,6 +150,9 @@ private class IosPlayLauncher(
                     }
                 }
             }
+        val isPreview = previewVersion != null
+        if (!isSignedIn && (isPreview || !resolved.allowsGuests)) throw PlayFailureException(PlayFailure.SignIn)
+        onResolved(resolved)
         progress(0.3)
         val doc = downloadAndVerify(resolved, isPreview = previewVersion != null)
         progress(1.0)
@@ -141,9 +173,9 @@ private class IosPlayLauncher(
         val playGame = game.toPlayGame(isPreview = isPreview)
         val deviceDocs = MemoryDocumentStore()
         val solo = MemorySoloSaveStore()
-        val service = IosOfflinePlayService()
-        val session = GameSession(playGame, service, deviceDocs, solo)
-        return PlayEngine(game = playGame, session = session, service = service)
+        val playService = service(playGame, sessionID)
+        val session = GameSession(playGame, playService, deviceDocs, solo)
+        return PlayEngine(game = playGame, session = session, service = playService)
     }
 
     override suspend fun prefetch(game: Game) {
@@ -267,29 +299,218 @@ private class MemoryDocumentStore : DocumentStore {
     }
 }
 
-private class IosOfflinePlayService : PlayService {
-    override val hasAccount: Boolean = false
-    override val accountDocuments: DocumentStore? = null
-    override val sharedDocuments: DocumentStore? = null
+private class IosPlayServices(
+    private val addresses: PlayAddresses,
+    private val account: PlayAccount,
+) {
+    private val session: NSURLSession by lazy {
+        val config =
+            NSURLSessionConfiguration.ephemeralSessionConfiguration().apply {
+                HTTPShouldSetCookies = false
+                URLCache = null
+                timeoutIntervalForRequest = 8.0
+                timeoutIntervalForResource = 8.0
+            }
+        NSURLSession.sessionWithConfiguration(config)
+    }
 
-    override suspend fun me(): RoomPerson = throw PlayError.offline
+    private val environment by lazy {
+        PlayEnvironment(
+            transport = IosPlayTransport(session),
+            dialer = IosPlaySocketDialer(session),
+        )
+    }
 
-    override suspend fun people(room: String): List<RoomSeatProfile> = emptyList()
+    fun service(
+        game: PlayGame,
+        sessionID: String?,
+    ): PlayService = PlayClient(game, addresses.api, sessionID, account, environment)
+}
 
-    override suspend fun rooms(): List<RoomListing> = emptyList()
+private class IosPlayTransport(
+    private val session: NSURLSession,
+) : PlayTransport {
+    override suspend fun send(request: HTTPRequest): HTTPResponse =
+        suspendCancellableCoroutine { cont ->
+            val url =
+                NSURL.URLWithString(request.url)
+                    ?: run {
+                        cont.resumeWithException(PlayError("invalid_endpoint"))
+                        return@suspendCancellableCoroutine
+                    }
+            val req =
+                NSMutableURLRequest.requestWithURL(
+                    URL = url,
+                    cachePolicy = NSURLRequestReloadIgnoringLocalCacheData,
+                    timeoutInterval = 8.0,
+                ).apply {
+                    setHTTPMethod(request.method)
+                    request.headers.forEach { (k, v) -> setValue(v, forHTTPHeaderField = k) }
+                    request.body?.let { bodyText ->
+                        val bodyData = NSString.create(string = bodyText).dataUsingEncoding(NSUTF8StringEncoding)
+                        setHTTPBody(bodyData)
+                    }
+                }
+            val task =
+                session.dataTaskWithRequest(req) { data, response, error ->
+                    if (!cont.isActive) return@dataTaskWithRequest
+                    if (error != null) {
+                        val code = error.code
+                        val mapped = if (code == -1001L) PlayError.timeout else PlayError.offline
+                        cont.resumeWithException(mapped)
+                        return@dataTaskWithRequest
+                    }
+                    val http = response as? NSHTTPURLResponse
+                    if (http == null) {
+                        cont.resumeWithException(PlayError.serviceUnavailable)
+                        return@dataTaskWithRequest
+                    }
+                    val bytes = data?.toByteArray() ?: ByteArray(0)
+                    val setCookie =
+                        http.allHeaderFields.entries
+                            .firstOrNull { (it.key as? String)?.equals("Set-Cookie", ignoreCase = true) == true }
+                            ?.value as? String
+                    cont.resume(
+                        HTTPResponse(
+                            status = http.statusCode.toInt(),
+                            body = bytes.decodeToString(),
+                            setCookie = setCookie?.takeIf(String::isNotEmpty),
+                        ),
+                    )
+                }
+            cont.invokeOnCancellation { task.cancel() }
+            task.resume()
+        }
+}
 
-    override suspend fun benefits(): RoomBenefits = throw PlayError.offline
+private class IosPlaySocketDialer(
+    private val session: NSURLSession,
+) : PlaySocketDialer {
+    override fun dial(
+        url: String,
+        subprotocol: String?,
+    ): PlaySocket {
+        val nsUrl = NSURL.URLWithString(url) ?: return ClosedPlaySocket()
+        val req =
+            NSMutableURLRequest.requestWithURL(nsUrl).apply {
+                if (!subprotocol.isNullOrBlank()) {
+                    setValue(subprotocol, forHTTPHeaderField = "Sec-WebSocket-Protocol")
+                }
+            }
+        val task = session.webSocketTaskWithRequest(req)
+        return IosPlaySocket(task)
+    }
+}
 
-    override suspend fun info(room: String): RoomListing = throw PlayError.offline
+private class ClosedPlaySocket : PlaySocket {
+    private val channel =
+        Channel<SocketEvent>(Channel.BUFFERED).apply {
+            trySend(SocketEvent.Closed(1006, "invalid_url"))
+            close()
+        }
 
-    override suspend fun create(
-        options: RoomOptions,
-        progress: (RoomWait) -> Unit,
-    ): RoomLink = throw PlayError.offline
+    override val events: ReceiveChannel<SocketEvent> = channel
+    override val bufferedBytes: Int = 0
 
-    override suspend fun join(
-        room: String,
-        options: RoomJoinOptions,
-        progress: (RoomWait) -> Unit,
-    ): RoomLink = throw PlayError.offline
+    override fun send(text: String) = Unit
+
+    override fun send(bytes: ByteArray) = Unit
+
+    override fun ping(answer: (Boolean) -> Unit) = answer(false)
+
+    override fun close(
+        code: Int,
+        reason: String,
+    ) = Unit
+}
+
+private class IosPlaySocket(
+    private val task: NSURLSessionWebSocketTask,
+) : PlaySocket {
+    private val channel = Channel<SocketEvent>(Channel.UNLIMITED)
+    private var closed = false
+    override val events: ReceiveChannel<SocketEvent> = channel
+    override val bufferedBytes: Int = 0
+
+    init {
+        task.resume()
+        channel.trySend(SocketEvent.Opened)
+        receiveNext()
+    }
+
+    private fun receiveNext() {
+        if (closed) return
+        task.receiveMessageWithCompletionHandler { message, error ->
+            if (closed) return@receiveMessageWithCompletionHandler
+            if (error != null) {
+                finish(1006, error.localizedDescription)
+                return@receiveMessageWithCompletionHandler
+            }
+            if (message != null) {
+                when (message.type) {
+                    NSURLSessionWebSocketMessageTypeString ->
+                        message.string?.let { channel.trySend(SocketEvent.Text(it)) }
+                    NSURLSessionWebSocketMessageTypeData ->
+                        message.data?.toByteArray()?.let { channel.trySend(SocketEvent.Binary(it)) }
+                    else -> Unit
+                }
+            }
+            receiveNext()
+        }
+    }
+
+    override fun send(text: String) {
+        if (closed) return
+        task.sendMessage(NSURLSessionWebSocketMessage(string = text)) { error ->
+            if (error != null) finish(1006, error.localizedDescription)
+        }
+    }
+
+    override fun send(bytes: ByteArray) {
+        if (closed) return
+        val data =
+            bytes.usePinned { pinned ->
+                NSData.create(
+                    bytes = if (bytes.isEmpty()) null else pinned.addressOf(0),
+                    length = bytes.size.toULong(),
+                )
+            }
+        task.sendMessage(NSURLSessionWebSocketMessage(data = data)) { error ->
+            if (error != null) finish(1006, error.localizedDescription)
+        }
+    }
+
+    override fun ping(answer: (Boolean) -> Unit) {
+        if (closed) {
+            answer(false)
+            return
+        }
+        task.sendPingWithPongReceiveHandler { error ->
+            answer(error == null && !closed)
+        }
+    }
+
+    override fun close(
+        code: Int,
+        reason: String,
+    ) {
+        if (closed) return
+        closed = true
+        val reasonData = reason.takeIf(String::isNotEmpty)?.let { NSString.create(string = it).dataUsingEncoding(NSUTF8StringEncoding) }
+        task.cancelWithCloseCode(
+            closeCode = if (code == 1000) NSURLSessionWebSocketCloseCodeNormalClosure else code.toLong(),
+            reason = reasonData,
+        )
+        channel.close()
+    }
+
+    private fun finish(
+        code: Int,
+        reason: String,
+    ) {
+        if (closed) return
+        closed = true
+        channel.trySend(SocketEvent.Closed(code, reason))
+        channel.close()
+    }
 }

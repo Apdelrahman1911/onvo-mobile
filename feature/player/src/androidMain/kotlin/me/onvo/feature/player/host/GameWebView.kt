@@ -44,7 +44,8 @@ internal class GameWebView(
     /** `SystemClock.uptimeMillis` of the last real touch or key. A page can not make these up. */
     private var touchedAt = Long.MIN_VALUE / 2
 
-    val wasJustTouched: Boolean get() = SystemClock.uptimeMillis() - touchedAt < TOUCH_LASTS
+    val idleMs: Long get() = SystemClock.uptimeMillis() - touchedAt
+    val wasJustTouched: Boolean get() = idleMs < TOUCH_LASTS
 
     init {
         // Its own store, so that a game and the other pages of the app can never meet. It has to

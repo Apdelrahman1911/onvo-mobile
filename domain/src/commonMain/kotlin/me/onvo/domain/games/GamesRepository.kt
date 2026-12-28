@@ -83,6 +83,9 @@ interface GamesRepository {
         version: Int,
     ): EmptyResult<AppError>
 
+    /** Refreshes the member Played shelf after an activity start succeeds. */
+    fun playRecorded(id: String) = Unit
+
     // For the creator
 
     /** Shows the game first on the profile (up to 3 pinned games, each with an optional note). */

@@ -61,14 +61,7 @@ internal fun OwnActions(modifier: Modifier = Modifier) {
                 fullWidth = true,
             )
         },
-        end = {
-            IconButton(
-                OnvoIcon.StoryAdd,
-                tr("stories.add"),
-                { navigator.present(Sheet.ComposeStory()) },
-                surface = IconButtonSurface.Fill,
-            )
-        },
+        end = null,
     )
 }
 
@@ -194,13 +187,13 @@ private fun ActionLine(
     modifier: Modifier,
     first: @Composable (Modifier) -> Unit,
     second: (@Composable (Modifier) -> Unit)?,
-    end: @Composable () -> Unit,
+    end: (@Composable () -> Unit)?,
 ) {
     if (isLargeText()) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
             first(Modifier.fillMaxWidth())
             second?.invoke(Modifier.fillMaxWidth())
-            end()
+            end?.invoke()
         }
     } else {
         Row(
@@ -210,7 +203,7 @@ private fun ActionLine(
         ) {
             first(Modifier.weight(1f))
             second?.invoke(Modifier.weight(1f))
-            end()
+            end?.invoke()
         }
     }
 }

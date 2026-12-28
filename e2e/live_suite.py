@@ -274,7 +274,31 @@ def _step_back(ui, lang: str = "en") -> bool:
         return True
     vw, vh = _viewport(ui)
     if row() == "ios":
-        # Swipe down for full-screen StoryViewer/sheets, or edge swipe for pushed pages
+        # Swift NavigationStack back chevron (<) often sits top-leading without an exact "Back" label.
+        top_nav_btns = [
+            n
+            for n in nodes
+            if is_visible(n)
+            and n.get("enabled", True) is not False
+            and node_role(n) in {"button", "image"}
+            and (n.get("bounds") or {}).get("y", 999) < 105
+            and (n.get("bounds") or {}).get("width", 999) < 110
+            and (n.get("bounds") or {}).get("height", 999) < 90
+            and (
+                ((n.get("bounds") or {}).get("x", 999) > vw - 84)
+                if lang == "ar"
+                else ((n.get("bounds") or {}).get("x", 999) < 84)
+            )
+        ]
+        if top_nav_btns:
+            top_nav_btns.sort(
+                key=lambda n: (n.get("bounds") or {}).get("x", 0),
+                reverse=(lang == "ar"),
+            )
+            ui.click_node(top_nav_btns[0])
+            time.sleep(1.0)
+            return True
+        # Fallback: swipe down for full-screen StoryViewer/sheets, or edge swipe for pushed pages
         _swipe(ui, vw // 2, int(vh * 0.24), vw // 2, int(vh * 0.86), duration_ms=320)
         time.sleep(0.7)
         if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
@@ -704,6 +728,16 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     time.sleep(2.2)
     _dismiss_ios_alerts(ui, max_rounds=3)
+    # Swift presents "Complete your profile" modal sheet slightly after the shell mounts.
+    if find_by_candidates(ui.nodes(), ("complete your profile", "أكمل ملفك الشخصي")):
+        ui.capture(evidence, screenshots, "04-profile-setup-prompt")
+        not_now = find_by_candidates(ui.last_nodes, ("not now", "ليس الآن"))
+        if not_now:
+            ui.click_node(not_now)
+            time.sleep(1.0)
+        else:
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
     # Dismiss optional "Confirm your email" reminder card if shown above the Home header
     later_btn = find_by_candidates(ui.nodes(), ("later", "لاحقًا", "لاحقا"))
     if later_btn and (later_btn.get("bounds") or {}).get("y", 999) < _viewport(ui)[1] * 0.45:
@@ -740,6 +774,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         evidence.finish("fail", "Cold restart lost authenticated session")
         raise RuntimeError("Session did not persist across cold restart")
     time.sleep(2.0)
+    if find_by_candidates(ui.nodes(), ("complete your profile", "أكمل ملفك الشخصي")):
+        not_now = find_by_candidates(ui.last_nodes, ("not now", "ليس الآن"))
+        if not_now:
+            ui.click_node(not_now)
+            time.sleep(1.0)
+        else:
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
     ui.capture(evidence, screenshots, "06-cold-restart-session")
     evidence.finish("pass", "ONVO 4.0 Welcome -> email -> invalid-pw -> live sign-in -> cold-restart persisted")
 

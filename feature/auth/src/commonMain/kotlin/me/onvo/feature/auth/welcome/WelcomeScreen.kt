@@ -53,7 +53,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -414,7 +413,7 @@ private fun Terms(
     modifier: Modifier,
 ) {
     val source = tr("auth.welcome.terms")
-    val link = TextLinkStyles(SpanStyle(color = OnvoTheme.colors.text, textDecoration = TextDecoration.Underline))
+    val link = TextLinkStyles(SpanStyle(color = OnvoTheme.colors.text))
     val text = remember(source, link) { linked(source, link, links::page) }
     Text(text, modifier, OnvoTheme.colors.textSecondary, style = OnvoTheme.type.caption, textAlign = TextAlign.Center)
 }

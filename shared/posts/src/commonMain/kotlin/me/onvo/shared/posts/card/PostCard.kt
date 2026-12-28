@@ -1,5 +1,6 @@
 package me.onvo.shared.posts.card
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import me.onvo.core.text.Strings
 import me.onvo.design.text.tr
 import me.onvo.design.theme.LocalLanguage
+import me.onvo.design.theme.OnvoShape
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.people.Author
@@ -56,10 +59,12 @@ fun PostCard(
     Column(
         modifier
             .fillMaxWidth()
+            .padding(horizontal = OnvoSpacing.md, vertical = 4.dp)
+            .clip(OnvoShape.card)
+            .background(OnvoTheme.colors.card)
             .postButton(post, onLongClick = { menuIsOpen = true }, onClick = open)
-            .bottomLine()
-            .padding(horizontal = OnvoSpacing.page)
-            .padding(top = OnvoSpacing.lg, bottom = 2.dp),
+            .padding(horizontal = 14.dp)
+            .padding(top = 14.dp, bottom = 4.dp),
     ) {
         if (post.isComment) ReplyContextLine(post, Modifier.silent())
         post.repostedBy?.let { RepostLine(it, Modifier.silent()) }

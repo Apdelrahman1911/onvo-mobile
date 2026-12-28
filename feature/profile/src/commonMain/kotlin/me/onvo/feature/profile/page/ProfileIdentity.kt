@@ -25,6 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -73,7 +74,7 @@ internal fun ProfileFace(
             modifier
                 .contextMenu(if (stories != null && photo != null) listOf(seesPhoto) else emptyList())
                 .then(if (isOnArt) Modifier.background(OnvoTheme.colors.canvas, haloShape).padding(6.dp) else Modifier),
-        size = if (isSmall) 62.dp else 86.dp,
+        size = if (isSmall) 78.dp else 108.dp,
         isBusiness = person.isBusiness,
         ring =
             when (stories?.areSeen) {
@@ -101,7 +102,7 @@ internal fun ProfileName(
     modifier: Modifier = Modifier,
 ) {
     val copy = tr("games.replies.copy")
-    Column(modifier) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         MemberName(
             name = person.name,
             marks = marks,
@@ -113,7 +114,10 @@ internal fun ProfileName(
             style = OnvoTheme.type.title,
             wraps = true,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = "@${person.username}".leftToRight(),
                 modifier =
@@ -147,6 +151,8 @@ internal fun ProfileBio(
             modifier = Modifier.fillMaxWidth(),
             color = OnvoTheme.colors.text,
             style = OnvoTheme.type.callout.copy(textDirection = TextDirection.Content),
+            textAlign = TextAlign.Center,
+            maxLines = 4,
         )
     }
 }

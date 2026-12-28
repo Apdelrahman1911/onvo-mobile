@@ -99,10 +99,10 @@ private fun AvatarArt(
         is AvatarFace.Initial, AvatarFace.Person -> LetterFace(name, size)
         AvatarFace.Guest ->
             Box(
-                Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF5B616E), Color(0xFF3A3F49)))),
+                Modifier.fillMaxSize().background(if (OnvoTheme.colors.isDark) Color(0xFF2C2C2E) else Color(0xFFDADAD6)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(OnvoIcon.Incognito, null, isSolid = true, size = size * 0.56f, tint = Color.White.copy(alpha = 0.92f))
+                Icon(OnvoIcon.Person, null, isSolid = true, size = size * 0.56f, tint = Color.White)
             }
     }
 }

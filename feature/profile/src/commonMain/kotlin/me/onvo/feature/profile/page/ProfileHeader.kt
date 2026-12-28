@@ -1,10 +1,14 @@
 package me.onvo.feature.profile.page
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -26,7 +31,9 @@ import me.onvo.design.media.mediaViewerSource
 import me.onvo.design.media.rememberMediaViewer
 import me.onvo.design.text.tr
 import me.onvo.design.theme.LocalReduceMotion
+import me.onvo.design.theme.OnvoRadius
 import me.onvo.design.theme.OnvoSpacing
+import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.people.Author
 import me.onvo.domain.people.Profile
 import me.onvo.feature.profile.page.ProfileContract.Intent
@@ -54,30 +61,40 @@ internal fun ProfileHeader(
     val reduceMotion = LocalReduceMotion.current
     val viewer = rememberMediaViewer()
     val showPhoto = { person?.photo?.let { viewer.open(listOf(MediaItem(it, label = person.name))) } ?: Unit }
+    val stageShape = RoundedCornerShape(bottomStart = OnvoRadius.card, bottomEnd = OnvoRadius.card)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (hasArt) {
-            ProfileBandArt(
-                band = state.band,
-                person = person,
-                height = bandHeight,
-                topInset = barBottom,
-                scrolled = { if (reduceMotion) 0f else parts.scroll.scrolled.coerceAtMost(4_000f) },
-            ) {
-                val pinned = (state.band as? ProfileBand.OfGame)?.let { band -> state.games.shown.firstOrNull { it.id == band.id } }
-                if (pinned != null) BandGame(pinned, pageWidth) { parts.doors.game(pinned) }
-            }
-        }
         Column(
             Modifier
-                .readable()
-                .then(if (hasArt) Modifier.pulledUp(35.dp) else Modifier.padding(top = barBottom + OnvoSpacing.sm))
-                .padding(horizontal = OnvoSpacing.page),
+                .fillMaxWidth()
+                .then(if (!hasArt) Modifier.clip(stageShape).background(OnvoTheme.colors.card) else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Identity(state, person, hasArt, parts, showPhoto, Modifier.reportsEnd(parts.scroll), Modifier.photoSource(viewer, person))
-            if (profile == null) {
-                ProfileSkeleton(Modifier.padding(top = OnvoSpacing.lg))
-            } else {
-                Details(state, profile, presence, parts, onIntent, showPhoto)
+            if (hasArt) {
+                ProfileBandArt(
+                    band = state.band,
+                    person = person,
+                    height = bandHeight,
+                    topInset = barBottom,
+                    scrolled = { if (reduceMotion) 0f else parts.scroll.scrolled.coerceAtMost(4_000f) },
+                ) {
+                    val pinned = (state.band as? ProfileBand.OfGame)?.let { band -> state.games.shown.firstOrNull { it.id == band.id } }
+                    if (pinned != null) BandGame(pinned, pageWidth) { parts.doors.game(pinned) }
+                }
+            }
+            Column(
+                Modifier
+                    .readable()
+                    .then(if (hasArt) Modifier.pulledUp(42.dp) else Modifier.padding(top = barBottom + OnvoSpacing.sm))
+                    .padding(horizontal = OnvoSpacing.page)
+                    .padding(bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Identity(state, person, hasArt, parts, showPhoto, Modifier.reportsEnd(parts.scroll), Modifier.photoSource(viewer, person))
+                if (profile == null) {
+                    ProfileSkeleton(Modifier.padding(top = OnvoSpacing.lg))
+                } else {
+                    Details(state, profile, presence, parts, onIntent, showPhoto)
+                }
             }
         }
         // Above the face it would cover the art.
@@ -116,24 +133,43 @@ private fun Identity(
                 affiliation = person.affiliation?.toBadge(),
             )
         }
-    Column(modifier) {
-        ProfileFace(
-            person = person,
-            isSmall = state.profile?.smallAvatar == true,
-            stories = state.stories,
-            isOnArt = hasArt,
-            onStory = { state.stories?.let { parts.doors.story(it, person) } },
-            onPhoto = onPhoto,
-            // The edge around the face sticks out of the text column.
-            modifier = faceModifier.then(if (hasArt) Modifier.offset(x = (-6).dp) else Modifier),
-        )
+    val profile = state.profile
+    val isBlocked = state.access == Profile.Access.Blocked
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileCountSide(
+                count = if (profile != null && !isBlocked) profile.counts.followers else null,
+                label = tr("profile.followersLabel"),
+                onOpen = if (profile != null && !isBlocked && state.isOpen) ({ parts.doors.followers(profile.username) }) else null,
+                modifier = Modifier.weight(1f).offset(y = 14.dp),
+            )
+            ProfileFace(
+                person = person,
+                isSmall = state.profile?.smallAvatar == true,
+                stories = state.stories,
+                isOnArt = hasArt,
+                onStory = { state.stories?.let { parts.doors.story(it, person) } },
+                onPhoto = onPhoto,
+                modifier = faceModifier,
+            )
+            ProfileCountSide(
+                count = if (profile != null && !isBlocked) profile.counts.following else null,
+                label = tr("profile.followingLabel"),
+                onOpen = if (profile != null && !isBlocked && state.isOpen) ({ parts.doors.following(profile.username) }) else null,
+                modifier = Modifier.weight(1f).offset(y = 14.dp),
+            )
+        }
         ProfileName(
             person = person,
             marks = marks,
             country = state.profile?.country?.let { OnvoCountry.byCode[it.uppercase()] },
             onSeals = { explains = true },
             onCopyHandle = { parts.doors.copyHandle(person) },
-            modifier = Modifier.padding(top = if (hasArt) OnvoSpacing.xs else 10.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
     }
     if (explains) {
@@ -158,7 +194,7 @@ private fun Details(
     val doors = parts.doors
     val isBlocked = state.access == Profile.Access.Blocked
     val bio = profile.bio?.trim().orEmpty()
-    if (bio.isNotEmpty()) ProfileBio(bio, doors.content, Modifier.padding(top = OnvoSpacing.md))
+    if (bio.isNotEmpty()) ProfileBio(bio, doors.content, Modifier.padding(top = OnvoSpacing.sm))
     ProfileLinks(
         url = doors.publicUrl(profile.username),
         links = profile.links,
@@ -168,17 +204,7 @@ private fun Details(
         onWeb = { doors.web(profile.username) },
         modifier = Modifier.padding(top = OnvoSpacing.sm),
     )
-    if (!isBlocked) {
-        ProfileCounts(
-            profile = profile,
-            isOpen = state.isOpen,
-            plays = state.games.plays,
-            hasMoreGames = state.gamesList.hasMore,
-            onFollowers = { doors.followers(profile.username) },
-            onFollowing = { doors.following(profile.username) },
-        )
-    }
-    val below = Modifier.padding(top = OnvoSpacing.sm)
+    val below = Modifier.padding(top = OnvoSpacing.md)
     if (state.isSelf) {
         OwnActions(below)
         if (state.target.isRoot) parts.shortcuts(Modifier.padding(top = OnvoSpacing.md))

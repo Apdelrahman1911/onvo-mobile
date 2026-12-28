@@ -114,7 +114,7 @@ internal fun OtherActions(
                         { navigator.asMember(SignInReason.Messages) { navigator.open(Route.Direct(person.username)) } },
                         it.then(messageHint),
                         icon = OnvoIcon.Chat,
-                        kind = ButtonKind.Secondary,
+                        kind = ButtonKind.Inverse,
                         fullWidth = true,
                     )
                 }

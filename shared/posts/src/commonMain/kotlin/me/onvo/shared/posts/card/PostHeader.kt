@@ -57,8 +57,11 @@ fun PostHeader(
             ) {
                 Name(author, isLink)
                 if (!hasTwoLines && !author.isGuest) Handle(author, Modifier.weight(1f, fill = false).unlessCramped())
+                if (createdAt != null && !hasTimeBelow) {
+                    Text("·", style = OnvoTheme.type.meta, color = OnvoTheme.colors.textSecondary)
+                    PostTime(createdAt)
+                }
             }
-            if (createdAt != null && !hasTimeBelow) PostTime(createdAt, Modifier.padding(start = OnvoSpacing.sm))
             menu()
         }
         if (hasTwoLines && !author.isGuest) {

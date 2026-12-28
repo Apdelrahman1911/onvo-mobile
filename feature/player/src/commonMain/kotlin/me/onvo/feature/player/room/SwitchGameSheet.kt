@@ -237,7 +237,7 @@ private fun SwitchGameSheet(
                     }
                 }
             }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = isSwitching,
                 enter = fadeIn(OnvoTheme.motion.fade()),
                 exit = fadeOut(OnvoTheme.motion.fade()),

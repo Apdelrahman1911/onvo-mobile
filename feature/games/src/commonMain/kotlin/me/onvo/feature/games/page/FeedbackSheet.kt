@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import me.onvo.core.error.text
 import me.onvo.core.result.AppResult
+import me.onvo.core.text.Strings
 import me.onvo.design.components.OnvoTextField
 import me.onvo.design.controls.ButtonSize
 import me.onvo.design.controls.LocalToasts
@@ -81,7 +82,7 @@ fun FeedbackSheetRoot(
                             try {
                                 when (val res = gamesRepo.sendFeedback(gameId, trimmed, clientId)) {
                                     is AppResult.Success -> {
-                                        toasts.success(tr("games.feedback.sent"))
+                                        toasts.success(Strings.text("games.feedback.sent"))
                                         onDismiss()
                                     }
                                     is AppResult.Failure -> problem = res.error.text()

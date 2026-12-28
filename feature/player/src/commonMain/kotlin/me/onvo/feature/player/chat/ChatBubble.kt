@@ -203,7 +203,10 @@ private fun ReactionChips(
     canReact: Boolean,
     onReact: (String) -> Unit,
 ) {
-    val grouped = reactions.groupBy { it.emoji }
+    val grouped =
+        reactions
+            .mapNotNull { reaction -> reaction.emoji?.takeIf(String::isNotEmpty)?.let { it to reaction } }
+            .groupBy({ it.first }, { it.second })
     val colors = OnvoTheme.colors
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((emoji, list) in grouped) {

@@ -59,9 +59,10 @@ import me.onvo.domain.people.Author
 import me.onvo.domain.people.FollowState
 import me.onvo.domain.session.SessionStore
 import me.onvo.domain.session.member
+import me.onvo.core.text.Strings
 import me.onvo.navigation.AppLink
 import me.onvo.navigation.LocalNavigator
-import me.onvo.navigation.MembershipFocus
+import me.onvo.navigation.MembershipTopic
 import me.onvo.navigation.Sheet
 import me.onvo.shared.people.BlockDialog
 import me.onvo.shared.people.Relation
@@ -278,7 +279,7 @@ private fun InlineCrewInviteActions(
             onClick = {
                 if (busy) return@OnvoButton
                 if (!hasPlus && !leader.isBusiness) {
-                    navigator.present(Sheet.Membership(MembershipFocus(AppLink.Plan.Plus)))
+                    navigator.present(Sheet.Membership(plan = AppLink.Plan.Plus, topic = MembershipTopic.Crew))
                     return@OnvoButton
                 }
                 busy = true
@@ -287,11 +288,11 @@ private fun InlineCrewInviteActions(
                         when (crewRepo.join(leader.id)) {
                             is AppResult.Success -> {
                                 answered = true
-                                toasts.success(tr("crew.joined", "name" to leader.name))
+                                toasts.success(Strings.text("crew.joined", "name" to leader.name))
                                 session.refresh()
                                 onAnswered()
                             }
-                            is AppResult.Failure -> toasts.error(tr("inbox.message.failed"))
+                            is AppResult.Failure -> toasts.error(Strings.text("inbox.message.failed"))
                         }
                     } finally {
                         busy = false
@@ -312,7 +313,7 @@ private fun InlineCrewInviteActions(
                             answered = true
                             onAnswered()
                         } else {
-                            toasts.error(tr("inbox.message.failed"))
+                            toasts.error(Strings.text("inbox.message.failed"))
                         }
                     } finally {
                         busy = false

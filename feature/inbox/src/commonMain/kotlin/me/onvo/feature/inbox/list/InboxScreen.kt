@@ -63,7 +63,7 @@ import me.onvo.design.theme.OnvoMotion
 import me.onvo.design.theme.OnvoSize
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
-import me.onvo.domain.chats.ChatMessage
+import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.InboxFilter
 import me.onvo.navigation.Route
 import me.onvo.shared.people.AuthorAvatar
@@ -175,7 +175,7 @@ private fun LazyListScope.feedbackContent(
         }
         return
     }
-    if (state.feedbackMessages.isEmpty()) {
+    if (state.feedbackChats.isEmpty()) {
         item("feedback-empty") {
             EmptyState(
                 art = EmptyArt.Inbox,
@@ -185,33 +185,33 @@ private fun LazyListScope.feedbackContent(
         }
         return
     }
-    items(state.feedbackMessages, key = { "fb-${it.id}" }, contentType = { "feedback" }) { message ->
-        FeedbackMessageRow(
-            message = message,
-            onClick = { message.author?.let { onIntent(InboxIntent.Write(it)) } },
+    items(state.feedbackChats, key = { "fb-${it.id}" }, contentType = { "feedback" }) { chat ->
+        FeedbackChatRow(
+            chat = chat,
+            onClick = { onIntent(InboxIntent.Write(chat.peer)) },
             modifier = Modifier.column().padding(horizontal = OnvoSpacing.page, vertical = OnvoSpacing.sm),
         )
     }
 }
 
 @Composable
-private fun FeedbackMessageRow(
-    message: ChatMessage,
+private fun FeedbackChatRow(
+    chat: DirectChat,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.pressable(enabled = message.author != null, onClick = onClick),
+        modifier.pressable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
         verticalAlignment = Alignment.Top,
     ) {
-        message.author?.let { AuthorAvatar(it, size = 40.dp) }
+        AuthorAvatar(chat.peer, size = 40.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                message.author?.let { AuthorName(it, Modifier.weight(1f, fill = false)) }
-                RelativeTimeText(message.createdAt, color = OnvoTheme.colors.textTertiary)
+                AuthorName(chat.peer, Modifier.weight(1f, fill = false))
+                RelativeTimeText(chat.lastMessage.createdAt, color = OnvoTheme.colors.textTertiary)
             }
-            message.body?.let {
+            chat.lastMessage.body?.let {
                 Text(it, style = OnvoTheme.type.body, color = OnvoTheme.colors.text)
             }
         }

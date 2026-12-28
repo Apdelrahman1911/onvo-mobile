@@ -35,6 +35,7 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import me.onvo.core.error.text
 import me.onvo.core.result.AppResult
+import me.onvo.core.text.Strings
 import me.onvo.design.badges.BadgeArtwork
 import me.onvo.design.components.InfoNote
 import me.onvo.design.components.NoteTone
@@ -130,7 +131,7 @@ fun GiftSheetRoot(
         val picked = chosen ?: return
         if (isGiving) return
         if (!billing.isAvailable) {
-            problem = tr("membership.android.elsewhere")
+            problem = Strings.text("membership.android.elsewhere")
             return
         }
         isGiving = true
@@ -160,7 +161,7 @@ fun GiftSheetRoot(
                             }
                             BillingPurchaseResult.Pending -> answer = GiftAnswer.Waiting
                             BillingPurchaseResult.Cancelled -> Unit
-                            BillingPurchaseResult.NotSupported -> problem = tr("membership.android.elsewhere")
+                            BillingPurchaseResult.NotSupported -> problem = Strings.text("membership.android.elsewhere")
                             is BillingPurchaseResult.Failed -> {
                                 problem = result.message
                                 haptics.failure()

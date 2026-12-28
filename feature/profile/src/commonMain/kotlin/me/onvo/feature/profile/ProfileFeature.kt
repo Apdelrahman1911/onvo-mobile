@@ -42,7 +42,7 @@ object ProfileFeature : Feature {
             ProfileRoot(ProfileTarget(route.handle, ProfileTab.of(route.section), route.asks, route.story))
         }
         entry<Route.Affiliates> { route ->
-            AffiliatesRoot(route.business)
+            AffiliatesRoot(route.username)
         }
     }
 

@@ -86,7 +86,7 @@ data class RoomChatState(
  */
 class RoomChatModel(
     private val deliver: suspend (text: String, target: RoomChatTarget, reply: String?) -> Unit,
-    private val sendReaction: suspend (messageId: String, emoji: String) -> Unit = { _, _ -> },
+    private val sendReaction: suspend (emoji: String?, messageId: String, target: RoomChatTarget) -> Unit = { _, _, _ -> },
     private val now: () -> Long,
     private val wait: suspend (Duration) -> Unit = { delay(it) },
 ) {
@@ -129,12 +129,11 @@ class RoomChatModel(
 
     fun receiveReaction(reaction: RoomChatReaction) {
         change {
-            val currentList = reactions[reaction.messageId].orEmpty()
-            val updated =
-                currentList.filterNot { it.from == reaction.from && it.emoji == reaction.emoji } +
-                    if (reaction.added) listOf(reaction) else emptyList()
+            val currentList = reactions[reaction.message].orEmpty()
+            val filtered = currentList.filterNot { it.from == reaction.from }
+            val updated = if (!reaction.emoji.isNullOrEmpty()) filtered + reaction else filtered
             val map = reactions.toMutableMap()
-            if (updated.isEmpty()) map.remove(reaction.messageId) else map[reaction.messageId] = updated.toImmutableList()
+            if (updated.isEmpty()) map.remove(reaction.message) else map[reaction.message] = updated.toImmutableList()
             copy(reactions = map.toImmutableMap())
         }
     }
@@ -143,7 +142,9 @@ class RoomChatModel(
         messageId: String,
         emoji: String,
     ) {
-        sendReaction(messageId, emoji)
+        val state = current.value
+        val target = state.entries.firstOrNull { it.message.id == messageId }?.conversation ?: state.target
+        sendReaction(emoji, messageId, target)
     }
 
     // Receiving

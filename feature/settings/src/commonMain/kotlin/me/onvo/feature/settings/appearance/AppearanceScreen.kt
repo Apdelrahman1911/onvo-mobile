@@ -179,9 +179,9 @@ private fun Languages(
     var isPicking by remember { mutableStateOf(false) }
     val currentLabel =
         if (state.language == LanguagePreference.System) {
-            AppLocale.of(state.deviceLanguage.code).nativeName
+            AppLocale.nativeName(state.deviceLanguage.code)
         } else {
-            AppLocale.of(state.language.code).nativeName
+            AppLocale.nativeName(state.language.code)
         }
     GroupedSection(Modifier.setting("appearance.language"), title = tr("appearance.language"), footer = tr("settings.look.languageText")) {
         ActionRow(

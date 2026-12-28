@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import me.onvo.core.error.text
 import me.onvo.core.result.AppResult
+import me.onvo.core.text.Strings
 import me.onvo.design.components.OnvoTextField
 import me.onvo.design.controls.ButtonKind
 import me.onvo.design.controls.ButtonSize
@@ -79,7 +80,7 @@ fun PinGameSheetRoot(
                                 isPinned -> "postMenu.edited"
                                 else -> "profile.games.pinnedToast"
                             }
-                        toasts.success(tr(toastKey))
+                        toasts.success(Strings.text(toastKey))
                         onDismiss()
                     }
                     is AppResult.Failure -> problem = res.error.text()

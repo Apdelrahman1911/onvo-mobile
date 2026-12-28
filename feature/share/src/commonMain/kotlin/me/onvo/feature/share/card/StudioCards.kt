@@ -48,7 +48,7 @@ private fun CardMessageBlock(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
         if (data.kind == ShareCardData.Kind.Post && !data.question.isNullOrBlank()) {
-            CardText(data.question, 14f, mutedColor, FontWeight.SemiBold, maxLines = 3, align = align)
+            CardText(data.question, 14f, mutedColor, weight = FontWeight.SemiBold, maxLines = 3, align = align)
         }
         val lead = data.lead
         if (!lead.isNullOrBlank()) {

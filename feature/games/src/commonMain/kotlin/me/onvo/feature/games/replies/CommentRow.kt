@@ -120,7 +120,7 @@ private fun Heading(
         )
         val marks =
             BadgeMark.marks(
-                isVerified = comment.isVerified,
+                isVerified = false,
                 membership = comment.membershipBadge,
                 creatorStyle = comment.creatorBadge,
                 badges = comment.badges,

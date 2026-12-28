@@ -44,7 +44,7 @@ fun LanguagePickerSheet(
                 chosen + rest
             } else {
                 all.filter { pref ->
-                    val locale = AppLocale.of(pref.code)
+                    val locale = AppLocale.of(pref.code) ?: return@filter false
                     locale.nativeName.contains(trimmed, ignoreCase = true) ||
                         locale.englishName.contains(trimmed, ignoreCase = true) ||
                         locale.code.contains(trimmed, ignoreCase = true)
@@ -63,10 +63,9 @@ fun LanguagePickerSheet(
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 if (trimmed.isEmpty()) {
                     item(key = "system") {
-                        val deviceLocale = AppLocale.of(deviceLanguage.code)
                         ActionRow(
                             title = tr("settings.look.deviceLanguage"),
-                            detail = deviceLocale.nativeName,
+                            detail = AppLocale.nativeName(deviceLanguage.code),
                             accessory = if (selected == LanguagePreference.System) RowAccessory.Check else RowAccessory.None,
                             onClick = {
                                 onDismiss()
@@ -77,9 +76,11 @@ fun LanguagePickerSheet(
                 }
                 items(selectable, key = { it.code }) { pref ->
                     val locale = AppLocale.of(pref.code)
+                    val title = locale?.nativeName ?: pref.code
+                    val detail = locale?.englishName?.takeIf { it != title }
                     ActionRow(
-                        title = locale.nativeName,
-                        detail = locale.englishName.takeIf { it != locale.nativeName },
+                        title = title,
+                        detail = detail,
                         accessory = if (selected == pref) RowAccessory.Check else RowAccessory.None,
                         onClick = {
                             onDismiss()

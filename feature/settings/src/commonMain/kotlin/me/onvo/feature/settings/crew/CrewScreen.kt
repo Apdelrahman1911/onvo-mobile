@@ -74,9 +74,9 @@ import me.onvo.domain.session.me
 import me.onvo.domain.session.member
 import me.onvo.feature.settings.common.SettingsPage
 import me.onvo.feature.settings.common.SettingsSkeleton
+import me.onvo.core.text.Strings
 import me.onvo.navigation.AppLink
 import me.onvo.navigation.LocalNavigator
-import me.onvo.navigation.MembershipFocus
 import me.onvo.navigation.MembershipTopic
 import me.onvo.navigation.Route
 import me.onvo.navigation.Sheet
@@ -124,7 +124,7 @@ fun CrewRoot(
                         state = LoadState.Loaded(res.value)
                         session.refresh()
                     }
-                    is AppResult.Failure -> toasts.error(tr("inbox.message.failed"))
+                    is AppResult.Failure -> toasts.error(Strings.text("inbox.message.failed"))
                 }
             } finally {
                 isBusy = false
@@ -137,7 +137,7 @@ fun CrewRoot(
         isBusy = true
         scope.launch {
             try {
-                if (action() is AppResult.Failure) toasts.error(tr("inbox.message.failed"))
+                if (action() is AppResult.Failure) toasts.error(Strings.text("inbox.message.failed"))
                 load()
                 session.refresh()
             } finally {
@@ -156,7 +156,7 @@ fun CrewRoot(
     ) {
         when (val current = state) {
             LoadState.Idle, LoadState.Loading -> SettingsSkeleton(2, 3)
-            is LoadState.Failed -> ErrorState(current.error, onRetry = { scope.launch { load() } })
+            is LoadState.Failed -> ErrorState(current.problem, onRetry = { scope.launch { load() } })
             is LoadState.Loaded -> {
                 val crew = current.content
                 if (crew.invitations.isNotEmpty()) {
@@ -167,11 +167,11 @@ fun CrewRoot(
                                 hasPlus = hasPlus,
                                 onJoin = {
                                     if (!hasPlus && !leader.isBusiness) {
-                                        navigator.present(Sheet.Membership(MembershipFocus(AppLink.Plan.Plus)))
+                                        navigator.present(Sheet.Membership(plan = AppLink.Plan.Plus, topic = MembershipTopic.Crew))
                                     } else {
                                         perform {
                                             crewRepo.join(leader.id).also {
-                                                if (it is AppResult.Success) toasts.success(tr("crew.joined", "name" to leader.name))
+                                                if (it is AppResult.Success) toasts.success(Strings.text("crew.joined", "name" to leader.name))
                                             }
                                         }
                                     }
@@ -217,7 +217,7 @@ fun CrewRoot(
                                 if (crew.mayLead) {
                                     change { crewRepo.set() }
                                 } else {
-                                    navigator.present(Sheet.Membership(MembershipFocus(AppLink.Plan.Creator, MembershipTopic.Crew)))
+                                    navigator.present(Sheet.Membership(plan = AppLink.Plan.Creator, topic = MembershipTopic.Crew))
                                 }
                             },
                             size = ButtonSize.Large,
@@ -582,9 +582,9 @@ private fun CrewInviteSheet(
                     is AppResult.Failure -> {
                         problem =
                             when (res.error.status) {
-                                403 -> tr("crew.invite.closed", "name" to person.name)
-                                409 -> tr("crew.invite.full")
-                                else -> tr("inbox.message.failed")
+                                403 -> Strings.text("crew.invite.closed", "name" to person.name)
+                                409 -> Strings.text("crew.invite.full")
+                                else -> Strings.text("inbox.message.failed")
                             }
                     }
                 }

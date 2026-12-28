@@ -97,16 +97,16 @@ class InboxViewModel(
     }
 
     private fun selectTag(tag: String?) {
-        update { copy(selectedTag = tag, isLoadingFeedback = tag != null, feedbackMessages = persistentListOf()) }
+        update { copy(selectedTag = tag, isLoadingFeedback = tag != null, feedbackChats = persistentListOf()) }
         if (tag == null) return
         val game = tag.removePrefix("feedback:")
         viewModelScope.launch {
-            val res = chats.feedback(game)
+            val res = chats.feedback(game)?.load(null)
             if (state.value.selectedTag != tag) return@launch
             update {
                 copy(
                     isLoadingFeedback = false,
-                    feedbackMessages = if (res is AppResult.Success) res.value.toImmutableList() else persistentListOf(),
+                    feedbackChats = if (res is AppResult.Success) res.value.items.toImmutableList() else persistentListOf(),
                 )
             }
         }

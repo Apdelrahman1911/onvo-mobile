@@ -3,7 +3,7 @@ package me.onvo.feature.inbox.list
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import me.onvo.core.error.AppError
-import me.onvo.domain.chats.ChatMessage
+import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.GroupChat
 import me.onvo.domain.chats.GroupLeaving
 import me.onvo.domain.chats.InboxEntry
@@ -162,7 +162,7 @@ data class InboxState(
     val confirmation: InboxConfirmation? = null,
     val tags: ImmutableList<MessageTagCount> = persistentListOf(),
     val selectedTag: String? = null,
-    val feedbackMessages: ImmutableList<ChatMessage> = persistentListOf(),
+    val feedbackChats: ImmutableList<DirectChat> = persistentListOf(),
     val isLoadingFeedback: Boolean = false,
 ) {
     val isSearching: Boolean get() = query.isNotBlank()

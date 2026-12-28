@@ -32,6 +32,7 @@ import me.onvo.domain.games.GamesRepository
 import me.onvo.domain.play.PlayCenter
 import me.onvo.domain.play.PlayStage
 import me.onvo.domain.session.SessionStore
+import me.onvo.domain.session.member
 import me.onvo.feature.chat.composer.ComposerState
 import me.onvo.feature.chat.messages.ChatRow
 import me.onvo.feature.chat.themes.ChatThemeSheet
@@ -108,7 +109,7 @@ internal fun ChatRoot(target: ChatTarget) {
     if (isThemeSheetOpen) {
         ChatThemeSheet(
             saved = state.thread?.theme,
-            hasPlus = sessionState.user?.hasPlan == true,
+            hasPlus = sessionState.member?.permissions?.isPlus == true,
             onPreview = { previewTheme = it },
             onApply = { model.onIntent(ChatIntent.SetTheme(it)) },
             onUpgrade = {

@@ -82,8 +82,8 @@ fun GiftArrivalSheetRoot(
                 isLoading = false
                 hasLanded = true
                 haptics.success()
-                launch { gifts.seen(order) }
-                launch { membership.refresh() }
+                scope.launch { gifts.seen(order) }
+                scope.launch { membership.refresh() }
             }
             is AppResult.Failure -> {
                 error = res.error

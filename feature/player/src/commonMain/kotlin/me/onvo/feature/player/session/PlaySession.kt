@@ -142,7 +142,7 @@ class PlaySession(
     val chat =
         RoomChatModel(
             deliver = { text, target, reply -> run.current().session.chat(text, target, reply) },
-            sendReaction = { messageId, emoji -> run.current().session.react(messageId, emoji) },
+            sendReaction = { emoji, messageId, target -> run.current().session.react(emoji, messageId, target) },
             now = parts.time.now,
             wait = parts.time.sleep,
         )

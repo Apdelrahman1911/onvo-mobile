@@ -102,14 +102,14 @@ private val MembershipTopic.titleKey: String
     get() =
         when (this) {
             MembershipTopic.Rooms, MembershipTopic.Voice -> "membership.plus.rooms"
-            MembershipTopic.Messages -> "membership.plus.senders"
-            MembershipTopic.Badge, MembershipTopic.Profile -> "badge.plus"
+            MembershipTopic.Messages, MembershipTopic.Themes -> "membership.plus.senders"
+            MembershipTopic.Badge, MembershipTopic.Profile, MembershipTopic.Crew -> "badge.plus"
             MembershipTopic.Links -> "membership.plus.link"
-            MembershipTopic.Builder -> "membership.creator.badge"
+            MembershipTopic.Builder, MembershipTopic.Remix -> "membership.creator.badge"
         }
 
 private val MembershipTopic.planKey: String
-    get() = if (this == MembershipTopic.Builder) "membership.gate.creator" else "membership.locked.hint"
+    get() = if (this == MembershipTopic.Builder || this == MembershipTopic.Remix) "membership.gate.creator" else "membership.locked.hint"
 
 /**
  * Explains why the server refused an upload: `error.planReason` is [PlanReason.Storage] or

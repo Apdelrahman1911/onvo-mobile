@@ -139,7 +139,9 @@ sealed interface Route : NavKey {
     // Build
 
     @Serializable
-    data object Analytics : Route
+    data class Analytics(
+        val gameId: String? = null,
+    ) : Route
 
     @Serializable
     data class Project(

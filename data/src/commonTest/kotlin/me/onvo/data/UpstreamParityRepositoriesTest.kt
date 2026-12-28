@@ -67,7 +67,7 @@ class UpstreamParityRepositoriesTest {
                     req.url.encodedPath.contains("subscriptions/gifts/offer") ->
                         json("""{"data":{"available":true}}""")
                     req.url.encodedPath.contains("subscriptions/gifts/pending") ->
-                        json("""{"data":{"gifts":[{"order":"ord-99","months":3,"seen":false}]}}""")
+                        json("""{"data":[{"order":"ord-99","months":3,"seen":false}]}""")
                     else ->
                         json("""{"data":{"order":"ord-100","state":"active"}}""")
                 }
@@ -101,7 +101,7 @@ class UpstreamParityRepositoriesTest {
                           { "source": "store", "starts": 310 }
                         ],
                         "retention": [
-                          { "day": 1, "share": 0.42 }
+                          { "day": 1, "cohort": 100, "retained": 42 }
                         ]
                       }
                     }

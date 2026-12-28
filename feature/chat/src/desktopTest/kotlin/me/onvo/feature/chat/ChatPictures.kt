@@ -156,6 +156,8 @@ internal object NoOutside : ChatOutside {
 
     override fun leave() = Unit
 
+    override fun deleteChat() = Unit
+
     override fun openRoom() = Unit
 
     override fun inviteToGame() = Unit

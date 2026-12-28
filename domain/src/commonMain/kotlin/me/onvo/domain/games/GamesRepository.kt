@@ -83,13 +83,24 @@ interface GamesRepository {
         version: Int,
     ): EmptyResult<AppError>
 
+    /** Refreshes the member Played shelf after an activity start succeeds. */
+    fun playRecorded(id: String) = Unit
+
     // For the creator
 
-    /** Shows the game first on the profile. A new pin replaces the one before, on every screen. */
+    /** Shows the game first on the profile (up to 3 pinned games, each with an optional note). */
     suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String? = null,
     ): EmptyResult<AppError>
+
+    /** Sends private feedback to the creator of a game (`POST games/{game}/feedback`). */
+    suspend fun sendFeedback(
+        gameId: String,
+        body: String,
+        clientId: String,
+    ): EmptyResult<AppError> = AppResult.failure(AppError.Unknown())
 
     /** @param reason 1 to 500 characters. */
     suspend fun report(
@@ -120,7 +131,7 @@ sealed interface GameReportTarget {
 
 /** The shelves above the grid of the Store. */
 data class StoreSections(
-    /** The newest games, for the large pages at the top. */
+    /** Store banners in the order chosen by the server. */
     val featured: ImmutableList<Game> = persistentListOf(),
     /** Games with votes, best first. Empty when there are fewer than three: that is no ranking. */
     val topRated: ImmutableList<Game> = persistentListOf(),

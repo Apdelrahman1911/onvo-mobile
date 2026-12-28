@@ -3,6 +3,23 @@ package me.onvo.domain.people
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
+/** The business that somebody belongs to. Its small logo stands after the badges of their name. */
+data class Affiliation(
+    val id: String,
+    val username: String,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+) {
+    val name: String
+        get() {
+            val clean = displayName?.trim().orEmpty()
+            return if (clean.any { it.isLetterOrDigit() || it.isSurrogate() }) clean else username
+        }
+
+    val author: Author
+        get() = Author(id = id, username = username, displayName = displayName, avatarUrl = avatarUrl, isBusiness = true)
+}
+
 /** A person as every list, post, comment and message shows them. */
 data class Author(
     val id: String,
@@ -25,6 +42,10 @@ data class Author(
     val isFollowing: Boolean? = null,
     val followRequested: Boolean? = null,
     val isPrivate: Boolean? = null,
+    /** A studio, brand, or ONVO itself: square avatar and gold verification check. */
+    val isBusiness: Boolean = false,
+    /** Business this account belongs to, shown as a small trailing logo badge. */
+    val affiliation: Affiliation? = null,
 ) {
     /** The label to show. Some people store "-" or "." because they want no name. */
     val name: String
@@ -37,6 +58,9 @@ data class Author(
 
     /** The server puts a guest in place of an anonymous person. No profile is behind it. */
     val isGuest: Boolean get() = id.isEmpty() || id == GUEST_ID
+
+    /** A plan of their own, which somebody in a crew needs. */
+    val hasPlan: Boolean get() = membershipBadge != null || "crew" in badges
 
     fun with(follow: FollowState): Author =
         copy(isFollowing = follow == FollowState.Following, followRequested = follow == FollowState.Requested)

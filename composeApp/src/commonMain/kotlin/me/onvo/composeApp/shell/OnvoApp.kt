@@ -7,16 +7,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.onvo.composeApp.features
 import me.onvo.core.error.text
@@ -30,12 +34,16 @@ import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.games.GamesRepository
 import me.onvo.domain.live.AccountBadges
 import me.onvo.domain.media.MusicPlayer
+import me.onvo.domain.membership.GiftsRepository
 import me.onvo.domain.play.PlayCenter
+import me.onvo.domain.play.PlayStage
 import me.onvo.domain.session.SessionStore
 import me.onvo.domain.session.member
+import me.onvo.feature.settings.account.ProfileSetup
 import me.onvo.navigation.Feature
 import me.onvo.navigation.LocalNavigator
 import me.onvo.navigation.LocalSlots
+import me.onvo.navigation.Sheet
 import me.onvo.navigation.Slot
 import me.onvo.navigation.SlotContent
 import me.onvo.platform.network.NetworkStatus
@@ -54,6 +62,7 @@ internal fun OnvoApp(
     network: NetworkStatus = koinInject(),
     toasts: ToastCenter = koinInject(),
     games: GamesRepository = koinInject(),
+    gifts: GiftsRepository = koinInject(),
 ) {
     val router = shell.router
     val screens = remember(offered) { Screens(offered) }
@@ -76,11 +85,30 @@ internal fun OnvoApp(
                         Stage.RegionBlocked -> Region(session)
                         Stage.Open -> {
                             val state by session.state.collectAsStateWithLifecycle()
+                            val prompt by shell.profilePrompt.collectAsStateWithLifecycle()
                             val counts by badges.counts.collectAsStateWithLifecycle()
                             val playStage by play.stage.collectAsStateWithLifecycle()
                             val song by music.state.collectAsStateWithLifecycle()
                             val isOnline by network.isOnline.collectAsStateWithLifecycle()
                             val notice by session.notice.collectAsStateWithLifecycle()
+                            val place by router.place.collectAsStateWithLifecycle()
+                            var pendingGiftOrder by remember(state.member?.id) { mutableStateOf<String?>(null) }
+                            LaunchedEffect(state.member?.id) {
+                                if (state.member == null) return@LaunchedEffect
+                                val res = gifts.pending()
+                                if (res is AppResult.Success) {
+                                    pendingGiftOrder = res.value.firstOrNull { !it.seen }?.order
+                                }
+                            }
+                            LaunchedEffect(pendingGiftOrder, playStage, place.sheets.isEmpty()) {
+                                val order = pendingGiftOrder ?: return@LaunchedEffect
+                                if (playStage == PlayStage.FullScreen || place.sheets.isNotEmpty()) return@LaunchedEffect
+                                delay(600)
+                                if (pendingGiftOrder == order) {
+                                    pendingGiftOrder = null
+                                    router.present(Sheet.GiftArrival(order))
+                                }
+                            }
                             AppShell(
                                 router = router,
                                 screens = screens,
@@ -89,6 +117,10 @@ internal fun OnvoApp(
                             ServerNotices(notice, session::dismissNotice)
                             GameSwitchDialog(play, games)
                             SlotContent(Slot.RoomNews)
+                            val account = prompt
+                            if (account != null && state.member?.id == account && playStage != PlayStage.FullScreen && notice == null) {
+                                ProfileSetup(account, isPrompt = true, onDismiss = { shell.dismissProfilePrompt(account) })
+                            }
                         }
                     }
                 }

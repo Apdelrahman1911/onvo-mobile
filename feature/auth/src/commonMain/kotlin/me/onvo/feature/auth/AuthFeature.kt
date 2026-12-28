@@ -9,12 +9,14 @@ import me.onvo.feature.auth.links.VerifyEmailViewModel
 import me.onvo.feature.auth.notice.AccountNoticeRoot
 import me.onvo.feature.auth.notice.AccountNoticeViewModel
 import me.onvo.feature.auth.notice.EmailReminder
+import me.onvo.feature.auth.recovery.SignInHelpSheet
 import me.onvo.feature.auth.signin.SignInMemory
 import me.onvo.feature.auth.signin.SignInSheetRoot
 import me.onvo.feature.auth.signin.SignInViewModel
 import me.onvo.feature.auth.signin.WelcomeRoot
 import me.onvo.feature.auth.system.authSystemModule
 import me.onvo.navigation.Feature
+import me.onvo.navigation.LocalNavigator
 import me.onvo.navigation.Sheet
 import me.onvo.navigation.SheetScope
 import me.onvo.navigation.SheetStyle
@@ -43,6 +45,20 @@ object AuthFeature : Feature {
         sheet<Sheet.ResetPassword>(SheetStyle.Cover) { ResetPasswordRoot(it.token) }
         sheet<Sheet.RecoverPassword>(SheetStyle.Cover) { ResetPasswordRoot(token = null, identifier = it.email) }
         sheet<Sheet.VerifyEmail>(SheetStyle.Fitted) { VerifyEmailRoot(it.token) }
+        sheet<Sheet.SignInHelp>(SheetStyle.Fitted) {
+            val navigator = LocalNavigator.current
+            SignInHelpSheet(
+                onForgotPassword = {
+                    navigator.dismiss()
+                    navigator.present(Sheet.RecoverPassword(""))
+                },
+                onFindAccount = {
+                    navigator.dismiss()
+                    navigator.openUrl("mailto:support@onvo.me")
+                },
+                onDismiss = navigator::dismiss,
+            )
+        }
         // Sheet.Authorize is owned by AgentsFeature (keeps the single SheetScope registration).
     }
 

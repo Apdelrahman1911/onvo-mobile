@@ -459,6 +459,34 @@
     "en": "replied in a game discussion",
     "ar": "كتب ردًا على لعبة"
   },
+  "alerts.text.plusGift": {
+    "en": "sent you ONVO Plus",
+    "ar": "أهداك اشتراكًا في ONVO Plus"
+  },
+  "alerts.gift.title": {
+    "en": "Your ONVO Plus gift",
+    "ar": "هدية ONVO Plus"
+  },
+  "alerts.gift.receipt.one": {
+    "en": "{name} sent you a month of ONVO Plus.",
+    "ar": "أهداك {name} اشتراكًا في ONVO Plus لمدة شهر."
+  },
+  "alerts.gift.receipt.two": {
+    "en": "{name} sent you {count} months of ONVO Plus.",
+    "ar": "أهداك {name} اشتراكًا في ONVO Plus لمدة شهرين."
+  },
+  "alerts.gift.receipt.few": {
+    "en": "{name} sent you {count} months of ONVO Plus.",
+    "ar": "أهداك {name} اشتراكًا في ONVO Plus لمدة {count} أشهر."
+  },
+  "alerts.gift.receipt.many": {
+    "en": "{name} sent you {count} months of ONVO Plus.",
+    "ar": "أهداك {name} اشتراكًا في ONVO Plus لمدة {count} شهرًا."
+  },
+  "alerts.gift.receipt.other": {
+    "en": "{name} sent you {count} months of ONVO Plus.",
+    "ar": "أهداك {name} اشتراكًا في ONVO Plus لمدة {count} شهر."
+  },
   "alerts.text.roomReady": {
     "en": "opened the game room",
     "ar": "فتح غرفة اللعب"
@@ -744,8 +772,8 @@
     "ar": "اختر لعبة لتثبيتها على ملفك فورًا."
   },
   "editProfile.cover.noGames": {
-    "en": "Your first published game will appear here.",
-    "ar": "ستظهر أول لعبة تنشرها هنا."
+    "en": "Publish a game, then pin it here to use its artwork as your cover.",
+    "ar": "انشر لعبة، ثم ثبّتها هنا لتستخدم صورتها غلافًا لملفك الشخصي."
   },
   "editProfile.cover.gamesError": {
     "en": "Couldn’t load your games. Retry",
@@ -816,8 +844,8 @@
     "ar": "عرض الملف الشخصي"
   },
   "editProfile.display.country": {
-    "en": "Show country on profile",
-    "ar": "إظهار الدولة في الملف الشخصي"
+    "en": "Show country on my profile and in multiplayer",
+    "ar": "إظهار الدولة في ملفي الشخصي وفي اللعب الجماعي"
   },
   "editProfile.display.countryText": {
     "en": "Display your flag next to your username ({country}).",

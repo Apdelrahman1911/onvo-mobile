@@ -147,7 +147,8 @@ class FakeAgents(
     ): AppResult<AgentLink, AppError> {
         links += consent to replacing
         linkedType = agentType
-        return linkError ?: AppResult.Success(AgentLink("l1", "https://api.example.com/mcp/pair#secret-ticket", start + 600.seconds))
+        val ticket = if (links.size == 1) "secret-ticket" else "new-ticket"
+        return linkError ?: AppResult.Success(AgentLink("l${links.size}", "https://api.example.com/mcp/pair", ticket, start + 600.seconds))
     }
 
     override suspend fun revoke(

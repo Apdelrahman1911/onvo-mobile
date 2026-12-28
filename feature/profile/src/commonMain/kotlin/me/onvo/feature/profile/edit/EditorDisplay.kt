@@ -35,6 +35,7 @@ internal fun EditorDisplay(
             detail = country?.let { tr("editProfile.display.countryText", "country" to it.label(language)) },
             enabled = country != null,
         )
+        ToggleRow(tr("setup.showGender"), draft.showGender, { onIntent(Intent.ShowGender(it)) })
         ToggleRow(
             title = tr("editProfile.display.room"),
             isOn = draft.showRoom,

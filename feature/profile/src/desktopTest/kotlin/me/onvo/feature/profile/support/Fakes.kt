@@ -139,6 +139,7 @@ class FakeGames : GamesRepository by unused() {
     override suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String?,
     ): EmptyResult<AppError> {
         pins += id to isPinned
         return pinAnswer

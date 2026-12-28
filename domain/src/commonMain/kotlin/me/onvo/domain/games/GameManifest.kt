@@ -116,6 +116,9 @@ data class GameManifest(
     val cover: String? get() = images.firstOrNull()
     val isMultiplayer: Boolean get() = online && capacity > 1
 
+    /** Can not be played alone, so nothing may offer that. */
+    val needsOthers: Boolean get() = minPlayers > 1
+
     /** The words in the language of the app. Without a translation the main text is all there is. */
     fun text(language: String): GameText = translations[language] ?: GameText(title, description)
 }

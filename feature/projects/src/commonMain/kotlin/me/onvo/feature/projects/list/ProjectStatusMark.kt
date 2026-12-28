@@ -35,6 +35,7 @@ internal fun ProjectStatusMark(
     when (status) {
         is Project.Status.Store -> LiveMark(status, status.behind, isOnArt, modifier)
         is Project.Status.Link -> LiveMark(status, status.behind, isOnArt, modifier)
+        Project.Status.InReview -> StatusChip(StatusKind.InReview, modifier, isOnArt)
         Project.Status.Approved -> StatusChip(StatusKind.Approved, modifier, isOnArt)
         Project.Status.ChangesRequested -> StatusChip(StatusKind.ChangesRequested, modifier, isOnArt)
         Project.Status.Draft -> StatusChip(StatusKind.Draft, modifier, isOnArt)

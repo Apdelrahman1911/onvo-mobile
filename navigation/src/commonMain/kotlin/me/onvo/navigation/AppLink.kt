@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface AppLink {
     @Serializable
-    enum class HomeFeed { ForYou, Following }
+    enum class HomeFeed { ForYou, Games, Following }
 
     @Serializable
     enum class LibraryShelf { Saved, Played }
@@ -44,6 +44,7 @@ sealed interface AppLink {
     ) {
         Account("account"),
         Appearance("appearance"),
+        Crew("crew"),
         Inbox("inbox"),
         Notifications("notifications"),
         Profile("profile"),

@@ -11,7 +11,7 @@ object AgentRules {
     val lifetime = 60..604_800
 }
 
-/** The chat app chosen by the account holder for a one-time link. */
+/** The chat app chosen by the account holder for a one-time code. */
 enum class AgentType(
     val wire: String,
 ) {
@@ -106,8 +106,8 @@ enum class AgentLife(
  */
 class AgentLink(
     val id: String,
-    /** The address to hand to the agent, with the ticket behind the #. A browser does not send that part. */
-    val url: String,
+    val pairEndpoint: String,
+    val ticket: String,
     val pendingUntil: Instant?,
 ) {
     override fun toString(): String = "AgentLink"
@@ -153,7 +153,7 @@ class AgentMessage(
             now: Instant,
         ): AgentMessage = AgentMessage(
             linkId = link.id,
-            text = listOf(AgentWords.CONNECT, link.url, AgentWords.RULES).joinToString("\n\n"),
+            text = AgentWords.pairing(link),
             until = link.pendingUntil ?: (now + 600.seconds),
         )
     }
@@ -161,10 +161,20 @@ class AgentMessage(
 
 /** What agents read. Always English, whatever the language of the app, and the same as on the web. */
 object AgentWords {
-    const val CONNECT =
-        "Connect to my ONVO account using the one-time code after #. Follow the setup instructions at the link. " +
-            "Store the key privately. Never show the link or key in chat or logs."
     const val RULES = "Read https://onvo.me/llms.txt before acting. Use only the access I granted and do only what I request."
+
+    fun pairing(
+        link: AgentLink,
+        brief: String = "",
+    ): String = buildString {
+        appendLine("Connect to ONVO using this one-time token.")
+        appendLine(link.ticket)
+        appendLine("Instructions: https://onvo.me/llms.txt")
+        append("POST {\"ticket\":\"<token>\"} once as JSON to ${link.pairEndpoint}. Save data.key privately. ")
+        appendLine("Verify with GET data.actions using Authorization: Bearer <data.key>.")
+        appendLine("Keep credentials out of replies, logs and files.")
+        append(brief.trim().ifEmpty { "Confirm the connection and stop." })
+    }
 
     /** For an agent that is connected already. The idea stays in the language of the person. */
     fun start(idea: String): String = "Use your ONVO connection. $RULES\n\n$idea"

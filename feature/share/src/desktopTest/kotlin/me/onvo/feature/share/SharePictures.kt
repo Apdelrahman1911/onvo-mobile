@@ -129,7 +129,7 @@ class SharePictures {
         }
         sheet("share-card") { ShareScreen(state.copy(side = ShareState.Side.Card), {}, recipients = recipients) }
         sheet("share-card-locked", standardShots.take(2)) {
-            ShareScreen(state.copy(side = ShareState.Side.Card, template = ShareCardTemplate.Aurora), {}, recipients = recipients)
+            ShareScreen(state.copy(side = ShareState.Side.Card, template = ShareCardTemplate.Holo), {}, recipients = recipients)
         }
     }
 

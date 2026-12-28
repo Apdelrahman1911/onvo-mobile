@@ -8,6 +8,7 @@ import me.onvo.data.api.JsonRow
 import me.onvo.data.api.jsonBody
 import me.onvo.data.games.gameManifest
 import me.onvo.domain.build.ArchiveDeclaration
+import me.onvo.domain.build.CreatorReport
 import me.onvo.domain.build.GameBuild
 import me.onvo.domain.build.GameEdit
 import me.onvo.domain.build.GameImage
@@ -27,9 +28,11 @@ internal fun JsonRow.project() = Project(
     live = int("live"),
     updatedAt = text("updated_at") ?: missing("updated_at"),
     review = row("latest_review")?.gameReview(),
+    liveReview = row("live_review")?.gameReview(),
     link = row("play_link")?.gamePlayLink(),
     // Only an answer that is about the whole project has it. See ProjectShelf.
     isListingChanged = flag("draft_changed"),
+    galleryLimit = int("gallery_limit"),
     notified = int("notified"),
     pageUrl = text("page_url"),
 )
@@ -39,6 +42,8 @@ internal fun JsonRow.gameReview() = GameReview(
     decision = GameReview.Decision.of(text("decision")),
     issues = texts("issues").map(GameReview::Issue).toImmutableList(),
     reviewedAt = date("reviewed_at"),
+    note = text("note"),
+    submittedAt = date("submitted_at"),
 )
 
 internal fun JsonRow.gamePlayLink() = GamePlayLink(
@@ -57,6 +62,58 @@ internal fun JsonRow.gameBuild() = GameBuild(
 )
 
 internal fun JsonRow.gameImpact() = GameImpact(live = int("live"), players = int("players"), rooms = int("rooms"))
+
+internal fun JsonRow.creatorReport(): CreatorReport {
+    val totals = row("totals")?.reportMetrics() ?: CreatorReport.Metrics()
+    val measured =
+        row("timing")?.let { timing ->
+            val starts = timing.int("measuredStarts") ?: timing.int("measured_starts")
+            val seconds = timing.int("measuredSeconds") ?: timing.int("measured_seconds")
+            if (starts != null && seconds != null) CreatorReport.Timing(starts, seconds) else null
+        }
+    return CreatorReport(
+        online = int("online") ?: 0,
+        totals = totals,
+        timing = measured?.takeIf { it.fits(totals) },
+        previous = row("previous")?.reportMetrics() ?: CreatorReport.Metrics(),
+        daily = list("daily") { CreatorReport.Day(day = it.text("day") ?: it.missing("day"), metrics = it.reportMetrics()) }.toImmutableList(),
+        sources =
+            list("sources") {
+                CreatorReport.Source(
+                    source = it.text("source") ?: it.missing("source"),
+                    opens = it.int("opens") ?: 0,
+                    starts = it.int("starts") ?: 0,
+                )
+            }.toImmutableList(),
+        retention =
+            list("retention") {
+                CreatorReport.Retention(
+                    day = it.int("day") ?: it.missing("day"),
+                    cohort = it.int("cohort") ?: 0,
+                    retained = it.int("retained") ?: 0,
+                )
+            }.toImmutableList(),
+    )
+}
+
+private fun JsonRow.reportMetrics(): CreatorReport.Metrics = CreatorReport.Metrics(
+    opens = int("opens") ?: 0,
+    starts = int("starts") ?: 0,
+    players = int("players") ?: 0,
+    seconds = int("seconds") ?: 0,
+    guests = int("guests") ?: 0,
+    free = int("free") ?: 0,
+    plus = int("plus") ?: 0,
+    creators = int("creators") ?: 0,
+    rooms = int("rooms") ?: 0,
+    joins = int("joins") ?: 0,
+    errors = int("errors") ?: 0,
+    impressions = int("impressions") ?: 0,
+    returning = int("returning") ?: 0,
+    saves = int("saves") ?: 0,
+    ratings = int("ratings") ?: 0,
+    shares = int("shares") ?: 0,
+)
 
 // What goes to the server
 

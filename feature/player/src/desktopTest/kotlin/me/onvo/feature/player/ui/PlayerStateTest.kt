@@ -18,6 +18,7 @@ import me.onvo.feature.player.session.RoomEntryState
 import me.onvo.feature.player.voice.VoiceState
 import me.onvo.play.contract.ReleaseNotice
 import me.onvo.play.contract.RoomAudience
+import me.onvo.play.contract.RoomPerson
 import me.onvo.play.contract.RoomPolicy
 import me.onvo.play.contract.RoomSnapshot
 import me.onvo.play.contract.RoomVoiceChannel
@@ -80,6 +81,18 @@ class PlayerStateTest {
         assertTrue(PlusOffer.applies(Treehouse.snapshot(policy = free), isOnline = true, hasInvite = false))
         assertFalse(PlusOffer.applies(Treehouse.snapshot(voiceAvailable = true, policy = free), isOnline = true, hasInvite = false))
         assertFalse(PlusOffer.applies(Treehouse.snapshot(), isOnline = true, hasInvite = false))
+    }
+
+    @Test
+    fun `a paid guest sees why their own plan does not unlock voice`() {
+        fun words(badge: String?, signedIn: Boolean = true): String {
+            val person = RoomPerson("7", "nova", membershipBadge = badge)
+            return PlayerState(session = PlaySessionState(hasAccount = signedIn, me = person)).joinerVoiceKey
+        }
+        assertEquals("player.plus.ownerRequiredCreator", words("creator"))
+        assertEquals("player.plus.ownerRequiredMember", words("plus"))
+        assertEquals("player.plus.ownerRequired", words(null))
+        assertEquals("player.plus.ownerRequired", words("creator", signedIn = false))
     }
 
     private val release = ReleaseNotice(version = 4)

@@ -153,7 +153,7 @@ internal class EditorWork(
     ): String? {
         val pictures = read() ?: return "studio.art.error.open"
         if (pictures.isEmpty()) return null
-        if (replacing == null && pictures.size > GameLimits.images - art.size) return "studio.art.error.count"
+        if (replacing == null && pictures.size > (model.state.value.project?.galleryLimit ?: GameLimits.images) - art.size) return "studio.art.error.count"
         val added =
             pictures.map { picture ->
                 val file = board.addPicture(model.id, picture) ?: return "errors.diskFull"

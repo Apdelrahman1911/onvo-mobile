@@ -38,6 +38,9 @@ data class AppNotification(
         StoryComment,
         GameComment,
         RoomReady,
+        PlusGift,
+        CrewInvite,
+        CrewJoined,
     }
 
     /** Where a tap leads. The server works it out for this viewer on every read. */
@@ -57,6 +60,11 @@ data class AppNotification(
 
         data class Question(
             val id: String,
+        ) : Destination
+
+        data class Gift(
+            val order: String,
+            val months: Int,
         ) : Destination
 
         data class Game(

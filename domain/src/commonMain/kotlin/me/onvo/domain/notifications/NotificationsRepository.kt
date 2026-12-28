@@ -18,6 +18,9 @@ interface NotificationsRepository {
 
     suspend fun read(id: String): EmptyResult<AppError>
 
+    /** Check the gift is still visible and acknowledge the receipt. */
+    suspend fun openGift(order: String): EmptyResult<AppError>
+
     suspend fun readAll(): EmptyResult<AppError>
 
     suspend fun remove(id: String): EmptyResult<AppError>

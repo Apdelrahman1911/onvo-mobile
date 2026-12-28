@@ -63,6 +63,16 @@ private suspend fun GameSession.tryToEnter(
     endEntry(entry)
 }
 
+internal suspend fun GameSession.takeRoom(arrived: RoomLink): Boolean {
+    val first = arrived.snapshot()
+    if (!game.online || service == null || link != null || entry != null || isClosed) {
+        scope.launch { arrived.leave() }
+        return false
+    }
+    begin(arrived, first, created = false)
+    return link != null
+}
+
 internal fun GameSession.giveUpEntry() {
     val entry = entry ?: return
     entry.cancel()
@@ -109,7 +119,11 @@ internal fun GameSession.leave(reason: String?): RoomLink? {
     leaveReason = reason?.let(PageErrors::word)
     outbox.forgetRoom()
     report(SessionEvent.Left(reason, last))
-    sendView()
+    if (reason == PlayError.gameChanged.code) {
+        movedLink = old
+    } else {
+        sendView()
+    }
     resumeAnswers { true }
     return old
 }
@@ -138,6 +152,7 @@ private fun GameSession.follow(
                 send(PageMessage.sync(event.from, event.name.removePrefix(SyncPrefix), event.data, sessionID))
             }
         is RoomEvent.Chat -> report(SessionEvent.Chat(event.message))
+        is RoomEvent.Reaction -> report(SessionEvent.Reaction(event.reaction))
         is RoomEvent.Data -> send(PageMessage.data(event.change, sessionID))
         is RoomEvent.Release -> report(SessionEvent.Release(event.notice))
     }

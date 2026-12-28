@@ -3,10 +3,13 @@ package me.onvo.feature.player.chat
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import me.onvo.core.format.clippedTo
 import me.onvo.play.contract.PlayError
 import me.onvo.play.contract.RoomChatMessage
+import me.onvo.play.contract.RoomChatReaction
 import me.onvo.play.contract.RoomChatTarget
 import me.onvo.play.contract.RoomSnapshot
 
@@ -58,6 +62,8 @@ data class RoomChatState(
      * for one person must not end up in the room.
      */
     val draft: String = "",
+    val replyTo: ChatEntry? = null,
+    val reactions: ImmutableMap<String, ImmutableList<RoomChatReaction>> = persistentMapOf(),
 ) {
     /** The messages of one conversation, without hidden players. */
     fun messages(conversation: RoomChatTarget = target): List<ChatEntry> =
@@ -79,14 +85,25 @@ data class RoomChatState(
  * @param deliver sends a message and throws the room's refusal.
  */
 class RoomChatModel(
-    private val deliver: suspend (text: String, target: RoomChatTarget) -> Unit,
+    private val deliver: suspend (text: String, target: RoomChatTarget, reply: String?) -> Unit,
+    private val sendReaction: suspend (emoji: String?, messageId: String, target: RoomChatTarget) -> Unit = { _, _, _ -> },
     private val now: () -> Long,
     private val wait: suspend (Duration) -> Unit = { delay(it) },
 ) {
+    constructor(
+        deliver: suspend (text: String, target: RoomChatTarget) -> Unit,
+        now: () -> Long,
+        wait: suspend (Duration) -> Unit = { delay(it) },
+    ) : this(
+        deliver = { text, target, _ -> deliver(text, target) },
+        now = now,
+        wait = wait,
+    )
     private val current = MutableStateFlow(RoomChatState())
     val state: StateFlow<RoomChatState> = current.asStateFlow()
 
-    private val unreadCounts = mutableMapOf<RoomChatTarget, Int>()
+    // A block can arrive after a public or team message. Keep other senders' badges intact.
+    private val unreadCounts = mutableMapOf<RoomChatTarget, MutableMap<String, Int>>()
     private var boundary: Boundary? = null
     private var nextSendAt = Long.MIN_VALUE
     private var lastLocalId = 0
@@ -102,11 +119,33 @@ class RoomChatModel(
 
     fun setTarget(target: RoomChatTarget) {
         if (target == current.value.target) return
-        change { copy(target = target, draft = "") }
+        change { copy(target = target, draft = "", replyTo = null) }
         markSeen()
     }
 
     fun setDraft(text: String) = change { copy(draft = clipped(text)) }
+
+    fun setReply(entry: ChatEntry?) = change { copy(replyTo = entry) }
+
+    fun receiveReaction(reaction: RoomChatReaction) {
+        change {
+            val currentList = reactions[reaction.message].orEmpty()
+            val filtered = currentList.filterNot { it.from == reaction.from }
+            val updated = if (!reaction.emoji.isNullOrEmpty()) filtered + reaction else filtered
+            val map = reactions.toMutableMap()
+            if (updated.isEmpty()) map.remove(reaction.message) else map[reaction.message] = updated.toImmutableList()
+            copy(reactions = map.toImmutableMap())
+        }
+    }
+
+    suspend fun react(
+        messageId: String,
+        emoji: String,
+    ) {
+        val state = current.value
+        val target = state.entries.firstOrNull { it.message.id == messageId }?.conversation ?: state.target
+        sendReaction(emoji, messageId, target)
+    }
 
     // Receiving
 
@@ -123,7 +162,8 @@ class RoomChatModel(
         append(entry)
         val state = current.value
         if (isMine || state.isHidden(entry) || (isVisible && state.target == conversation)) return
-        unreadCounts[conversation] = (unreadCounts[conversation] ?: 0) + 1
+        val senders = unreadCounts.getOrPut(conversation) { mutableMapOf() }
+        senders[message.from] = (senders[message.from] ?: 0) + 1
         publishUnread()
         if (conversation is RoomChatTarget.Direct) return
         change { copy(floating = (floating + entry).takeLast(MAX_FLOATING).toImmutableList()) }
@@ -160,15 +200,17 @@ class RoomChatModel(
     suspend fun send(
         text: String,
         conversation: RoomChatTarget = current.value.target,
+        reply: String? = current.value.replyTo?.message?.id,
     ) {
         val words = clipped(text.trim())
         val room = boundary
         if (words.isEmpty() || room == null || current.value.availability != ChatAvailability.Ready) return
         val id = "local-${++lastLocalId}"
+        change { copy(replyTo = null) }
         append(
             ChatEntry(
                 id = id,
-                message = RoomChatMessage(id, room.me, words, conversation),
+                message = RoomChatMessage(id, room.me, words, conversation, reply = reply),
                 sentAtMillis = now(),
                 isMine = true,
                 senderName = "",
@@ -182,7 +224,7 @@ class RoomChatModel(
             waitForTurn()
             // The room or the group changed while this one waited.
             if (boundary != room) throw PlayError.sessionChanged
-            deliver(words, conversation)
+            deliver(words, conversation, reply)
             isSent = true
         } finally {
             if (isSent) {
@@ -235,8 +277,7 @@ class RoomChatModel(
         change { copy(hiddenSeats = (if (isHidden) hiddenSeats + seat else hiddenSeats - seat).toImmutableSet()) }
         if (!isHidden) return
         change { copy(floating = floating.filter { it.message.from != seat }.toImmutableList()) }
-        unreadCounts.remove(RoomChatTarget.Direct(seat))
-        publishUnread()
+        clearUnreadFrom(setOf(seat))
     }
 
     /** The accounts behind the seats arrive after the first messages, so this also cleans up. */
@@ -245,35 +286,32 @@ class RoomChatModel(
         room: RoomSnapshot?,
     ) {
         if (seats == current.value.blockedSeats) return
-        val added = seats - current.value.blockedSeats
         change {
             copy(
                 blockedSeats = seats.toImmutableSet(),
                 floating = floating.filter { it.message.from !in seats }.toImmutableList(),
             )
         }
-        if (added.isNotEmpty()) {
-            var changed = false
-            for ((conversation, count) in unreadCounts.toMap()) {
-                val blockedCount = current.value.entries.count { !it.isMine && it.conversation == conversation && it.message.from in added }
-                if (blockedCount > 0) {
-                    val next = (count - blockedCount).coerceAtLeast(0)
-                    if (next == 0) unreadCounts.remove(conversation) else unreadCounts[conversation] = next
-                    changed = true
-                }
-            }
-            if (changed) publishUnread()
-        }
+        clearUnreadFrom(seats)
         if (room != null) update(room)
     }
 
     // Unread
 
+    private fun clearUnreadFrom(seats: Set<String>) {
+        if (seats.isEmpty()) return
+        unreadCounts.values.forEach { it.keys.removeAll(seats) }
+        unreadCounts.entries.removeAll { it.value.isEmpty() }
+        publishUnread()
+    }
+
     private fun markSeen() {
         if (isVisible && unreadCounts.remove(current.value.target) != null) publishUnread()
     }
 
-    private fun publishUnread() = change { copy(unreadTargets = unreadCounts.keys.toImmutableSet(), unread = unreadCounts.values.sum()) }
+    private fun publishUnread() = change {
+        copy(unreadTargets = unreadCounts.keys.toImmutableSet(), unread = unreadCounts.values.sumOf { it.values.sum() })
+    }
 
     /** Equal states are dropped by the flow, so a busy world does not redraw the chat. */
     private fun change(edit: RoomChatState.() -> RoomChatState) {

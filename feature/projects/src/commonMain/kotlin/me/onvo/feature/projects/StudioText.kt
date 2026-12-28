@@ -112,6 +112,7 @@ internal object StudioText {
                 if (status.behind) "studio.status.linkUpdate" else "studio.status.link",
                 "version" to status.version,
             )
+        Project.Status.InReview -> tr("ui.status.inReview")
         Project.Status.Approved -> tr("studio.status.approved")
         Project.Status.ChangesRequested -> tr("studio.status.changes")
         Project.Status.Draft -> tr("studio.status.draft")
@@ -123,6 +124,7 @@ internal object StudioText {
             Project.VersionState.StoreAndLink -> "studio.build.state.both"
             Project.VersionState.Store -> "studio.build.state.store"
             Project.VersionState.Link -> "studio.build.state.link"
+            Project.VersionState.InReview -> "ui.status.inReview"
             Project.VersionState.Approved -> "studio.build.state.approved"
             Project.VersionState.ChangesRequested -> "studio.build.state.changes"
             Project.VersionState.Private -> "studio.build.state.private"

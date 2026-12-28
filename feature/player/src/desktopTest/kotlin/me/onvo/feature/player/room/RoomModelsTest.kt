@@ -223,7 +223,7 @@ class RoomFormModelTest {
         assertEquals(Pasted.ThisGame, form.paste("  $here\n", "moss"))
         assertEquals(ROOM, now.invite?.id)
         assertIs<Pasted.Elsewhere>(form.paste(elsewhere, "moss"))
-        for (bad in listOf("", "hello", "https://evil.example/games/moss/play?room=room-1", "javascript:alert(1)")) {
+        for (bad in listOf("", "hello", here.replace("onvo.me", "evil.example"), "$here-1", "javascript:alert(1)")) {
             assertEquals(Pasted.Invalid, form.paste(bad, "moss"), bad)
         }
     }

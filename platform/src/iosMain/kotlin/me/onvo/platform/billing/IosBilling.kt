@@ -52,6 +52,14 @@ interface IosBillingHost {
     fun showManageSubscriptions(callback: IosBillingVoidCallback)
 
     fun reconcilePendingEntitlements(callback: IosBillingVoidCallback)
+
+    fun loadGiftProducts(callback: IosBillingVoidCallback) = callback.onComplete()
+
+    fun purchaseGift(
+        productId: String,
+        orderId: String,
+        callback: IosBillingPurchaseCallback,
+    ) = callback.onFailed("Gifts unavailable")
 }
 
 /** Singleton Kotlin <-> Swift StoreKit 2 bridge. */
@@ -65,6 +73,9 @@ object IosBillingBridge {
 
     private val _products = MutableStateFlow<List<BillingProduct>>(emptyList())
     val products: StateFlow<List<BillingProduct>> = _products.asStateFlow()
+
+    private val _giftProducts = MutableStateFlow<List<GiftBillingProduct>>(emptyList())
+    val giftProducts: StateFlow<List<GiftBillingProduct>> = _giftProducts.asStateFlow()
 
     private val _entitled = MutableStateFlow(false)
     val entitled: StateFlow<Boolean> = _entitled.asStateFlow()
@@ -85,6 +96,10 @@ object IosBillingBridge {
     ) {
         _products.value = products
         _loadFailed.value = loadFailed
+    }
+
+    fun updateGiftProducts(products: List<GiftBillingProduct>) {
+        _giftProducts.value = products.sortedBy { it.months }
     }
 
     fun updateEntitlement(
@@ -125,6 +140,7 @@ class IosBillingManager : BillingManager {
     override val isAvailable: Boolean = true
     override val platform: BillingPlatform = BillingPlatform.AppStore
     override val products: StateFlow<List<BillingProduct>> = IosBillingBridge.products
+    override val giftProducts: StateFlow<List<GiftBillingProduct>> = IosBillingBridge.giftProducts
     override val entitled: StateFlow<Boolean> = IosBillingBridge.entitled
     override val loadFailed: StateFlow<Boolean> = IosBillingBridge.loadFailed
     override val entitlementEnvironment: StateFlow<BillingEnvironment?> = IosBillingBridge.entitlementEnvironment
@@ -142,6 +158,56 @@ class IosBillingManager : BillingManager {
                         if (cont.isActive) cont.resume(Unit)
                     }
                 },
+            )
+        }
+    }
+
+    override suspend fun loadGiftProducts() {
+        val host = IosBillingBridge.host ?: return
+        suspendCancellableCoroutine { cont ->
+            host.loadGiftProducts(
+                object : IosBillingVoidCallback {
+                    override fun onComplete() {
+                        if (cont.isActive) cont.resume(Unit)
+                    }
+                },
+            )
+        }
+    }
+
+    override suspend fun purchaseGift(
+        months: Int,
+        orderId: String,
+    ): BillingPurchaseResult {
+        val productId = OnvoProductIds.APPLE_GIFTS[months] ?: return BillingPurchaseResult.Failed("Unknown gift product")
+        val host =
+            IosBillingBridge.host
+                ?: return BillingPurchaseResult.Failed("StoreKit host is not registered")
+        return suspendCancellableCoroutine { cont ->
+            host.purchaseGift(
+                productId = productId,
+                orderId = orderId,
+                callback =
+                    object : IosBillingPurchaseCallback {
+                        override fun onSuccess(
+                            productId: String,
+                            jwsRepresentation: String,
+                        ) {
+                            if (cont.isActive) cont.resume(BillingPurchaseResult.Success(productId, jwsRepresentation))
+                        }
+
+                        override fun onPending() {
+                            if (cont.isActive) cont.resume(BillingPurchaseResult.Pending)
+                        }
+
+                        override fun onCancelled() {
+                            if (cont.isActive) cont.resume(BillingPurchaseResult.Cancelled)
+                        }
+
+                        override fun onFailed(message: String) {
+                            if (cont.isActive) cont.resume(BillingPurchaseResult.Failed(message))
+                        }
+                    },
             )
         }
     }

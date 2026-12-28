@@ -105,7 +105,7 @@ class ComposeShots {
 
     @Test
     fun photo() {
-        val file = photoFile("street")
+        val file = photoFile("road")
         take("post-photo") {
             Post(
                 ComposeState(
@@ -233,19 +233,19 @@ class ComposeShots {
 
     @Test
     fun storyPhotos() {
-        for (name in listOf("street", "island", "ramen")) photoFile(name)
-        val covers = persistentMapOf(Samples.photos[1] to photo("island"))
+        for (name in listOf("road", "reef", "alley")) photoFile(name)
+        val covers = persistentMapOf(Samples.photos[1] to photo("reef"))
         take("story-photos", standardShots + extremeShots) {
             val photos =
                 listOf(
-                    "street",
-                    "island",
-                    "ramen",
+                    "road",
+                    "reef",
+                    "alley",
                 ).map { StoryPhoto(it, words("Golden hour", "الساعة الذهبية"), ratio = 1f, decor = decor) }
             Story(
                 ready().copy(
-                    roll = StoryRoll(photos, "street"),
-                    photo = photo("street"),
+                    roll = StoryRoll(photos, "road"),
+                    photo = photo("road"),
                     covers = covers,
                     places = StoryPlaces(2, 20, 3),
                     days = 2,

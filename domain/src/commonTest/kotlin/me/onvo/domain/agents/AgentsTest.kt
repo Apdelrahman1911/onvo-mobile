@@ -8,6 +8,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import me.onvo.domain.build.AgentBriefing
 
 class AgentsTest {
     private val now = Instant.parse("2026-12-25T10:00:00Z")
@@ -20,6 +21,17 @@ class AgentsTest {
             expiresAt = now + 1.days,
             channel = AgentAccess.Channel.Key,
         )
+
+    @Test
+    fun pairingSuppliesItsOwnGuideAndPreservesTheGameBrief() {
+        val game = AgentBriefing("a", isRegistered = false, text = "Build it")
+        val scopes = setOf("games:stage")
+        val connected = game.lines(scopes, false, "https://onvo.test/")
+        val pairing = game.lines(scopes, false, "https://onvo.test/", includeConnection = false)
+        assertEquals("https://onvo.test/llms.txt", connected.single { it.key == "agents.guide.read" }.values["url"])
+        assertEquals(connected.drop(2), pairing)
+        assertEquals("a", pairing.first().values["id"])
+    }
 
     @Test
     fun aConnectionEnds() {
@@ -58,8 +70,18 @@ class AgentsTest {
 
     @Test
     fun theMessageHoldsTheLinkAndHidesIt() {
-        val message = AgentMessage.of(AgentLink("1", "https://api.test/v3/mcp/pair#ticket", null), now)
-        assertTrue("https://api.test/v3/mcp/pair#ticket" in message.text)
+        val message = AgentMessage.of(AgentLink("1", "https://api.test/v3/mcp/pair", "secret-ticket", null), now)
+        assertEquals(
+            """
+            Connect to ONVO using this one-time token.
+            secret-ticket
+            Instructions: https://onvo.me/llms.txt
+            POST {"ticket":"<token>"} once as JSON to https://api.test/v3/mcp/pair. Save data.key privately. Verify with GET data.actions using Authorization: Bearer <data.key>.
+            Keep credentials out of replies, logs and files.
+            Confirm the connection and stop.
+            """.trimIndent(),
+            message.text,
+        )
         assertEquals(now + 10.minutes, message.until)
         assertFalse("ticket" in message.toString())
     }

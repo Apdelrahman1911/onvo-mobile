@@ -64,6 +64,7 @@ internal fun ProjectsScreen(
     onIntent: (ProjectsIntent) -> Unit,
     padding: PaddingValues = PaddingValues(),
     grid: LazyGridState = rememberLazyGridState(),
+    onAnalytics: () -> Unit = {},
     onScrolled: (Float) -> Unit = {},
 ) {
     LaunchedEffect(grid) {
@@ -117,7 +118,7 @@ internal fun ProjectsScreen(
                                 )
                             }
                         }
-                    ProjectBoardState.Phase.Loaded -> games(state, onIntent, isWide = this@BoxWithConstraints.maxWidth >= WIDE)
+                    ProjectBoardState.Phase.Loaded -> games(state, onIntent, onAnalytics, isWide = this@BoxWithConstraints.maxWidth >= WIDE)
                 }
             }
         }
@@ -155,6 +156,7 @@ private fun LazyGridScope.filters(
 private fun LazyGridScope.games(
     state: ProjectsState,
     onIntent: (ProjectsIntent) -> Unit,
+    onAnalytics: () -> Unit,
     isWide: Boolean,
 ) {
     val games = state.found
@@ -183,17 +185,24 @@ private fun LazyGridScope.games(
             }
         else -> whole("empty") { ProjectsEmpty(state, onIntent) }
     }
-    whole("more") { WaysToStart(onIntent, showsNew = games.isNotEmpty()) }
+    whole("more") { WaysToStart(onIntent, onAnalytics, showsNew = games.isNotEmpty()) }
 }
 
 @Composable
 private fun WaysToStart(
     onIntent: (ProjectsIntent) -> Unit,
+    onAnalytics: () -> Unit,
     showsNew: Boolean,
 ) {
     GroupedSection(Modifier.padding(top = OnvoSpacing.sm)) {
         if (showsNew) {
             ActionRow(tr("studio.list.new"), { onIntent(ProjectsIntent.NewGame) }, icon = OnvoIcon.Plus, accessory = RowAccessory.Chevron)
+            ActionRow(
+                tr("studio.tab.analytics"),
+                onAnalytics,
+                icon = OnvoIcon.Chart,
+                accessory = RowAccessory.Chevron,
+            )
         }
         ActionRow(
             tr("studio.list.builder.title"),

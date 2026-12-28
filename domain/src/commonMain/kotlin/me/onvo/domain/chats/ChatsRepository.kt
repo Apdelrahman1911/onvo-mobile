@@ -60,4 +60,19 @@ interface ChatsRepository {
 
     /** People of the direct chats, the latest first and each one once. */
     fun recentPeople(): List<Author>
+
+    /** Changes the theme of a direct or group chat (`PUT dms|groups/{id}/theme`). */
+    suspend fun setTheme(
+        chat: ChatID,
+        theme: ChatSkin?,
+    ): EmptyResult<AppError> = AppResult.failure(AppError.Unknown())
+
+    /** Deletes a direct conversation for the current user (`DELETE dms/{user}`). */
+    suspend fun deleteDirect(user: String): EmptyResult<AppError> = AppResult.failure(AppError.Unknown())
+
+    /** Tagged conversation counts (`GET dms/tags`). */
+    suspend fun tags(): AppResult<List<MessageTagCount>, AppError> = AppResult.success(emptyList())
+
+    /** Maker feedback threads for one game (`GET dms?filter=feedback&game=...`). */
+    fun feedback(gameId: String): me.onvo.core.paging.PageSource<DirectChat>? = null
 }

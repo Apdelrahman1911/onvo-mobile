@@ -1,21 +1,63 @@
 package me.onvo.feature.share.card
 
-/** The looks of a share card, in the order of the picker. It opens on a free one. */
+/**
+ * The 22 looks of a shared picture, in the exact order offered upstream (`ShareDesign`).
+ * Free looks are open to everyone; Plus looks can be previewed and unlocked with ONVO Plus.
+ */
 internal enum class ShareCardTemplate(
-    val titleKey: String,
-    /** Belongs to Plus. Everybody can try it on. */
+    val wire: String,
     val isPremium: Boolean = false,
 ) {
-    Noir("share.template.noir"),
-    Mono("share.template.mono"),
-    Container("share.template.container"),
-    Aurora("share.template.aurora", isPremium = true),
-    Sunset("share.template.sunset", isPremium = true),
-    Minimal("share.template.minimal", isPremium = true),
-    Frost("share.template.frost", isPremium = true),
-    Retro("share.template.retro", isPremium = true),
-    Bubble("share.template.bubble", isPremium = true),
-    Midnight("share.template.midnight"),
-    Spotlight("share.template.spotlight"),
-    Ocean("share.template.ocean"),
+    Cinema("cinema"),
+    Aura("aura"),
+    Holo("holo", isPremium = true),
+    Lock("lock"),
+    Magazine("magazine", isPremium = true),
+    Glass("glass"),
+    Arcade("arcade", isPremium = true),
+    Receipt("receipt"),
+    Cartridge("cartridge", isPremium = true),
+    Pass("pass"),
+    Neon("neon", isPremium = true),
+    Chat("chat"),
+    Comic("comic", isPremium = true),
+    Sticker("sticker"),
+    Duotone("duotone", isPremium = true),
+    Popup("popup", isPremium = true),
+    Board("board", isPremium = true),
+    Night("night"),
+    Paper("paper"),
+    Album("album", isPremium = true),
+    Print("print", isPremium = true),
+    Lemon("lemon", isPremium = true),
+    ;
+
+    val titleKey: String get() = "share.design.$wire"
+
+    companion object {
+        val free: Set<ShareCardTemplate> =
+            setOf(Cinema, Aura, Lock, Glass, Receipt, Pass, Chat, Sticker, Night, Paper)
+
+        fun allFor(
+            kind: ShareCardData.Kind,
+            hasArt: Boolean = true,
+        ): List<ShareCardTemplate> {
+            val first =
+                when (kind) {
+                    ShareCardData.Kind.Post -> if (hasArt) listOf(Cinema, Glass) else listOf(Glass, Night)
+                    ShareCardData.Kind.Question -> listOf(Chat, Glass)
+                    ShareCardData.Kind.Profile -> listOf(Pass, Cinema)
+                }
+            val isWords = kind == ShareCardData.Kind.Post || kind == ShareCardData.Kind.Question
+            return first + entries.filter { template ->
+                if (template in first) return@filter false
+                when (template) {
+                    Pass -> !isWords
+                    Chat -> isWords
+                    Cinema, Album, Print, Magazine -> hasArt || !isWords
+                    else -> true
+                }
+            }
+        }
+    }
 }

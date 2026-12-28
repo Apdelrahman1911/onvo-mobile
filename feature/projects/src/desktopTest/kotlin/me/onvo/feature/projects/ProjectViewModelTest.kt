@@ -247,6 +247,8 @@ class ProjectViewModelTest {
         assertEquals("https://onvo.test/link_" + "a".repeat(40), state.linkUrl)
         tell(model, ProjectIntent.CopyLink)
         assertIs<ProjectEffect.Copy>(effects.last())
+        tell(model, ProjectIntent.Preview)
+        assertEquals(ProjectEffect.OpenGame("link_" + "a".repeat(40)), effects.last())
     }
 
     @Test

@@ -70,7 +70,7 @@ private fun tabItems(status: ShellStatus): List<TabItem> = AppTab.entries.map { 
     when (tab) {
         AppTab.Home -> TabItem(title, OnvoIcon.Home)
         AppTab.Games -> TabItem(title, OnvoIcon.Games)
-        AppTab.Build -> TabItem(title, OnvoIcon.Hammer, isAction = true)
+        AppTab.Build -> TabItem(title, OnvoIcon.Hammer)
         AppTab.Inbox -> TabItem(title, OnvoIcon.Inbox, badge = status.counts.inboxBadge)
         AppTab.You ->
             TabItem(

@@ -87,6 +87,7 @@ internal fun BuildStateMark(
             Project.VersionState.Link,
             Project.VersionState.Approved,
             -> colors.accent to colors.accentSoft
+            Project.VersionState.InReview -> colors.warning to colors.warning.copy(alpha = 0.14f)
             Project.VersionState.ChangesRequested -> colors.danger to colors.dangerSoft
             Project.VersionState.Private -> colors.textSecondary to colors.fill
         }

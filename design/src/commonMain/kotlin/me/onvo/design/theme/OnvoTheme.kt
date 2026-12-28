@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import me.onvo.core.text.AppLocale
 import me.onvo.design.motion.PressIndication
 
 internal val LocalOnvoColors = staticCompositionLocalOf { OnvoColors.Dark }
@@ -80,9 +81,9 @@ fun OnvoTheme(
         remember(isDark, highContrast) {
             (if (isDark) OnvoColors.Dark else OnvoColors.Light).let { if (highContrast) it.strong() else it }
         }
-    val isArabic = language == "ar"
+    val isRtl = AppLocale.isRtl(language)
     val family = rememberOnvoFamily(language)
-    val type = remember(family, isArabic) { OnvoType.of(family, isArabic) }
+    val type = remember(family, isRtl) { OnvoType.of(family, isRtl) }
     val scheme =
         remember(colors) {
             val base = if (colors.isDark) darkColorScheme() else lightColorScheme()
@@ -110,7 +111,7 @@ fun OnvoTheme(
             LocalOnvoType provides type,
             LocalLanguage provides language,
             LocalReduceMotion provides reduceMotion,
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             LocalContentColor provides colors.text,
             LocalTextStyle provides type.body,
             LocalTextSelectionColors provides remember(colors) { TextSelectionColors(colors.ring, colors.ring.copy(alpha = 0.32f)) },

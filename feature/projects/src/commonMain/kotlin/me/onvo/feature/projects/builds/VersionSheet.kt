@@ -138,7 +138,7 @@ private fun Details(
                 size = ButtonSize.Large,
                 fullWidth = true,
             )
-            if (project.live != build.version) Hint(tr("studio.preview.note"), icon = OnvoIcon.Lock)
+            if (project.playId(build.version) == null) Hint(tr("studio.preview.note"), icon = OnvoIcon.Lock)
         }
         version.failure?.let { Hint(tr(it.textKey), icon = OnvoIcon.Alert, tone = HintTone.Danger) }
         GroupedSection(isRaised = true) {
@@ -203,6 +203,8 @@ private fun StoreRow(
                 icon = OnvoIcon.Store,
                 accessory = RowAccessory.Chevron,
             )
+        build.review?.decision == GameReview.Decision.Pending -> OnvoRow(tr("studio.store.step.review"), detail = tr("ui.status.inReview"))
+        build.review?.decision == GameReview.Decision.ChangesRequested -> OnvoRow(tr("studio.store.step.review"), detail = tr("studio.store.changes"))
         build.review?.decision == GameReview.Decision.Approved ->
             ActionRow(
                 // An older version than the one in the Store: this is the way back.

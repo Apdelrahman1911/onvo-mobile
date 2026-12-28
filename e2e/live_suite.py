@@ -78,8 +78,10 @@ def _dismiss_ios_alerts(ui, max_rounds: int = 5, initial_wait: float = 0.0) -> b
 TAB_ORDER = ["tab_timeline", "tab_games", "tab_build", "tab_inbox", "tab_profile"]
 
 _WELCOME_MARKERS = (
+    "continue with username",
     "continue with email",
     "look around first",
+    "المتابعة باسم المستخدم",
     "المتابعة بالبريد الإلكتروني",
     "تصفّح أولًا",
 )
@@ -272,7 +274,31 @@ def _step_back(ui, lang: str = "en") -> bool:
         return True
     vw, vh = _viewport(ui)
     if row() == "ios":
-        # Swipe down for full-screen StoryViewer/sheets, or edge swipe for pushed pages
+        # Swift NavigationStack back chevron (<) often sits top-leading without an exact "Back" label.
+        top_nav_btns = [
+            n
+            for n in nodes
+            if is_visible(n)
+            and n.get("enabled", True) is not False
+            and node_role(n) in {"button", "image"}
+            and (n.get("bounds") or {}).get("y", 999) < 105
+            and (n.get("bounds") or {}).get("width", 999) < 110
+            and (n.get("bounds") or {}).get("height", 999) < 90
+            and (
+                ((n.get("bounds") or {}).get("x", 999) > vw - 84)
+                if lang == "ar"
+                else ((n.get("bounds") or {}).get("x", 999) < 84)
+            )
+        ]
+        if top_nav_btns:
+            top_nav_btns.sort(
+                key=lambda n: (n.get("bounds") or {}).get("x", 0),
+                reverse=(lang == "ar"),
+            )
+            ui.click_node(top_nav_btns[0])
+            time.sleep(1.0)
+            return True
+        # Fallback: swipe down for full-screen StoryViewer/sheets, or edge swipe for pushed pages
         _swipe(ui, vw // 2, int(vh * 0.24), vw // 2, int(vh * 0.86), duration_ms=320)
         time.sleep(0.7)
         if not _is_tab_shell_visible(ui.nodes(), ui.viewport_height, lang):
@@ -388,6 +414,8 @@ def _set_appearance_via_settings(
     theme: str | None = None,
     language: str | None = None,
     current_lang: str = "en",
+    evidence=None,
+    screenshots: Path | None = None,
 ) -> bool:
     """Open Settings -> Appearance and language, toggle theme/language, and return to tab shell."""
     nodes = ui.nodes()
@@ -413,6 +441,7 @@ def _set_appearance_via_settings(
     time.sleep(1.2)
     ui.wait_for_any(
         lambda ns: find_label_key(ns, "theme_light", current_lang)
+        or find_label_key(ns, "language_row", current_lang)
         or find_label_key(ns, "arabic", current_lang),
         timeout=6.0,
     )
@@ -429,26 +458,42 @@ def _set_appearance_via_settings(
             time.sleep(0.8)
 
     target_lang = current_lang
-    if language == "ar":
-        btn = find_label_key(ui.nodes(), "arabic", current_lang)
+    if language in ("ar", "en"):
+        lang_key = "arabic" if language == "ar" else "english"
+        # Look for an inline button first; ONVO 4.0 opens a searchable 30-language LanguagePickerSheet
+        # via the clickable Language row ("Language  English >"). Avoid tapping the section heading!
+        lang_row = find_label_key(ui.nodes(), "language_row", current_lang, roles={"button"})
+        if not lang_row:
+            # Fallback: find any visible node labeled Language/اللغة that is NOT a heading (or lowest one)
+            candidates = [
+                n for n in ui.nodes()
+                if is_visible(n)
+                and node_role(n) not in {"heading"}
+                and any(t.lower().strip().startswith(("language", "اللغة")) for t in node_texts(n))
+            ]
+            candidates.sort(key=lambda n: -(n.get("bounds") or {}).get("y", 0))
+            if candidates:
+                lang_row = candidates[0]
+        if lang_row:
+            ui.click_node(lang_row)
+            time.sleep(1.4)
+            if evidence is not None and screenshots is not None and language == "ar":
+                ui.capture(evidence, screenshots, "43b-language-picker")
+        btn = find_label_key(ui.nodes(), lang_key, current_lang)
+        if not btn:
+            search_field = _find_single_input(ui.nodes(), "search_field")
+            if search_field:
+                ui.set_text(search_field, "العربية" if language == "ar" else "English")
+                time.sleep(0.9)
+                btn = find_label_key(ui.nodes(), lang_key, current_lang)
         if not btn:
             vw, vh = _viewport(ui)
             _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
-            btn = find_label_key(ui.nodes(), "arabic", current_lang)
+            btn = find_label_key(ui.nodes(), lang_key, current_lang)
         if btn:
             ui.click_node(btn)
-            time.sleep(1.3)
-            target_lang = "ar"
-    elif language == "en":
-        btn = find_label_key(ui.nodes(), "english", current_lang)
-        if not btn:
-            vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.78), vw // 2, int(vh * 0.25), duration_ms=340)
-            btn = find_label_key(ui.nodes(), "english", current_lang)
-        if btn:
-            ui.click_node(btn)
-            time.sleep(1.3)
-            target_lang = "en"
+            time.sleep(1.6)
+            target_lang = language
 
     _dismiss_overlay_or_back(ui, target_lang, max_steps=6)
     return True
@@ -530,11 +575,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 find_by_candidates(
                     ns,
                     (
+                        "your username or email",
                         "what’s your email?",
                         "what's your email?",
                         "username, email, or phone",
                         "you@example.com or username",
                         "ما بريدك الإلكتروني",
+                        "اسم المستخدم أو البريد الإلكتروني",
                     ),
                 )
             )
@@ -573,7 +620,7 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing identifier field")
 
         def _is_password_step(ns: list[dict]) -> bool:
-            if find_by_candidates(ns, ("what’s your email?", "what's your email?", "ما بريدك الإلكتروني")):
+            if find_by_candidates(ns, ("your username or email", "what’s your email?", "what's your email?", "ما بريدك الإلكتروني")):
                 return False
             return bool(
                 find_by_candidates(ns, ("enter your password", "signing in as", "forgot password?", "أدخل كلمة المرور"))
@@ -657,8 +704,21 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             raise RuntimeError("Missing sign in submit button")
         ui.click_node(submit)
 
+        def _signed_in_or_profile_prompt(ns: list[dict]):
+            if _is_tab_shell_visible(ns, ui.viewport_height, "en"):
+                return {"shell": True}
+            if find_by_candidates(ns, ("complete your profile", "أكمل ملفك الشخصي")):
+                return {"profile_prompt": True}
+            return None
+
+        landed = ui.wait_for_any(_signed_in_or_profile_prompt, timeout=30.0)
+        if isinstance(landed, dict) and landed.get("profile_prompt"):
+            ui.capture(evidence, screenshots, "04-profile-setup-prompt")
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
+
         in_shell = bool(
-            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=30.0)
+            ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=20.0)
         )
         if not in_shell:
             _dump_labels(ui, "post-login-fail", limit=40)
@@ -668,6 +728,16 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
 
     time.sleep(2.2)
     _dismiss_ios_alerts(ui, max_rounds=3)
+    # Swift presents "Complete your profile" modal sheet slightly after the shell mounts.
+    if find_by_candidates(ui.nodes(), ("complete your profile", "أكمل ملفك الشخصي")):
+        ui.capture(evidence, screenshots, "04-profile-setup-prompt")
+        not_now = find_by_candidates(ui.last_nodes, ("not now", "ليس الآن"))
+        if not_now:
+            ui.click_node(not_now)
+            time.sleep(1.0)
+        else:
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
     # Dismiss optional "Confirm your email" reminder card if shown above the Home header
     later_btn = find_by_candidates(ui.nodes(), ("later", "لاحقًا", "لاحقا"))
     if later_btn and (later_btn.get("bounds") or {}).get("y", 999) < _viewport(ui)[1] * 0.45:
@@ -684,8 +754,19 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         android.cold_restart(app_id())
     time.sleep(2.5)
     _dismiss_ios_alerts(ui, max_rounds=3)
+    def _cold_landed(ns: list[dict]):
+        if _is_tab_shell_visible(ns, ui.viewport_height, "en"):
+            return {"shell": True}
+        if find_by_candidates(ns, ("complete your profile", "أكمل ملفك الشخصي")):
+            return {"profile_prompt": True}
+        return None
+
+    cold_hit = ui.wait_for_any(_cold_landed, timeout=45.0)
+    if isinstance(cold_hit, dict) and cold_hit.get("profile_prompt"):
+        _dismiss_overlay_or_back(ui, "en", max_steps=3)
+        time.sleep(1.0)
     persisted = bool(
-        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=45.0)
+        ui.wait_for_any(lambda ns: _is_tab_shell_visible(ns, ui.viewport_height, "en"), timeout=15.0)
     )
     if not persisted:
         _dump_labels(ui, "cold-restart-fail", limit=35)
@@ -693,6 +774,14 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         evidence.finish("fail", "Cold restart lost authenticated session")
         raise RuntimeError("Session did not persist across cold restart")
     time.sleep(2.0)
+    if find_by_candidates(ui.nodes(), ("complete your profile", "أكمل ملفك الشخصي")):
+        not_now = find_by_candidates(ui.last_nodes, ("not now", "ليس الآن"))
+        if not_now:
+            ui.click_node(not_now)
+            time.sleep(1.0)
+        else:
+            _dismiss_overlay_or_back(ui, "en", max_steps=3)
+            time.sleep(1.0)
     ui.capture(evidence, screenshots, "06-cold-restart-session")
     evidence.finish("pass", "ONVO 4.0 Welcome -> email -> invalid-pw -> live sign-in -> cold-restart persisted")
 
@@ -704,12 +793,23 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
     _pull_to_refresh(ui)
     ui.capture(evidence, screenshots, "07-home-refreshed")
 
-    # Switch to Following feed to locate seeded [ONVO-QA] posts
+    # Switch to Following feed and new Games feed tab on Home
     following_pill = find_by_candidates(ui.nodes(), ("following",))
     if following_pill and (following_pill.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
         ui.click_node(following_pill)
         time.sleep(1.5)
         ui.capture(evidence, screenshots, "08-home-following")
+
+    games_pill = find_by_candidates(ui.nodes(), ("games",))
+    if games_pill and (games_pill.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
+        ui.click_node(games_pill)
+        time.sleep(1.5)
+        ui.capture(evidence, screenshots, "08b-home-games")
+        if following_pill:
+            following_pill2 = find_by_candidates(ui.nodes(), ("following",))
+            if following_pill2 and (following_pill2.get("bounds") or {}).get("y", 999) < ui.viewport_height * 0.28:
+                ui.click_node(following_pill2)
+                time.sleep(1.2)
 
     # Open seeded [ONVO-QA] text-post thread (check Home first, else You profile posts)
     card = _find_live_thread_card(ui.nodes(), ui.viewport_height)
@@ -900,13 +1000,12 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
                 _step_back(ui, "en")
             _step_back(ui, "en")
 
-        # 8c. Membership / ONVO Plus paywall (StoreKit 2 + Google Play Billing + Restore Purchases)
+        # 8c. Membership / ONVO Plus paywall + Crew (scroll above bottom tab bar first)
+        vw, vh = _viewport(ui)
+        _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.36), duration_ms=350)
+        time.sleep(0.6)
         plus_row = find_label_key(ui.nodes(), "premium", "en")
-        if not plus_row:
-            vw, vh = _viewport(ui)
-            _swipe(ui, vw // 2, int(vh * 0.76), vw // 2, int(vh * 0.30), duration_ms=350)
-            plus_row = find_label_key(ui.nodes(), "premium", "en")
-        if plus_row:
+        if plus_row and (plus_row.get("bounds") or {}).get("y", 999) < vh * 0.80:
             ui.click_node(plus_row)
             time.sleep(2.0)
             ui.capture(evidence, screenshots, "37-membership-paywall")
@@ -914,6 +1013,13 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             if ok_alert:
                 ui.click_node(ok_alert)
                 time.sleep(0.8)
+            _step_back(ui, "en")
+
+        crew_row = find_label_key(ui.nodes(), "settings_crew", "en")
+        if crew_row and (crew_row.get("bounds") or {}).get("y", 999) < vh * 0.80:
+            ui.click_node(crew_row)
+            time.sleep(1.5)
+            ui.capture(evidence, screenshots, "33b-settings-crew")
             _step_back(ui, "en")
 
     # 8d. Light Mode Sweep
@@ -934,7 +1040,9 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "43-light-settings")
 
     # 8e. Full Arabic RTL Sweep (Dark + العربية)
-    rtl_ok = _set_appearance_via_settings(ui, theme="dark", language="ar", current_lang="en")
+    rtl_ok = _set_appearance_via_settings(
+        ui, theme="dark", language="ar", current_lang="en", evidence=evidence, screenshots=screenshots
+    )
     if rtl_ok:
         time.sleep(1.5)
         _tap_tab(ui, "tab_timeline", "ar", settle=1.4)

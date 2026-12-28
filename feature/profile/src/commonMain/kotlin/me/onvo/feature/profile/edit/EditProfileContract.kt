@@ -152,6 +152,10 @@ object EditProfileContract {
             val isOn: Boolean,
         ) : Intent
 
+        data class ShowGender(
+            val isOn: Boolean,
+        ) : Intent
+
         data class ShowRoom(
             val isOn: Boolean,
         ) : Intent

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.onvo.domain.games.Game
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.feature.player.host.GameDocument
 import me.onvo.feature.player.host.GameHost
 import me.onvo.feature.player.host.GameHostFactory
@@ -36,6 +37,8 @@ class GameRun(
     private val scope: CoroutineScope,
     private val farewells: CoroutineScope,
     private val time: PlayTime = PlayTime(),
+    private val activityApi: PlayActivityApi? = null,
+    private val fromRoom: Boolean = false,
 ) {
     data class State(
         /** A restart for a new release replaces it. Null until the card is there. */
@@ -120,6 +123,7 @@ class GameRun(
     private var launching: Job? = null
     private var starting: Job? = null
     private var listening: Job? = null
+    private var activity: PlayActivity? = null
 
     /** @throws PlayError before the game has an engine */
     fun current(): PlayEngine = engine ?: throw PlayError("unavailable")
@@ -145,10 +149,30 @@ class GameRun(
         isIdentified = true
         change { copy(hasAccount = sessionID != null) }
         val launch =
-            launcher.launch(gameId, previewVersion, game, needsCurrent, isSignedIn = sessionID != null) { fraction ->
+            launcher.launch(
+                gameId,
+                previewVersion,
+                game,
+                needsCurrent,
+                isSignedIn = sessionID != null,
+                onResolved = ::beginActivity,
+            ) { fraction ->
                 scope.launch { downloaded(fraction) }
             }
         begin(launch, accountID)
+    }
+
+    private fun beginActivity(game: Game) {
+        val api = activityApi ?: return
+        if (isPreview || game.version <= 0) return
+        val source =
+            when {
+                game.isLink -> "link"
+                fromRoom -> "room"
+                else -> "unknown"
+            }
+        activity?.end()
+        activity = PlayActivity(api, game.id, game.version, sessionID, source, time, farewells) { host?.idleMs }
     }
 
     /** Replaces only the page, from the stored copy. The room goes on. */
@@ -157,6 +181,7 @@ class GameRun(
         val game = game
         if (host == null || game == null) return launch(needsCurrent = false)
         needsPage = false
+        if (activity?.needsRetry == true) beginActivity(game)
         prepare { show(launcher.document(game, isPreview), host) }
     }
 
@@ -227,7 +252,7 @@ class GameRun(
                     // The system slows pages of an app in the background down. That is not the game's fault.
                     if (appState == AppState.Active) seconds += 1
                 }
-                fail(PlayFailure.StartFailed)
+                fail(PlayFailure.StartFailed, timeout = true)
             }
     }
 
@@ -249,6 +274,7 @@ class GameRun(
         // A new page knows nothing yet.
         sentFocus = null
         sentSound = null
+        activity?.ready()
         setPhase(PlayPhase.Running)
         sendSettings()
     }
@@ -256,7 +282,11 @@ class GameRun(
     // End of a page
 
     /** The page goes with it. It could still be busy, or play on below the message. */
-    private fun fail(failure: PlayFailure) {
+    private fun fail(
+        failure: PlayFailure,
+        timeout: Boolean = false,
+    ) {
+        activity?.fail(failure, timeout)
         host?.unload()
         setPhase(PlayPhase.Failed(failure))
         starting?.cancel()
@@ -286,6 +316,8 @@ class GameRun(
 
     /** Ends the page and the engine, and with it a room. The result is done when the service knows that the seat is free. */
     fun end(): Job {
+        activity?.end()
+        activity = null
         launching?.cancel()
         starting?.cancel()
         listening?.cancel()
@@ -312,6 +344,7 @@ class GameRun(
 
     private fun updatePresence() {
         host?.presence = presence()
+        activity?.presence(isInteractive, isInRoom)
         host?.isAsleep = appState == AppState.Background && !isInRoom
         sendFocus()
         sendSound()

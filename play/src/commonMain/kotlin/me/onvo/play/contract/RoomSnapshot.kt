@@ -11,6 +11,8 @@ data class RoomSnapshot(
     /** People waiting for approval. Empty unless this seat may admit them. */
     val requests: List<RoomJoinRequest> = emptyList(),
     val chat: Boolean = true,
+    /** The service takes replies and reactions. Older ones do not. */
+    val takesReactions: Boolean = false,
     val voiceAvailable: Boolean = false,
     val voice: Boolean = false,
     /** Changes when the media room is replaced. Voice reconnects with a new grant. */
@@ -30,6 +32,16 @@ data class RoomSnapshot(
     val status: Status = Status.Connected,
     /** Why the room closed. */
     val reason: String? = null,
+    /** How often the host changed the game of this room. */
+    val generation: Int = 0,
+    /** Only for the host: the seats of the room without the limit of the current game. */
+    val switchCapacity: Int? = null,
+    /** The host made this room, so their membership is the one that counts. */
+    val hasCreatorHost: Boolean? = null,
+    /** The media room. A new one means new connections, also when the revision stays. */
+    val voiceInstance: String? = null,
+    /** Set on a room that closed because its game changed, when this seat may talk on meanwhile. */
+    val keepsVoice: Boolean = false,
 ) {
     enum class Status(
         val wire: String,
@@ -43,6 +55,9 @@ data class RoomSnapshot(
     val name: String get() = listing.name
     val me: RoomMember? get() = member(selfID)
     val isHost: Boolean get() = hostID == selfID
+
+    /** This player can take everybody to another game. */
+    val canSwitchGame: Boolean get() = isHost && status == Status.Connected && switchCapacity != null && me?.guest == false
 
     /** Players with a seat, connected or held. */
     val seats: List<RoomMember> get() = members.filter { !it.spectator }

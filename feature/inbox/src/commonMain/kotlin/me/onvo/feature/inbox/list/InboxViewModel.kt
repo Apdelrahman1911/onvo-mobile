@@ -83,7 +83,33 @@ class InboxViewModel(
     init {
         observeRows()
         observeAccount()
+        loadTags()
         if (choice.value.query.isNotEmpty()) search(choice.value.query)
+    }
+
+    private fun loadTags() {
+        viewModelScope.launch {
+            val res = chats.tags()
+            if (res is AppResult.Success) {
+                update { copy(tags = res.value.toImmutableList()) }
+            }
+        }
+    }
+
+    private fun selectTag(tag: String?) {
+        update { copy(selectedTag = tag, isLoadingFeedback = tag != null, feedbackChats = persistentListOf()) }
+        if (tag == null) return
+        val game = tag.removePrefix("feedback:")
+        viewModelScope.launch {
+            val res = chats.feedback(game)?.load(null)
+            if (state.value.selectedTag != tag) return@launch
+            update {
+                copy(
+                    isLoadingFeedback = false,
+                    feedbackChats = if (res is AppResult.Success) res.value.items.toImmutableList() else persistentListOf(),
+                )
+            }
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -154,7 +180,11 @@ class InboxViewModel(
     override fun onIntent(intent: InboxIntent) {
         when (intent) {
             is InboxIntent.Visible -> reader.setVisible(intent.isVisible)
-            is InboxIntent.Choose -> choose(intent.filter)
+            is InboxIntent.Choose -> {
+                if (state.value.selectedTag != null) update { copy(selectedTag = null, feedbackChats = persistentListOf()) }
+                choose(intent.filter)
+            }
+            is InboxIntent.SelectTag -> selectTag(intent.tag)
             is InboxIntent.Search -> search(intent.query)
             InboxIntent.ClearSearch -> {
                 search("")
@@ -163,6 +193,8 @@ class InboxViewModel(
             InboxIntent.Refresh -> {
                 choice.update { it.copy(held = null) }
                 reader.refresh()
+                loadTags()
+                state.value.selectedTag?.let(::selectTag)
             }
             InboxIntent.Retry -> reader.retry()
             InboxIntent.LoadMore -> reader.loadMore()

@@ -39,13 +39,22 @@ fun MemberName(
     membershipBadge: String? = null,
     creatorBadge: String? = null,
     badges: List<String> = emptyList(),
+    isBusiness: Boolean = false,
+    affiliation: BadgeAffiliation? = null,
     style: TextStyle = OnvoTheme.type.headline,
     color: Color = OnvoTheme.colors.text,
     wraps: Boolean = false,
 ) {
     val marks =
-        remember(isVerified, membershipBadge, creatorBadge, badges) {
-            BadgeMark.marks(membershipBadge, creatorBadge, badges, isVerified = isVerified)
+        remember(isVerified, membershipBadge, creatorBadge, badges, isBusiness, affiliation) {
+            BadgeMark.marks(
+                membership = membershipBadge,
+                creatorStyle = creatorBadge,
+                badges = badges,
+                isVerified = isVerified,
+                isBusiness = isBusiness,
+                affiliation = affiliation,
+            )
         }
     MemberName(name, marks, modifier, style, color, wraps)
 }
@@ -106,17 +115,17 @@ private fun WrappingName(
                 marks.forEachIndexed { index, mark ->
                     // A word joiner and a narrow space keep several seals apart, and on one line.
                     if (index > 0) append("\u2060\u202F")
-                    appendInlineContent(mark.artwork.wireName, "\u2060")
+                    appendInlineContent("mark_$index", "\u2060")
                 }
             }
         }
     val seals =
-        marks.associate { mark ->
-            mark.artwork.wireName to
+        marks.mapIndexed { index, mark ->
+            "mark_$index" to
                 InlineTextContent(Placeholder(sealSize, sealSize, PlaceholderVerticalAlign.TextCenter)) {
                     BadgeSeal(mark, size = with(LocalDensity.current) { sealSize.toDp() })
                 }
-        }
+        }.toMap()
     Text(line, modifier, style = style, color = color, inlineContent = seals)
 }
 

@@ -1,4 +1,56 @@
 {
+  "setup.title": {
+    "en": "Complete your profile",
+    "ar": "أكمل ملفك الشخصي"
+  },
+  "setup.details": {
+    "en": "Date of birth, gender and country",
+    "ar": "تاريخ الميلاد والجنس والدولة"
+  },
+  "setup.birthDate": {
+    "en": "Date of birth",
+    "ar": "تاريخ الميلاد"
+  },
+  "setup.birthHint": {
+    "en": "Your date of birth stays private. You must be at least 13 and meet the minimum age in your country.",
+    "ar": "يبقى تاريخ ميلادك خاصًا. يجب أن تبلغ 13 عامًا على الأقل وأن تستوفي الحد الأدنى للسن في بلدك."
+  },
+  "setup.choose": {
+    "en": "Choose",
+    "ar": "اختر"
+  },
+  "setup.showGender": {
+    "en": "Show gender on my profile and in multiplayer",
+    "ar": "إظهار الجنس في ملفي الشخصي وفي اللعب الجماعي"
+  },
+  "setup.save": {
+    "en": "Save changes",
+    "ar": "حفظ التغييرات"
+  },
+  "setup.continue": {
+    "en": "Save and continue",
+    "ar": "حفظ ومتابعة"
+  },
+  "setup.rejected": {
+    "en": "Check your date of birth, gender and country, then try again.",
+    "ar": "تحقّق من تاريخ ميلادك والجنس والدولة، ثم أعد المحاولة."
+  },
+  "profile.about.gender": {
+    "en": "Gender",
+    "ar": "الجنس"
+  },
+  "profile.tabs.about": {
+    "en": "About",
+    "ar": "نبذة"
+  },
+  "profile.about.country": {
+    "en": "Country",
+    "ar": "الدولة"
+  },
+  "profile.about.joined": {
+    "en": "Joined",
+    "ar": "تاريخ الانضمام"
+  },
   "settings.home.signIn": {
     "en": "Sign-in and security",
     "ar": "تسجيل الدخول والأمان"
@@ -539,6 +591,50 @@
     "en": "Couldn’t load blocked accounts",
     "ar": "تعذّر تحميل الحسابات المحظورة"
   },
+  "settings.inbox.dm.title": {
+    "en": "Direct messages",
+    "ar": "الرسائل الخاصة"
+  },
+  "settings.inbox.dm.hint": {
+    "en": "This also applies to group chats and invitations. Your other privacy settings still apply.",
+    "ar": "يسري هذا الخيار أيضًا على المحادثات الجماعية والدعوات. وتظل إعدادات الخصوصية الأخرى سارية."
+  },
+  "settings.inbox.dm.from": {
+    "en": "Allow messages from",
+    "ar": "السماح بالرسائل من"
+  },
+  "settings.inbox.dm.everyone": {
+    "en": "Everyone",
+    "ar": "الجميع"
+  },
+  "settings.inbox.dm.followers": {
+    "en": "People who follow me",
+    "ar": "متابعيّ"
+  },
+  "settings.inbox.dm.following": {
+    "en": "People I follow",
+    "ar": "الأشخاص الذين أتابعهم"
+  },
+  "settings.inbox.dm.plus": {
+    "en": "Plus and Creator members",
+    "ar": "مشتركي Plus وCreator"
+  },
+  "settings.inbox.dm.nobody": {
+    "en": "Nobody",
+    "ar": "لا أحد"
+  },
+  "settings.inbox.questions": {
+    "en": "Inbox questions",
+    "ar": "أسئلة الوارد"
+  },
+  "settings.inbox.stopAnonymous": {
+    "en": "Block anonymous questions",
+    "ar": "منع الأسئلة المجهولة"
+  },
+  "settings.inbox.plusOnly": {
+    "en": "Only accept questions from Plus and Creator members",
+    "ar": "قبول الأسئلة من مشتركي Plus وCreator فقط"
+  },
   "settings.inbox.who": {
     "en": "Who can message me",
     "ar": "من يمكنه مراسلتي؟"
@@ -1043,6 +1139,10 @@
     "en": "Copy for my agent",
     "ar": "نسخ للوكيل"
   },
+  "agents.connect.copyNew": {
+    "en": "Copy new code",
+    "ar": "نسخ رمز جديد"
+  },
   "agents.connect.mcp": {
     "en": "Use MCP",
     "ar": "الربط عبر MCP"
@@ -1052,40 +1152,40 @@
     "ar": "العودة إلى الاتصالات"
   },
   "agents.connect.waitingText": {
-    "en": "Paste your message into your AI chat, or copy a new one below.",
-    "ar": "الصق رسالتك في محادثة وكيلك أو انسخ رسالة جديدة من هنا."
+    "en": "Paste the message into your agent’s chat. Copying or sharing a new code cancels the last one.",
+    "ar": "الصق الرسالة في محادثة وكيلك. نسخ رمز جديد أو مشاركته يلغي الرمز السابق."
   },
   "agents.connect.sentTitle": {
     "en": "Message copied",
     "ar": "تم نسخ الرسالة"
   },
   "agents.connect.sentText": {
-    "en": "Paste it into your agent’s chat. This link works once.",
-    "ar": "الصقها في محادثة وكيلك. يعمل الرابط مرة واحدة."
+    "en": "Paste the message into your agent’s chat. Copying or sharing a new code cancels the last one.",
+    "ar": "الصق الرسالة في محادثة وكيلك. نسخ رمز جديد أو مشاركته يلغي الرمز السابق."
   },
   "agents.connect.copiedAgain": {
-    "en": "Message copied again",
-    "ar": "تم نسخ الرسالة مجددًا"
+    "en": "New code copied",
+    "ar": "تم نسخ رمز جديد"
   },
   "agents.connect.expiredTitle": {
-    "en": "Link expired",
-    "ar": "انتهت صلاحية الرابط"
+    "en": "Request expired",
+    "ar": "انتهت صلاحية الطلب"
   },
   "agents.connect.expiredText": {
     "en": "Your agent didn’t connect. Copy a new message to try again.",
     "ar": "لم يتصل وكيلك. انسخ رسالة جديدة للمحاولة مجددًا."
   },
   "agents.connect.changed": {
-    "en": "This link changed. Check your connections.",
-    "ar": "تغيّر هذا الرابط. تحقّق من اتصالاتك."
+    "en": "This request changed. Check your connections.",
+    "ar": "تغيّر هذا الطلب. تحقّق من اتصالاتك."
   },
   "agents.connect.expiresIn": {
-    "en": "Link expires in {time}",
-    "ar": "ينتهي الرابط خلال {time}"
+    "en": "Expires in {time}",
+    "ar": "تنتهي الصلاحية خلال {time}"
   },
   "agents.connect.cancelLink": {
-    "en": "Cancel link",
-    "ar": "إلغاء الرابط"
+    "en": "Cancel request",
+    "ar": "إلغاء الطلب"
   },
   "agents.connect.briefIncluded": {
     "en": "Your game instructions are included.",
@@ -1106,10 +1206,6 @@
   "agents.connect.private": {
     "en": "Keep this message to yourself. Anyone who has it can connect to your account until it’s used or expires.",
     "ar": "احتفظ بهذه الرسالة لنفسك. يمكن لأي شخص يحصل عليها الاتصال بحسابك حتى تُستخدم أو تنتهي صلاحيتها."
-  },
-  "agents.message.intro": {
-    "en": "Connect to my ONVO account. Follow the instructions at the link below using the one-time code after #. Store the key privately. Never show the link or key in chat or logs. Ask before publishing or sending messages.",
-    "ar": "اربط حسابي في ONVO. اتبع تعليمات الرابط أدناه واستخدم الرمز بعد علامة # لمرة واحدة. احفظ المفتاح بسرية ولا تعرضه أو الرابط في المحادثة أو السجلات. استأذن قبل النشر أو إرسال الرسائل."
   },
   "agents.access.title": {
     "en": "Agent access",
@@ -1392,8 +1488,8 @@
     "ar": "الوكلاء المرتبطون"
   },
   "agents.list.pending": {
-    "en": "Pending links",
-    "ar": "روابط بانتظار الربط"
+    "en": "Pending requests",
+    "ar": "طلبات معلّقة"
   },
   "agents.list.ended": {
     "en": "Access ended",
@@ -1412,16 +1508,16 @@
     "ar": "وكيل ذكي"
   },
   "agents.row.link": {
-    "en": "Agent link",
-    "ar": "رابط الوكيل"
+    "en": "Agent request",
+    "ar": "طلب اتصال الوكيل"
   },
   "agents.row.waiting": {
     "en": "Waiting for agent",
     "ar": "بانتظار الوكيل"
   },
   "agents.row.unused": {
-    "en": "Unused link",
-    "ar": "رابط غير مستخدم"
+    "en": "Unused code",
+    "ar": "رمز غير مستخدم"
   },
   "agents.row.connected": {
     "en": "Connected",
@@ -1440,8 +1536,8 @@
     "ar": "آخر استخدام {when}"
   },
   "agents.row.linkExpires": {
-    "en": "Link expires {date}",
-    "ar": "تنتهي صلاحية الرابط في {date}"
+    "en": "Expires at {date}",
+    "ar": "تنتهي الصلاحية في {date}"
   },
   "agents.detail.title": {
     "en": "Connection details",
@@ -1452,8 +1548,8 @@
     "ar": "الاتصال"
   },
   "agents.detail.oneTime": {
-    "en": "One-time link",
-    "ar": "رابط لمرة واحدة"
+    "en": "One-time code",
+    "ar": "رمز لمرة واحدة"
   },
   "agents.detail.key": {
     "en": "Access key",
@@ -1520,16 +1616,16 @@
     "ar": "تم فصل الوكيل"
   },
   "agents.end.cancelTitle": {
-    "en": "Cancel this link?",
-    "ar": "إلغاء هذا الرابط؟"
+    "en": "Cancel this request?",
+    "ar": "هل تريد إلغاء هذا الطلب؟"
   },
   "agents.end.cancelText": {
-    "en": "This link will stop working.",
-    "ar": "سيتوقف الرابط عن العمل."
+    "en": "The code will stop working.",
+    "ar": "لن يعمل الرمز بعد الإلغاء."
   },
   "agents.end.canceled": {
-    "en": "Link canceled",
-    "ar": "تم إلغاء الرابط"
+    "en": "Request canceled",
+    "ar": "تم إلغاء الطلب"
   },
   "agents.end.removeTitle": {
     "en": "Remove from your list?",

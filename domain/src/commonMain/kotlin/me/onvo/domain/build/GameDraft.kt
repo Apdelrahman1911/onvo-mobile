@@ -5,17 +5,20 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import me.onvo.domain.games.GameManifest
 
-/** The automatic check of one build. */
+/** The Store review of one immutable build. */
 data class GameReview(
     val version: Int,
     /** Null for a decision that this version of the app does not know. It is not an approval. */
     val decision: Decision?,
     val issues: ImmutableList<Issue> = persistentListOf(),
     val reviewedAt: Instant? = null,
+    val note: String? = null,
+    val submittedAt: Instant? = null,
 ) {
     enum class Decision(
         val wire: String,
     ) {
+        Pending("pending"),
         Approved("approved"),
         ChangesRequested("changes_requested"),
         ;

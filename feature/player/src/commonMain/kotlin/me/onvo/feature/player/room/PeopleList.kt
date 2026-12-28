@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import me.onvo.design.badges.BadgeAffiliation
 import me.onvo.design.badges.MemberName
 import me.onvo.design.components.GroupedSection
 import me.onvo.design.controls.IconButton
@@ -41,6 +42,9 @@ import me.onvo.design.text.Label
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.feature.player.controls.VoiceAura
+import me.onvo.feature.player.controls.VoiceAuraSource
+import me.onvo.feature.player.controls.VoiceBars
 import me.onvo.feature.player.session.PlayerPanel
 import me.onvo.feature.player.sheet.PanelPrompts
 import me.onvo.feature.player.ui.PlayerIntent
@@ -140,6 +144,8 @@ internal fun PersonName(
     membershipBadge = person?.membershipBadge,
     creatorBadge = person?.creatorBadge,
     badges = person?.badges.orEmpty(),
+    isBusiness = person?.accountType == "business",
+    affiliation = person?.affiliation?.let { BadgeAffiliation(it.id, it.username, it.displayName ?: it.username, it.avatarUrl) },
     style = style,
     color = color,
     wraps = wraps,
@@ -155,13 +161,8 @@ internal fun SeatFace(
     size: Dp,
 ) {
     val isSpeaking = seat.id in state.voice.speaking && seat.id !in state.voice.silenced
-    val ring by animateFloatAsState(if (isSpeaking) 1f else 0f, tween(150))
-    val lemon = OnvoTheme.colors.action
-    Box(
-        Modifier.drawBehind {
-            if (ring > 0f) drawCircle(lemon, this.size.minDimension / 2 + 2.25.dp.toPx(), alpha = ring, style = Stroke(2.5.dp.toPx()))
-        },
-    ) {
+    Box(contentAlignment = Alignment.Center) {
+        VoiceAura(VoiceAuraSource.Talking(isSpeaking), Modifier.size(size), hasRim = true)
         if (person == null && seat.guest && seat.anonymous != true) {
             Box(Modifier.size(size).background(OnvoTheme.colors.fill, CircleShape).clearAndSetSemantics {}, Alignment.Center) {
                 val flag = PlayerText.country(seat.country)?.flag
@@ -173,7 +174,13 @@ internal fun SeatFace(
                 }
             }
         } else {
-            Avatar(person?.photo, name, size = size, isGuest = seat.anonymous == true)
+            Avatar(
+                person?.photo,
+                name,
+                size = size,
+                isGuest = seat.anonymous == true,
+                isBusiness = person?.accountType == "business",
+            )
         }
     }
 }
@@ -186,9 +193,14 @@ private fun SeatVoiceLine(
     val voice = state.voice
     val isConnected = voice.link == VoiceMachine.Link.Connected || voice.link == VoiceMachine.Link.Rotating
     val shown = SeatVoice.of(seat, isConnected, voice.silenced, voice.speaking, voice.openMics) ?: return
-    Text(
-        PlayerText.seatVoice(shown),
-        color = if (shown == SeatVoice.Speaking) OnvoTheme.colors.accent else OnvoTheme.colors.textTertiary,
-        style = OnvoTheme.type.caption,
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (shown == SeatVoice.Speaking) {
+            VoiceBars(height = 10.dp, color = OnvoTheme.colors.accent)
+        }
+        Text(
+            PlayerText.seatVoice(shown),
+            color = if (shown == SeatVoice.Speaking) OnvoTheme.colors.accent else OnvoTheme.colors.textTertiary,
+            style = OnvoTheme.type.caption,
+        )
+    }
 }

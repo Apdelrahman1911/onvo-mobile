@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonElement
 import me.onvo.data.api.jsonBody
 import me.onvo.domain.account.AccountPreferences
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.InboxPreference
 import me.onvo.domain.account.NotificationPreference
 import me.onvo.domain.account.PreferenceField
@@ -25,6 +26,16 @@ internal sealed interface SettingsChange {
         override fun over(saved: AccountPreferences) = saved.with(field, value)
 
         override fun isIn(saved: AccountPreferences) = saved[field] == value
+    }
+
+    data class Audience(
+        val audience: DirectAudience,
+    ) : SettingsChange {
+        override val field = PreferenceField.DirectMessages
+
+        override fun over(saved: AccountPreferences) = saved.copy(directAudience = audience)
+
+        override fun isIn(saved: AccountPreferences) = saved.directAudience == audience
     }
 
     data class Countries(
@@ -53,6 +64,7 @@ internal fun preferenceBody(
         is NotificationPreference -> preference("notifications", changes.over(saved).notifications.saved)
         is SafetyPreference -> preference("safety", mapOf(field.wire to (change as SettingsChange.Switch).value))
         is InboxPreference -> preference("inbox", mapOf(field.wire to (change as SettingsChange.Switch).value))
+        PreferenceField.DirectMessages -> preference("inbox", mapOf("dm_audience" to (change as SettingsChange.Audience).audience.wire))
         is CountryRule.Channel -> preference("inbox", mapOf(field.wire to (change as SettingsChange.Countries).rule.body()))
         else -> throw IllegalArgumentException("Not saved with the preferences: $field")
     }

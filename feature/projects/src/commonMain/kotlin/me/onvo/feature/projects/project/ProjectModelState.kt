@@ -109,6 +109,8 @@ sealed interface ProjectNotice {
 
     data object LinkRemoved : ProjectNotice
 
+    data object InReview : ProjectNotice
+
     data object Approved : ProjectNotice
 
     data object ChangesRequested : ProjectNotice

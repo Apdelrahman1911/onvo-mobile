@@ -38,11 +38,13 @@ internal fun PlusVoice(
     close: () -> Unit,
     onIntent: (PlayerIntent) -> Unit,
 ) {
-    LaunchedEffect(Unit) { onIntent(PlayerIntent.LoadBenefits()) }
+    val isJoiner = state.room?.isHost == false
+    LaunchedEffect(isJoiner) { if (!isJoiner) onIntent(PlayerIntent.LoadBenefits()) }
     val isMember = state.form.benefits?.voiceIncluded == true
     val isInRoom = state.room != null
     val message =
         when {
+            isJoiner -> state.joinerVoiceKey
             isMember && isInRoom -> "player.plus.memberInRoom"
             isMember -> "player.plus.memberSolo"
             isInRoom -> "player.plus.inRoom"
@@ -57,7 +59,7 @@ internal fun PlusVoice(
                     Icon(OnvoIcon.Mic, null, isSolid = true, size = 34.dp, tint = OnvoTheme.colors.onAction)
                 }
                 Text(
-                    tr("player.plus.title"),
+                    tr(if (isJoiner) "player.voice.title" else "player.plus.title"),
                     Modifier.semantics { heading() },
                     color = OnvoTheme.colors.text,
                     style = OnvoTheme.type.title,
@@ -65,17 +67,19 @@ internal fun PlusVoice(
                 )
                 Text(tr(message), color = OnvoTheme.colors.textSecondary, style = OnvoTheme.type.callout, textAlign = TextAlign.Center)
             }
-            Card(Modifier.fillMaxWidth(), isRaised = true) {
-                for (key in listOf("player.plus.voice", "player.plus.time", "player.plus.rooms")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
-                        Icon(OnvoIcon.Check, null, size = 18.dp, tint = OnvoTheme.colors.accent)
-                        Text(tr(key), Modifier.weight(1f), color = OnvoTheme.colors.text, style = OnvoTheme.type.callout)
+            if (!isJoiner) {
+                Card(Modifier.fillMaxWidth(), isRaised = true) {
+                    for (key in listOf("player.plus.voice", "player.plus.time", "player.plus.rooms")) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                            Icon(OnvoIcon.Check, null, size = 18.dp, tint = OnvoTheme.colors.accent)
+                            Text(tr(key), Modifier.weight(1f), color = OnvoTheme.colors.text, style = OnvoTheme.type.callout)
+                        }
                     }
                 }
             }
             OnvoButton(tr("player.plus.gotIt"), close, size = ButtonSize.Large, fullWidth = true)
             // The page of the membership says what the account has. Nothing is sold in this app.
-            if (!isMember) {
+            if (!isJoiner && !isMember) {
                 OnvoButton(
                     tr("player.plus.explore"),
                     { onIntent(PlayerIntent.OpenPlans) },

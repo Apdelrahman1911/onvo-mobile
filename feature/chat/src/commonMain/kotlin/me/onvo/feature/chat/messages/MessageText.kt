@@ -37,6 +37,7 @@ import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.chats.ChatMessage
 import me.onvo.domain.chats.ChatQuote
 import me.onvo.domain.chats.ChatText
+import me.onvo.feature.chat.themes.LocalChatLook
 
 /** Where the links in a message lead. */
 internal interface MessageLinks {
@@ -56,8 +57,10 @@ internal fun MessageText(
     modifier: Modifier = Modifier,
 ) {
     val colors = OnvoTheme.colors
+    val look = LocalChatLook.current
     val opened = rememberUpdatedState(links)
-    val linkColor = if (isMine) colors.onAction else colors.accent
+    val onMine = look?.onMine ?: colors.onAction
+    val linkColor = if (isMine) onMine else look?.accent ?: colors.accent
     val words =
         remember(text, message.mentions, scene.present, scene.viewer, scene.site, linkColor) {
             linked(text, message, scene, linkColor, opened::value)
@@ -65,7 +68,7 @@ internal fun MessageText(
     SnugText(
         text = words,
         style = OnvoTheme.type.callout.copy(textDirection = TextDirection.Content),
-        color = if (isMine) colors.onAction else colors.text,
+        color = if (isMine) onMine else colors.text,
         modifier = modifier,
     )
 }
@@ -144,14 +147,16 @@ internal fun QuoteLine(
     modifier: Modifier = Modifier,
 ) {
     val colors = OnvoTheme.colors
-    val color = if (isMine) colors.onActionSecondary else colors.textSecondary
+    val look = LocalChatLook.current
+    val color = if (isMine) look?.onMineSecondary ?: colors.onActionSecondary else colors.textSecondary
+    val onMine = look?.onMine ?: colors.onAction
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.width(2.5.dp).fillMaxHeight().background(if (isMine) color else colors.ring, OnvoShape.pill))
         Column(Modifier.padding(vertical = 1.dp)) {
             Text(
                 name,
                 style = OnvoTheme.type.caption.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
-                color = if (isMine) colors.onAction else colors.text,
+                color = if (isMine) onMine else colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -93,7 +93,13 @@ private fun MemberProjects(navigator: Navigator) {
             else -> model.onIntent(intent)
         }
     }
-    ProjectsScreen(state.copy(filter = filter, chosen = (chosen as? Route.Project)?.id), ::take, bars(), grid) { scroll.offset = it }
+    ProjectsScreen(
+        state = state.copy(filter = filter, chosen = (chosen as? Route.Project)?.id),
+        onIntent = ::take,
+        padding = bars(),
+        grid = grid,
+        onAnalytics = { navigator.open(Route.Analytics(null)) },
+    ) { scroll.offset = it }
 }
 
 /** What the bars of the tab cover. */
@@ -107,12 +113,10 @@ private fun playNewest(
     play: PlayCenter,
 ) {
     if (project.latest == 0) return
-    if (project.live == project.latest) {
-        navigator.open(Route.Game(project.id))
+    val address = project.playId(project.latest)
+    if (address != null) {
+        navigator.open(Route.Game(address))
     } else {
         play.open(PlayRequest(project.id, previewVersion = project.latest))
     }
 }
-
-/** The game that others can open: the one in the Store, or the one behind the play link. */
-internal val Project.sharedId: String? get() = if (live != null) id else link?.id

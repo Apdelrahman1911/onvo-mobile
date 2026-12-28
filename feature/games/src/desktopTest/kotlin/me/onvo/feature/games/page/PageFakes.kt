@@ -180,8 +180,13 @@ class FakeGames : GamesRepository {
     override suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String?,
     ): EmptyResult<AppError> {
-        if (pinAnswer is AppResult.Success) known.update { it + (id to it.getValue(id).copy(pinned = isPinned)) }
+        if (pinAnswer is AppResult.Success) {
+            known.update {
+                it + (id to it.getValue(id).copy(pinned = isPinned, pinNote = if (isPinned) note ?: it.getValue(id).pinNote else null))
+            }
+        }
         return pinAnswer
     }
 

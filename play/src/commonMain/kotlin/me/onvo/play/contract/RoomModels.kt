@@ -140,9 +140,21 @@ data class RoomMember(
     val voiceMuted: Boolean = false,
     val group: String? = null,
     val permissions: List<RoomPermission> = emptyList(),
+    /** Optional public account detail shared by this seat. */
+    val gender: String? = null,
 ) {
     /** Only seats without a public profile have one. */
     val nickname: String? get() = guestName?.takeIf { it.isNotEmpty() && (guest || anonymous == true) }
+
+    internal val publicGender: String? get() = sharedGender(gender, guest, anonymous)
+
+    companion object {
+        internal fun sharedGender(
+            value: String?,
+            guest: Boolean,
+            anonymous: Boolean?,
+        ): String? = value?.takeIf { !guest && anonymous != true && (it == "male" || it == "female") }
+    }
 }
 
 /** A room as strangers see it. */
@@ -168,6 +180,11 @@ data class RoomListing(
     val claimAnonymous: Boolean? = null,
     /** The nickname of that seat. */
     val guestName: String? = null,
+    /** The game the room went on with, and its build. Absent while it still plays the first one. */
+    val game: String? = null,
+    val version: Int? = null,
+    /** This login still has a seat there, from before the game changed. */
+    val resumeGame: Boolean? = null,
 )
 
 data class RoomJoinRequest(
@@ -233,6 +250,15 @@ data class RoomCollection(
     }
 }
 
+/** The business that a person belongs to. */
+@Serializable
+data class RoomAffiliation(
+    val id: String,
+    val username: String,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+)
+
 /** The public profile behind a seat. Anonymous players and guests have none. */
 @Serializable
 data class RoomPerson(
@@ -244,6 +270,8 @@ data class RoomPerson(
     @SerialName("membership_badge") val membershipBadge: String? = null,
     @SerialName("creator_badge") val creatorBadge: String? = null,
     val badges: List<String>? = null,
+    @SerialName("account_type") val accountType: String? = null,
+    val affiliation: RoomAffiliation? = null,
 )
 
 @Serializable
@@ -307,6 +335,16 @@ data class RoomChatMessage(
     val id: String,
     val from: String,
     val text: String,
+    val target: RoomChatTarget,
+    /** The message it answers. */
+    val reply: String? = null,
+)
+
+/** Somebody's one emoji on a message. Null took it back. */
+data class RoomChatReaction(
+    val message: String,
+    val from: String,
+    val emoji: String?,
     val target: RoomChatTarget,
 )
 

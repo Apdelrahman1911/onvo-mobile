@@ -26,9 +26,13 @@ import me.onvo.domain.games.GameViewer
 import me.onvo.domain.games.MoreGames
 import me.onvo.domain.people.Author
 import me.onvo.domain.play.NowPlaying
+import me.onvo.domain.play.PlayActivityApi
+import me.onvo.domain.play.PlayMessage
+import me.onvo.domain.play.PlayReceipt
 import me.onvo.domain.play.PlayStage
 import me.onvo.domain.rooms.Room
 import me.onvo.domain.rooms.RoomAction
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.domain.session.SessionState
 import me.onvo.navigation.GameFocus
 import me.onvo.navigation.SignInReason
@@ -57,6 +61,56 @@ class GamePageViewModelTest {
     }
 
     private fun world(member: Author? = Author(id = "1", username = "me")) = PageWorld(member).apply { games.serve(mosslight()) }
+
+    @Test
+    fun `a listing records one open only when the page is in front`() = runTest(dispatcher) {
+        val world = world(null)
+        world.games.known.value = mapOf("mosslight" to mosslight())
+        val opens = mutableListOf<PlayMessage>()
+        val page =
+            GamePageViewModel("mosslight", world.sources) { id, login, event ->
+                assertEquals("mosslight", id)
+                assertNull(login)
+                opens += event
+                PlayReceipt()
+            }
+        runCurrent()
+        assertTrue(opens.isEmpty())
+        world.play.stage.value = PlayStage.FullScreen
+        page.onIntent(GamePageIntent.Watch(true))
+        runCurrent()
+        assertTrue(opens.isEmpty())
+        world.play.stage.value = PlayStage.None
+        runCurrent()
+        page.onIntent(GamePageIntent.Watch(false))
+        runCurrent()
+        page.onIntent(GamePageIntent.Watch(true))
+        page.onIntent(GamePageIntent.Refresh)
+        runCurrent()
+        val open = assertIs<PlayMessage.Event>(opens.single())
+        assertEquals("game.open", open.kind)
+        assertEquals("unknown", open.source)
+        assertEquals(mosslight().version, open.version)
+    }
+
+    @Test
+    fun `direct play never opens the listing and an ordinary page uses the current login`() = runTest(dispatcher) {
+        val world = world()
+        val logins = mutableListOf<String?>()
+        val activity =
+            PlayActivityApi { _, login, _ ->
+                logins += login
+                PlayReceipt()
+            }
+        val direct = GamePageViewModel("mosslight", world.sources, activity)
+        direct.onIntent(GamePageIntent.Watch(true, directPlay = true))
+        runCurrent()
+        assertTrue(logins.isEmpty())
+        val page = GamePageViewModel("mosslight", world.sources, activity)
+        page.onIntent(GamePageIntent.Watch(true))
+        runCurrent()
+        assertEquals(SessionGeneration.current.toString(), logins.single())
+    }
 
     @Test
     fun `a known card is there before anything is asked`() = runTest(dispatcher) {

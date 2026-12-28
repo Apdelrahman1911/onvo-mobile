@@ -95,19 +95,22 @@ internal fun SenderHints(
                 color = OnvoTheme.colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
-            OnvoButton(tr("inbox.hint.bannerCta"), onPlans, size = ButtonSize.Large, fullWidth = true)
-        } else {
-            GroupedSection(footer = tr("inbox.senderInfo.subtitle"), isRaised = true) {
+        }
+        GroupedSection(footer = tr("inbox.senderInfo.subtitle"), isRaised = true) {
+            if (hint != null) {
                 OnvoRow(
                     tr("inbox.senderInfo.device"),
                     icon = OnvoIcon.PhoneDevice,
                     value = hint.device ?: tr("inbox.hint.unknownDevice"),
                 )
-                hint.id?.let {
-                    OnvoRow(tr("inbox.senderInfo.senderId"), icon = OnvoIcon.Fingerprint, value = OnvoFormat.leftToRight(it))
-                }
-                OnvoRow(tr("inbox.senderInfo.asked"), icon = OnvoIcon.Clock, value = formatDateTime(question.createdAt))
             }
+            question.inboxLabel?.let {
+                OnvoRow(tr("inbox.senderInfo.senderId"), icon = OnvoIcon.Fingerprint, value = OnvoFormat.leftToRight(it))
+            }
+            OnvoRow(tr("inbox.senderInfo.asked"), icon = OnvoIcon.Clock, value = formatDateTime(question.createdAt))
+        }
+        if (hint == null) {
+            OnvoButton(tr("inbox.hint.bannerCta"), onPlans, size = ButtonSize.Large, fullWidth = true)
         }
     }
 }

@@ -104,6 +104,7 @@ internal class SeatHandshake(
                                     "type" to RawJSON.of("auth"),
                                     "ticket" to RawJSON.of(ticket.ticket),
                                     "motion" to if (ticket.usesMotion) RawJSON.of(1) else null,
+                                    "handoff" to if (ticket.usesHandoff) RawJSON.of(1) else null,
                                 ).text,
                         )
                     }
@@ -140,6 +141,7 @@ internal class SeatHandshake(
         /** The room closes with a code of its own and a reason. Everything else is a lost connection. */
         fun closeReason(event: SocketEvent.Closed): String = when {
             event.code < 4000 -> "connection_lost"
+            event.code == 4012 -> PlayError.gameChanged.code
             event.reason.isEmpty() -> "denied"
             else -> event.reason
         }

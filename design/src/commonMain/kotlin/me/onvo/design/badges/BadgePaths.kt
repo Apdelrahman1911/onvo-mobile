@@ -20,7 +20,12 @@ private const val SEAL =
 private val BadgeArtwork.pathData: List<String>
     get() =
         when (this) {
-            BadgeArtwork.Plus -> listOf(SEAL, "m8 16 2.7-2.7 3.6 3.6L22 9.2l2.7 2.7-10.4 10.4z")
+            BadgeArtwork.Plus, BadgeArtwork.Business -> listOf(SEAL, "m8 16 2.7-2.7 3.6 3.6L22 9.2l2.7 2.7-10.4 10.4z")
+            BadgeArtwork.Crew ->
+                listOf(
+                    "M3.2 6.9c0-1.3 1.5-2 2.5-1.1l4.6 4.2 4.1-6.9c.7-1.2 2.5-1.2 3.2 0l4.1 6.9 4.6-4.2c1-.9 2.5-.2 2.5 1.1v9.6c0 6.6-4.6 11-11.5 13.9-.8.3-1.8.3-2.6 0C7.8 27.5 3.2 23.1 3.2 16.5Z",
+                    "m9.2 18.2 2.3-2.3 3.3 3.3 6.2-6.3 2.3 2.3-8.5 8.6z",
+                )
             BadgeArtwork.Creator ->
                 listOf(
                     SEAL,

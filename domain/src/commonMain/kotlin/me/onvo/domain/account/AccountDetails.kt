@@ -15,7 +15,10 @@ data class AccountDetails(
     val phone: String? = null,
     val displayName: String? = null,
     val givenName: String? = null,
-    /** The app offers "male", "female" and "other". Null when it was never set. */
+    /** Only the account settings can read a birth date. */
+    val birthDate: String? = null,
+    val showGender: Boolean = true,
+    val profileSetupRequired: Boolean = false,
     val gender: String? = null,
     /** Null when the account has no photo of its own. */
     val avatarUrl: String? = null,
@@ -66,6 +69,9 @@ data class ProfileUpdate(
     val headerUploadId: String? = null,
     val smallAvatar: Boolean? = null,
     val showCountry: Boolean? = null,
+    val showGender: Boolean? = null,
+    val gender: String? = null,
+    val birthDate: String? = null,
     val showRoom: Boolean? = null,
     val country: String? = null,
 ) {

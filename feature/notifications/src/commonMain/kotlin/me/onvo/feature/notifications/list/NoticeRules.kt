@@ -13,7 +13,7 @@ import me.onvo.navigation.AppLink
 import me.onvo.navigation.Route
 import me.onvo.navigation.Sheet
 
-/** The switch that ends this kind. Reposts have none. */
+/** The switch that ends this kind. Reposts and Plus gifts have none. */
 internal val Kind.preference: NotificationPreference?
     get() =
         when (this) {
@@ -21,7 +21,7 @@ internal val Kind.preference: NotificationPreference?
             Kind.Reply, Kind.Answer -> NotificationPreference.Replies
             Kind.Like -> NotificationPreference.Likes
             Kind.Follow -> NotificationPreference.Followers
-            Kind.Repost -> null
+            Kind.Repost, Kind.PlusGift, Kind.CrewInvite, Kind.CrewJoined -> null
             Kind.StoryLike -> NotificationPreference.StoryLikes
             Kind.StoryView -> NotificationPreference.StoryViews
             Kind.StoryComment -> NotificationPreference.StoryComments
@@ -44,6 +44,9 @@ internal val Kind.words: String
             Kind.StoryComment -> "notif.story_comment"
             Kind.GameComment -> "alerts.text.gameComment"
             Kind.RoomReady -> "alerts.text.roomReady"
+            Kind.PlusGift -> "alerts.text.plusGift"
+            Kind.CrewInvite -> "alerts.text.crewInvite"
+            Kind.CrewJoined -> "alerts.text.crewJoined"
         }
 
 internal val Kind.icon: OnvoIcon
@@ -58,15 +61,22 @@ internal val Kind.icon: OnvoIcon
             Kind.StoryComment -> OnvoIcon.Comment
             Kind.GameComment -> OnvoIcon.Games
             Kind.RoomReady -> OnvoIcon.People
+            Kind.PlusGift -> OnvoIcon.Gift
+            Kind.CrewInvite, Kind.CrewJoined -> OnvoIcon.People
         }
 
 internal val NotificationFilter.titleKey: String
     get() = if (this == NotificationFilter.Games) "alerts.filter.games" else "notif.filter.${name.lowercase()}"
 
-/** Where a tap leads: a page, or the story viewer. */
+/** Where a tap leads: a page, the story viewer or a private gift receipt. */
 internal sealed interface NoticeTarget {
     data class Page(
         val route: Route,
+    ) : NoticeTarget
+
+    data class Gift(
+        val notice: AppNotification,
+        val receipt: AppNotification.Destination.Gift,
     ) : NoticeTarget
 
     data class Viewer(
@@ -80,10 +90,17 @@ internal fun AppNotification.target(me: String?): NoticeTarget? = when (val plac
     is AppNotification.Destination.Post -> NoticeTarget.Page(Route.Thread(place.id, place.message))
     is AppNotification.Destination.Question -> NoticeTarget.Page(Route.Question(place.id))
     is AppNotification.Destination.Game -> NoticeTarget.Page(Route.GameReplies(place.id, place.comment))
+    is AppNotification.Destination.Gift -> NoticeTarget.Gift(this, place)
     is AppNotification.Destination.Story -> NoticeTarget.Viewer(Sheet.Story(place.id, owner = me, panel = kind.panel))
     // Several new followers are in the own list, one is a profile.
     is AppNotification.Destination.Profile ->
-        NoticeTarget.Page(if (onlyPerson == null && me != null) Route.Followers(me) else Route.Profile(place.username))
+        NoticeTarget.Page(
+            when {
+                onlyPerson == null && kind == Kind.CrewInvite -> Route.Settings(AppLink.SettingsSection.Crew)
+                onlyPerson == null && me != null -> Route.Followers(me)
+                else -> Route.Profile(place.username)
+            },
+        )
 }
 
 private val Kind.panel: AppLink.StoryPanel?

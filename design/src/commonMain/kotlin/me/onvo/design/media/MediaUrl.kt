@@ -67,7 +67,7 @@ object MediaUrl {
         listOf(
             listOf(Rendition("game_thumb", 480, 270), Rendition("game_card", 896, 504), Rendition("game_full", 1600, 900)),
             listOf(Rendition("header_compact", 880, 264), Rendition("header", 1920, 576)),
-            listOf(Rendition("profile", 192, 192), Rendition("profile_large", 512, 512)),
+            listOf(Rendition("profile", 192, 192), Rendition("profile_large", 1024, 1024)),
         )
 
     private fun familyOf(url: String): List<Rendition>? {

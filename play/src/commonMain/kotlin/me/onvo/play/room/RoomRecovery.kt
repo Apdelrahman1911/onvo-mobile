@@ -212,7 +212,7 @@ internal class RoomRecovery(
          * A room can take a moment to move to another server, so failures of the service and of the
          * network are tried again. A refusal, such as a ban, is an answer.
          */
-        private fun isFinal(error: PlayError): Boolean {
+        internal fun isFinal(error: PlayError): Boolean {
             val status = error.status
             if (status == 408 || status == 429 || status in 500..599) return false
             return error.code !in passing

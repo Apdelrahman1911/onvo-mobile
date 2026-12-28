@@ -65,18 +65,24 @@ internal class HomeActions(
 @Stable
 internal class HomeLists(
     val forYou: LazyListState,
+    val games: LazyListState,
     val following: LazyListState,
     val latest: LazyListState,
 ) {
-    fun of(feed: HomeFeed): LazyListState = if (feed == HomeFeed.ForYou) forYou else following
+    fun of(feed: HomeFeed): LazyListState = when (feed) {
+        HomeFeed.ForYou -> forYou
+        HomeFeed.Games -> games
+        HomeFeed.Following -> following
+    }
 }
 
 @Composable
 internal fun rememberHomeLists(): HomeLists {
     val forYou = rememberLazyListState()
+    val games = rememberLazyListState()
     val following = rememberLazyListState()
     val latest = rememberLazyListState()
-    return remember { HomeLists(forYou, following, latest) }
+    return remember { HomeLists(forYou, games, following, latest) }
 }
 
 /** The first tab: what people post and play, and the place to share something yourself. */

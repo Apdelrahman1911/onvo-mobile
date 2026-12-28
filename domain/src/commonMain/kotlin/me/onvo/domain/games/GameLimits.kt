@@ -8,7 +8,8 @@ object GameLimits {
     const val title = 72
     const val description = 1000
     const val images = 8
-    const val imageBytes = 6 * 1024 * 1024
+    const val maxGallery = 16
+    const val imageBytes = 8 * 1024 * 1024 // Encoding target that fits every plan
     val imageTypes = listOf("image/jpeg", "image/png", "image/webp", "image/avif")
     val seats = 1..16
 

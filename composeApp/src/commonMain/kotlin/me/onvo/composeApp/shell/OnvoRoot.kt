@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.onvo.composeApp.device.DeviceChoices
+import me.onvo.core.text.AppLocale
 import me.onvo.core.text.Strings
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.design.theme.rememberSystemAppearance
@@ -25,7 +26,7 @@ fun OnvoRoot(shell: ShellViewModel) {
         languages.current
             .collectAsStateWithLifecycle(LanguagePreference.System)
             .value
-            .resolved(Locale.current.language)
+            .resolved(Locale.current.toLanguageTag())
     val system = rememberSystemAppearance()
     LaunchedEffect(language) { Strings.setLanguage(language) }
     OnvoTheme(
@@ -41,9 +42,6 @@ fun OnvoRoot(shell: ShellViewModel) {
     ) { DeviceChoices { OnvoApp(shell) } }
 }
 
-/** The app speaks English and Arabic. Every other language of the device gets English. */
-internal fun LanguagePreference.resolved(device: String): String = when (this) {
-    LanguagePreference.English -> "en"
-    LanguagePreference.Arabic -> "ar"
-    LanguagePreference.System -> if (device == "ar") "ar" else "en"
-}
+/** Resolves explicit choice or matches the device locale across all 30 supported languages. */
+internal fun LanguagePreference.resolved(device: String): String =
+    if (this == LanguagePreference.System) AppLocale.normalize(device) else code

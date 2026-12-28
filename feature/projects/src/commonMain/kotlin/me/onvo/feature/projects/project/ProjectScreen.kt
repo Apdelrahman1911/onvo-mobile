@@ -103,6 +103,7 @@ internal fun ProjectScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     places: ProjectPlaces = rememberProjectPlaces(),
+    onAnalytics: (String) -> Unit = {},
 ) {
     val phase = state.model.phase
     // Also when it was here a moment ago.
@@ -118,7 +119,12 @@ internal fun ProjectScreen(
                 onBack = onBack,
                 state = bar,
                 titleContent = { BarTitle(project?.let { StudioText.title(it) }.orEmpty(), bar) },
-            ) { if (project != null) ProjectMenu(project, onIntent) }
+            ) {
+                if (project != null) {
+                    IconButton(OnvoIcon.Chart, tr("studio.tab.analytics"), { onAnalytics(project.id) })
+                    ProjectMenu(project, onIntent)
+                }
+            }
         },
     ) { padding ->
         PullToRefresh(

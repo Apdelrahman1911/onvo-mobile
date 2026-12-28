@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,15 +70,14 @@ internal fun ProfileLinks(
     onWeb: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val title = tr("profile.links")
-    // Logos and addresses keep their order in Arabic, only the side they start from changes.
+    // Logos and addresses keep their order in Arabic, centered under the bio.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         FlowLayout(
             modifier.fillMaxWidth().semantics { contentDescription = title },
             spacing = 10.dp,
             lineSpacing = 0.dp,
-            alignment = if (isRtl) Alignment.End else Alignment.Start,
+            alignment = Alignment.CenterHorizontally,
         ) {
             for (link in links) {
                 // Whatever is stored is shown to everybody, so only real addresses pass.
@@ -150,6 +150,47 @@ private fun Address(
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis,
             )
+        }
+    }
+}
+
+/** A single centered Followers/Following stat flanking the profile avatar (matches Swift ProfileCounts). */
+@Composable
+internal fun ProfileCountSide(
+    count: Int?,
+    label: String,
+    onOpen: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.heightIn(min = OnvoSize.touch), contentAlignment = Alignment.Center) {
+        if (count != null) {
+            val spoken = "${OnvoFormat.grouped(count)} $label"
+            Column(
+                Modifier
+                    .then(if (onOpen == null) Modifier else Modifier.pressable(onClick = onOpen, shape = OnvoShape.sm))
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = spoken
+                        if (onOpen != null) {
+                            role = Role.Button
+                            onClick {
+                                onOpen()
+                                true
+                            }
+                        }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                AnimatedCount(
+                    count,
+                    style = OnvoTheme.type.headline.copy(fontWeight = FontWeight.Bold),
+                    color = OnvoTheme.colors.text,
+                    isTabular = false,
+                    text = { OnvoFormat.compact(it) },
+                )
+                Text(label, color = OnvoTheme.colors.textSecondary, style = OnvoTheme.type.caption, maxLines = 1)
+            }
         }
     }
 }

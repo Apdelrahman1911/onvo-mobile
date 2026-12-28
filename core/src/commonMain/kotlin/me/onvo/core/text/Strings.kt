@@ -77,13 +77,13 @@ object Strings {
 
     private val current = MutableStateFlow("en")
 
-    /** "en" or "ar". */
+    /** Normalized language code across all 30 supported locales (e.g. "en", "ar", "pt-BR", "zh-Hans"). */
     val language: StateFlow<String> = current
 
     val table: StringTable by lazy { loadStringTable(areas) }
 
     fun setLanguage(language: String) {
-        current.value = if (language == "ar") "ar" else "en"
+        current.value = AppLocale.normalize(language)
     }
 
     fun text(

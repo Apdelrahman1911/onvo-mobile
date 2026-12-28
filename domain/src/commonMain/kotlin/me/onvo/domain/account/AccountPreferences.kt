@@ -42,6 +42,7 @@ data class AccountPreferences(
     val card: LinkCardStyle? = null,
     /** The artwork a Creator chose for the badge. Null shows the standard one. */
     val creatorBadge: String? = null,
+    val directAudience: DirectAudience = DirectAudience.Everyone,
 ) {
     fun countries(channel: CountryRule.Channel): CountryRule = when (channel) {
         CountryRule.Channel.Direct -> directCountries

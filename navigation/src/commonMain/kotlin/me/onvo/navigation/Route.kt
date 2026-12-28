@@ -50,6 +50,11 @@ sealed interface Route : NavKey {
     ) : Route
 
     @Serializable
+    data class Affiliates(
+        val username: String,
+    ) : Route
+
+    @Serializable
     data class Category(
         val slug: String,
     ) : Route
@@ -132,6 +137,11 @@ sealed interface Route : NavKey {
     ) : Route
 
     // Build
+
+    @Serializable
+    data class Analytics(
+        val gameId: String? = null,
+    ) : Route
 
     @Serializable
     data class Project(

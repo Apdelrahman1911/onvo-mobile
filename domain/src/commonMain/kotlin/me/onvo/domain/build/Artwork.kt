@@ -63,5 +63,5 @@ fun List<Artwork>.moved(
     val kept = filter { it.url == null || it.url in to }
     val known = kept.mapTo(HashSet()) { it.key }
     val theirs = artworkOf(to).filter { it.url !in from }.map { if (it.key in known) it.copy(key = it.key + "+") else it }
-    return (kept + theirs).take(GameLimits.images)
+    return (kept + theirs).take(maxOf(GameLimits.maxGallery, to.size))
 }

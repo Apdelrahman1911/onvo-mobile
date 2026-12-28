@@ -98,6 +98,5 @@ private fun Additions(actions: PromptActions) {
     Row(horizontalArrangement = Arrangement.Start) {
         IconButton(OnvoIcon.Image, tr("replyModal.attach"), actions.onPhoto)
         IconButton(OnvoIcon.Games, tr("feed.prompt.game"), actions.onGame)
-        IconButton(OnvoIcon.Door, tr("feed.prompt.room"), actions.onRoom)
     }
 }

@@ -24,7 +24,6 @@ import me.onvo.domain.build.ProjectBoard
 import me.onvo.domain.build.ProjectFailure
 import me.onvo.domain.play.PlayStage
 import me.onvo.feature.projects.editors.EditorWork
-import me.onvo.feature.projects.list.sharedId
 import me.onvo.feature.projects.release.Audience
 import me.onvo.feature.projects.release.Release
 import me.onvo.feature.projects.release.ReleaseState
@@ -208,7 +207,7 @@ class ProjectViewModel(
     private fun takeStep() {
         when (now.model.nextStep) {
             Project.NextStep.AddBuild -> onIntent(ProjectIntent.AddFiles)
-            Project.NextStep.FixReview, Project.NextStep.UpdateStore -> send(ProjectEffect.ScrollTo(ProjectPlace.Store))
+            Project.NextStep.UpdateStore -> send(ProjectEffect.ScrollTo(ProjectPlace.Store))
             Project.NextStep.CreateLink, Project.NextStep.UpdateLink -> openRelease(Release.Link)
             Project.NextStep.Share -> onIntent(ProjectIntent.Share)
             null -> Unit
@@ -218,9 +217,8 @@ class ProjectViewModel(
     /** What everybody can play opens on its public page. A private version runs alone. */
     private fun playVersion(number: Int) {
         if (number < 1) return
-        leaveFor(
-            if (now.project?.live == number) ProjectEffect.OpenGame(target.id) else ProjectEffect.PlayPrivate(target.id, number),
-        )
+        val address = now.project?.playId(number)
+        leaveFor(if (address != null) ProjectEffect.OpenGame(address) else ProjectEffect.PlayPrivate(target.id, number))
     }
 
     private fun leaveFor(effect: ProjectEffect) {

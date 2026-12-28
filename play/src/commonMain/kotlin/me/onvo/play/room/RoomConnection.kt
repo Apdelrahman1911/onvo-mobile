@@ -17,6 +17,8 @@ import me.onvo.play.contract.RoomCollection
 import me.onvo.play.contract.RoomCommand
 import me.onvo.play.contract.RoomEvent
 import me.onvo.play.contract.RoomLink
+import me.onvo.play.contract.RoomMove
+import me.onvo.play.contract.RoomSeatProfile
 import me.onvo.play.contract.RoomSnapshot
 import me.onvo.play.contract.RoomVoiceAccess
 import me.onvo.play.json.JSONValue
@@ -135,6 +137,8 @@ internal class RoomConnection private constructor(
             is RoomFrame.Ack ->
                 if (frame.error != null) settle(frame.id, PlayError(frame.error)) else settle(frame.id, frame.access)
             is RoomFrame.Events -> frame.events.forEach(feed::send)
+            is RoomFrame.GameChanged ->
+                finish(PlayError.gameChanged.code, keepsVoice = frame.keepsVoice && frame.generation == room.generation + 1)
             is RoomFrame.Waiting, is RoomFrame.Welcome, RoomFrame.Unknown -> Unit
         }
     }
@@ -161,11 +165,14 @@ internal class RoomConnection private constructor(
     }
 
     /** Ends the seat for good. The closed snapshot is the last event. */
-    fun finish(reason: String) {
+    fun finish(
+        reason: String,
+        keepsVoice: Boolean = false,
+    ) {
         if (isStopped) return
         isStopped = true
         detach(reason)
-        change { it.copy(status = RoomSnapshot.Status.Closed, reason = reason) }
+        change { it.copy(status = RoomSnapshot.Status.Closed, reason = reason, keepsVoice = keepsVoice) }
         feed.finish()
         // Every timer, the resuming and the renewal live in there.
         scope.cancel()
@@ -256,25 +263,43 @@ internal class RoomConnection private constructor(
     override suspend fun chat(
         text: String,
         to: RoomChatTarget,
+    ) = chat(text, to, reply = null)
+
+    override suspend fun chat(
+        text: String,
+        to: RoomChatTarget,
+        reply: String?,
     ) {
         if (text.length > MAX_CHAT_LENGTH || text.all { it.isWhitespace() || it == '\uFEFF' }) throw PlayError("invalid_chat")
         withContext(context) {
-            val content = "text" to RawJSON.of(text)
-            val message =
-                when (to) {
-                    RoomChatTarget.Room -> RoomMessage("chat", content, "channel" to RawJSON.of("room"))
-                    RoomChatTarget.Group ->
-                        RoomMessage(
-                            "chat",
-                            content,
-                            "channel" to RawJSON.of("group"),
-                            "scope" to room.audience.scope?.let { RawJSON.of(it) },
-                        )
-                    is RoomChatTarget.Direct ->
-                        RoomMessage("chat", content, "channel" to RawJSON.of("direct"), "to" to RawJSON.of(to.seat))
-                }
-            submit(message).await()
+            val fields = buildList {
+                add("text" to RawJSON.of(text))
+                addAll(address(to))
+                if (reply != null) add("reply" to RawJSON.of(reply))
+            }
+            submit(RoomMessage("chat", *fields.toTypedArray())).await()
         }
+    }
+
+    override suspend fun react(
+        emoji: String?,
+        message: String,
+        target: RoomChatTarget,
+    ) {
+        withContext(context) {
+            val fields = buildList {
+                add("message" to RawJSON.of(message))
+                add("emoji" to (emoji?.let { RawJSON.of(it) } ?: RawJSON.Null))
+                addAll(address(target))
+            }
+            submit(RoomMessage("react", *fields.toTypedArray())).await()
+        }
+    }
+
+    private fun address(target: RoomChatTarget): List<Pair<String, RawJSON?>> = when (target) {
+        RoomChatTarget.Room -> listOf("channel" to RawJSON.of("room"))
+        RoomChatTarget.Group -> listOf("channel" to RawJSON.of("group"), "scope" to room.audience.scope?.let { RawJSON.of(it) })
+        is RoomChatTarget.Direct -> listOf("channel" to RawJSON.of("direct"), "to" to RawJSON.of(target.seat))
     }
 
     override suspend fun send(
@@ -299,6 +324,27 @@ internal class RoomConnection private constructor(
     }
 
     override suspend fun voiceAccess(): RoomVoiceAccess = (command(RoomMessage("voice")) ?: throw PlayError("voice_unavailable")).decoded()
+
+    override suspend fun people(): List<RoomSeatProfile> = service.people()
+
+    override suspend fun switchGame(game: String) {
+        if (game.length !in 1..64 || game.startsWith("link_") || !game.all { it in 'a'..'z' || it in '0'..'9' || it == '_' || it == '-' }) {
+            throw PlayError("invalid_game")
+        }
+        val generation =
+            withContext(context) {
+                if (!room.isHost) throw PlayError("host_only")
+                if (isStopped || room.status != RoomSnapshot.Status.Connected) throw PlayError.offline
+                room.generation
+            }
+        service.switchGame(game, generation)
+    }
+
+    override suspend fun follow(): RoomMove {
+        val canFollow = withContext(context) { isStopped && room.reason == PlayError.gameChanged.code }
+        if (!canFollow) throw PlayError.offline
+        return SeatMover(service, environment).move()
+    }
 
     override suspend fun reconnectNow() {
         scope.launch { recovery.wakeUp() }.join()

@@ -32,11 +32,13 @@ class DevicePlayLauncher(
         card: Game?,
         needsCurrent: Boolean,
         isSignedIn: Boolean,
+        onResolved: (Game) -> Unit,
         progress: (Double) -> Unit,
     ): PlayLaunch = try {
         val (game, isOffline) = current(gameId, previewVersion, card, needsCurrent)
         val isPreview = previewVersion != null
         if (!isSignedIn && (isPreview || !game.allowsGuests)) throw PlayFailureException(PlayFailure.SignIn)
+        onResolved(game)
         PlayLaunch(game, document(game, isPreview, progress), isOffline)
     } catch (cancelled: CancellationException) {
         throw cancelled

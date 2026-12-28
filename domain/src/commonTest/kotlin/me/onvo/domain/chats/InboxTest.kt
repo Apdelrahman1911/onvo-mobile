@@ -153,6 +153,17 @@ class InboxPreviewTest {
     }
 
     @Test
+    fun searchUsesOnlyTheRecipientLabel() {
+        val received = Question("3", at(1), senderKey = "private-key", senderLabel = "#a1b234")
+        val entry = InboxEntry.Received(received)
+        assertTrue(InboxSearch.matches(entry, "#a1b234", "Anonymous"))
+        assertFalse(InboxSearch.matches(entry, "private-key", "Anonymous"))
+        assertEquals(null, received.copy(isAnonymous = false).inboxLabel)
+        assertEquals(null, received.copy(senderLabel = "private-key").inboxLabel)
+        assertEquals(null, received.copy(senderLabel = null).inboxLabel)
+    }
+
+    @Test
     fun search() {
         val entry = InboxEntry.Direct(directRow("2", 1, last = message("m", body = "Rematch à deux?", game = room)))
         for (query in listOf("USER2", "@user", "rematch", "SLIP", " ", "a deux")) {

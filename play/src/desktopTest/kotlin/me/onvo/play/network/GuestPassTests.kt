@@ -21,7 +21,7 @@ class GuestPassTests {
     private fun cookie(
         value: String,
         maxAge: Int = 7_776_000,
-    ) = "onvo_play_guest=$value; Max-Age=$maxAge; Path=/v3/play; HttpOnly; Secure; SameSite=Strict"
+    ) = "onvo_play_guest=$value; Max-Age=$maxAge; Path=/v3; HttpOnly; Secure; SameSite=Strict"
 
     /** One run of the app with one open game. */
     private fun player(

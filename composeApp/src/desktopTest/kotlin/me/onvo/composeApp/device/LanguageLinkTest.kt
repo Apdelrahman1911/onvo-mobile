@@ -74,7 +74,7 @@ class LanguageLinkTest {
         inSystem = null
         link.follow()
         assertEquals(LanguagePreference.System, inApp.value)
-        assertEquals(listOf("en", "ar"), told)
+        assertEquals(listOf("en", "fr"), told)
     }
 
     @Test

@@ -61,14 +61,7 @@ internal fun OwnActions(modifier: Modifier = Modifier) {
                 fullWidth = true,
             )
         },
-        end = {
-            IconButton(
-                OnvoIcon.StoryAdd,
-                tr("stories.add"),
-                { navigator.present(Sheet.ComposeStory()) },
-                surface = IconButtonSurface.Fill,
-            )
-        },
+        end = null,
     )
 }
 
@@ -114,7 +107,7 @@ internal fun OtherActions(
                         { navigator.asMember(SignInReason.Messages) { navigator.open(Route.Direct(person.username)) } },
                         it.then(messageHint),
                         icon = OnvoIcon.Chat,
-                        kind = ButtonKind.Secondary,
+                        kind = ButtonKind.Inverse,
                         fullWidth = true,
                     )
                 }
@@ -129,6 +122,7 @@ internal fun OtherActions(
                         menu,
                         isBlocked,
                         isMember,
+                        onGift = { navigator.present(Sheet.Gift(person.id, person.username, person.displayName, person.avatarUrl)) },
                         onBlock = { if (isBlocked) people.setBlocked(person, false) else isBlocking = true },
                         onReport = {
                             navigator.asMember(SignInReason.General) { navigator.present(Sheet.Report(ReportKind.User, person.id)) }
@@ -158,10 +152,12 @@ private fun entries(
     menu: ProfileMenu,
     isBlocked: Boolean,
     isMember: Boolean,
+    onGift: () -> Unit,
     onBlock: () -> Unit,
     onReport: () -> Unit,
 ): List<MenuEntry> {
     val ask = MenuEntry(tr("profile.sendAnonymous"), OnvoIcon.Incognito, onClick = menu.onAsk)
+    val gift = MenuEntry(tr("crew.gift"), OnvoIcon.Gift, onClick = onGift)
     val share = MenuEntry(tr("profile.share"), OnvoIcon.Share, onClick = menu.onShare)
     val copy = MenuEntry(tr("profile.copyLink"), OnvoIcon.Link, onClick = menu.onCopyLink)
     val suggested = menu.suggestedTitle?.let { MenuEntry(tr(it), OnvoIcon.People, onClick = menu.onSuggested) }
@@ -175,8 +171,14 @@ private fun entries(
             onClick = onBlock,
         )
     val report = MenuEntry(tr("profile.report"), OnvoIcon.Flag, isDestructive = true, startsSection = !isMember, onClick = onReport)
-    return listOfNotNull(ask.takeUnless { isBlocked }, share, copy, suggested.takeUnless { isBlocked }, photo) +
-        if (isMember) listOf(block, report) else listOf(report)
+    return listOfNotNull(
+        ask.takeUnless { isBlocked },
+        gift.takeIf { isMember && !isBlocked },
+        share,
+        copy,
+        suggested.takeUnless { isBlocked },
+        photo,
+    ) + if (isMember) listOf(block, report) else listOf(report)
 }
 
 /** Buttons that share a line, and a round one after them. Large text puts them below each other. */
@@ -185,13 +187,13 @@ private fun ActionLine(
     modifier: Modifier,
     first: @Composable (Modifier) -> Unit,
     second: (@Composable (Modifier) -> Unit)?,
-    end: @Composable () -> Unit,
+    end: (@Composable () -> Unit)?,
 ) {
     if (isLargeText()) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
             first(Modifier.fillMaxWidth())
             second?.invoke(Modifier.fillMaxWidth())
-            end()
+            end?.invoke()
         }
     } else {
         Row(
@@ -201,7 +203,7 @@ private fun ActionLine(
         ) {
             first(Modifier.weight(1f))
             second?.invoke(Modifier.weight(1f))
-            end()
+            end?.invoke()
         }
     }
 }

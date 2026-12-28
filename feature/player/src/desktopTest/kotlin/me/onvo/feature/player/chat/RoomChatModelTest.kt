@@ -168,6 +168,19 @@ class RoomChatModelTest {
     }
 
     @Test
+    fun `a late block leaves other senders unread in the same room`() {
+        val chat = makeChat()
+        chat.hear("early")
+        chat.hear("hello", from = "cleo")
+        chat.setBlocked(setOf("ben"), Treehouse.snapshot())
+        assertEquals(1, chat.now.unread)
+        assertEquals<Set<RoomChatTarget>>(setOf(Room), chat.now.unreadTargets)
+        chat.setHidden("cleo", true)
+        assertEquals(0, chat.now.unread)
+        assertTrue(chat.now.unreadTargets.isEmpty())
+    }
+
+    @Test
     fun `a group change erases everything`() {
         fun room(scope: String) =
             Treehouse.snapshot(audience = RoomAudience(group = RoomGroup("red", "Red"), scope = scope, groupChat = true))

@@ -39,6 +39,8 @@ data class Question(
     val sent: SentStatus? = null,
     /** The post with the answer. Null until then. */
     val postId: String? = null,
+    /** The server's recipient-scoped pseudonym. The sender key stays private. */
+    val senderLabel: String? = null,
 ) {
     data class AboutPost(
         val messageId: String,
@@ -54,8 +56,11 @@ data class Question(
     val game: GameRef? get() = (media as? PostMedia.Game)?.ref
     val isAnswered: Boolean get() = sent?.answered == true || postId != null
     val canBlockSender: Boolean get() = isAnonymous && senderKey != null
+    val inboxLabel: String? get() = senderLabel?.takeIf { isAnonymous && sent == null && label.matches(it) }
 
     companion object {
+        private val label = Regex("#[a-f0-9]{6}")
+
         /** The server refuses more. Composers stop much earlier. */
         const val MAX_LENGTH = 5000
 

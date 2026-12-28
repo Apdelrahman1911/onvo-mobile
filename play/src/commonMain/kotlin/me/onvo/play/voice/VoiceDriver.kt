@@ -34,6 +34,9 @@ class VoiceDriver(
     /** Called after anything readable here may have changed. */
     var onChange: (() -> Unit)? = null
 
+    /** Called twelve times a second while the meter runs. Nothing but [level] changed. */
+    var onLevel: ((Double) -> Unit)? = null
+
     val link: VoiceMachine.Link get() = machine.link
     val mic: VoiceMachine.Mic get() = machine.mic
     val micIssue: VoiceIssue? get() = machine.micIssue
@@ -109,6 +112,9 @@ class VoiceDriver(
         if (mix.range != range) mix.range = range
         send(Event.Seat(VoiceSeat.of(snapshot)))
     }
+
+    /** The room goes on with another game. The next [update] brings it, or ends the call. */
+    fun leaveGame(keepsCall: Boolean) = send(if (keepsCall) Event.Moving else Event.Seat(null))
 
     fun toggleMic() {
         // Nobody wants to talk to people they do not hear.
@@ -243,6 +249,11 @@ class VoiceDriver(
                     wait(VoiceMachine.WishPatience)
                     send(Event.WishExpired(effect.wish))
                 }
+            is Effect.StartMoveTimer ->
+                scope.launch {
+                    wait(VoiceMachine.MovePatience)
+                    send(Event.MoveExpired(effect.move))
+                }
             is Effect.OpenMicrophone -> openMicrophone(effect.capture)
             is Effect.CloseMicrophone -> transport.closeMicrophone(effect.capture)
             is Effect.Publish -> publish(effect)
@@ -345,12 +356,16 @@ class VoiceDriver(
         if (isNeeded == isMetering) return
         isMetering = isNeeded
         meter.reset()
+        onLevel?.invoke(meter.value)
         if (!isNeeded) return transport.setMeter(null)
         transport.setMeter { energy ->
             if (!isMetering) return@setMeter
             val before = meter.value
             meter.hear(energy)
-            if (meter.value != before) onChange?.invoke()
+            if (meter.value != before) {
+                onLevel?.invoke(meter.value)
+                onChange?.invoke()
+            }
         }
     }
 

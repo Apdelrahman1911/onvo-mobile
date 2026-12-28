@@ -124,8 +124,11 @@ fun QuestionScreen(
 }
 
 @Composable
-private fun Question.title(): String =
-    if (isAnonymous && !wasSent) tr("inbox.question.anonymous") else author?.name ?: tr("inbox.question.anonymous")
+internal fun Question.title(): String =
+    when {
+        isAnonymous && !wasSent -> tr("inbox.row.anonymous") + inboxLabel?.let { " " + OnvoFormat.leftToRight(it) }.orEmpty()
+        else -> author?.name ?: tr("inbox.question.anonymous")
+    }
 
 @Composable
 private fun Page(

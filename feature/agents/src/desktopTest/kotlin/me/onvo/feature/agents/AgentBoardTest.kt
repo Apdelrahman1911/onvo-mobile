@@ -17,7 +17,8 @@ import me.onvo.core.result.AppResult
 import me.onvo.core.state.LoadState
 import me.onvo.core.state.value
 import me.onvo.domain.agents.AgentConsent
-import me.onvo.domain.agents.AgentWords
+import me.onvo.domain.agents.AgentType
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.feature.agents.state.AgentBoard
 import me.onvo.feature.agents.state.Ending
 import me.onvo.feature.agents.state.Handed
@@ -29,19 +30,24 @@ class AgentBoardTest {
     private fun TestScope.board(agents: FakeAgents) = AgentBoard(agents, owner, backgroundScope, time).also { runCurrent() }
 
     @Test
-    fun oneMessageForOneLink() = runTest {
+    fun recopyRotatesTheCodeWithoutChangingAccess() = runTest {
         val agents = FakeAgents()
         val board = board(agents)
         board.load()
-        agents.rows = listOf(pair("l1"))
-        val first = assertIs<Handed.Ready>(board.makeMessage(AgentConsent.Full()))
+        val custom = AgentConsent.Custom(listOf("games:read"), "reef")
+        val first = assertIs<Handed.Ready>(board.makeMessage(custom, AgentType.Claude))
         assertFalse(first.isAgain)
-        assertEquals("${AgentWords.CONNECT}\n\nhttps://api.example.com/mcp/pair#secret-ticket\n\n${AgentWords.RULES}", first.message.text)
+        assertTrue("\nsecret-ticket\n" in first.message.text)
+        assertTrue("https://api.example.com/mcp/pair." in first.message.text)
+        assertFalse("#" in first.message.text)
         assertFalse("secret" in "$first ${board.state.value}")
         val again = assertIs<Handed.Ready>(board.makeMessage(AgentConsent.Full()))
         assertTrue(again.isAgain)
-        assertEquals(first.message, again.message)
-        assertEquals(listOf<Pair<AgentConsent, String?>>(AgentConsent.Full() to null), agents.links)
+        assertTrue("\nnew-ticket\n" in again.message.text)
+        assertFalse("secret-ticket" in again.message.text)
+        assertEquals(listOf<Pair<AgentConsent, String?>>(custom to null, custom to "l1"), agents.links)
+        assertEquals(AgentType.Claude, agents.linkedType)
+        agents.rows = listOf(pair("l2"))
         runCurrent()
         assertEquals(1, board.state.value.pending.size)
     }
@@ -67,7 +73,7 @@ class AgentBoardTest {
         board.load()
         assertEquals(Ending.Connected("l1"), board.state.value.ending)
         assertEquals(1, board.state.value.arrivals)
-        assertNull(board.state.value.message)
+        assertNull(board.state.value.request)
         board.load()
         assertEquals(1, board.state.value.arrivals)
     }
@@ -103,10 +109,49 @@ class AgentBoardTest {
         owner.value = null
         runCurrent()
         val state = board.state.value
-        assertNull(state.message)
+        assertNull(state.request)
         assertFalse(state.isWaiting)
         assertNull(state.agents.value)
         assertNull(state.catalog.value)
+    }
+
+    @Test
+    fun sameOwnerSigningInAgainCannotReuseThePreviousRequest() = runTest {
+        val agents = FakeAgents()
+        val board = board(agents)
+        board.load()
+        board.makeMessage(AgentConsent.Full())
+        runCurrent()
+        SessionGeneration.advance()
+        assertIs<Handed.Busy>(board.makeMessage(AgentConsent.Full(), replacing = "l1"))
+        runCurrent()
+        assertFalse(board.state.value.hasLink)
+        assertIs<Handed.Busy>(board.makeMessage(AgentConsent.Full(), replacing = "l1"))
+        assertEquals(1, agents.links.size)
+        board.makeMessage(AgentConsent.Full())
+        assertNull(agents.links.last().second)
+    }
+
+    @Test
+    fun aConflictRefreshesWithoutRetryOrRevokingTheConnectedAgent() = runTest {
+        val agents = FakeAgents()
+        val board = board(agents)
+        board.load()
+        board.makeMessage(AgentConsent.Full())
+        runCurrent()
+        agents.rows = listOf(key("l1"))
+        agents.linkError = failure(409)
+        val answer = assertIs<Handed.Refused>(board.makeMessage(AgentConsent.Full()))
+        assertTrue(answer.wasReplacement)
+        assertEquals(2, agents.links.size)
+        assertTrue(agents.revoked.isEmpty())
+        assertFalse(board.state.value.hasLink)
+        assertEquals(
+            "l1",
+            board.state.value.connected
+                .single()
+                .id,
+        )
     }
 
     @Test
@@ -118,7 +163,7 @@ class AgentBoardTest {
         time.pass(601)
         board.load()
         assertEquals(Ending.Expired, board.state.value.ending)
-        assertNull(board.state.value.message)
+        assertNull(board.state.value.request)
     }
 
     @Test

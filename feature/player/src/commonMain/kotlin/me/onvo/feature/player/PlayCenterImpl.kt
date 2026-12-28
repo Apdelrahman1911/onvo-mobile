@@ -187,6 +187,13 @@ class PlayCenterImpl(
         session.onNews = { news ->
             if (system.appState.value == AppState.Background) tell(news, session)
         }
+        session.onGameMoved = { move ->
+            if (currentSession.value === session) {
+                val next = PlayRequest(move.game, PlayEntry.Solo)
+                replaceSession(next)
+                currentSession.value?.take(move.link)
+            }
+        }
         currentSession.value = session
         setStage(PlayStage.FullScreen)
         session.setAppState(system.appState.value)

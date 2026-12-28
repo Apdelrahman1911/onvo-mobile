@@ -54,7 +54,7 @@ class SamplePosts(
             5,
             person("p-7"),
             words("Tokyo, five in the morning.", "طوكيو، الخامسة صباحا."),
-            PostMedia.Image("$SAMPLE_HOST/photos/street.webp"),
+            PostMedia.Image("$SAMPLE_HOST/photos/road.jpg"),
         )
     val game =
         post(

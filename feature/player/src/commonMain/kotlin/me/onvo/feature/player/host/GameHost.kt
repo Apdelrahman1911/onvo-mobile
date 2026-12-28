@@ -35,6 +35,9 @@ interface GameHost {
     /** The page stopped, was replaced, or could not load. */
     var onStop: (() -> Unit)?
 
+    /** Milliseconds since a real touch or key. Games cannot author input timestamps. */
+    val idleMs: Long? get() = null
+
     var presence: Presence
 
     /** The app is not on screen, and nobody in a room depends on the page. It sleeps. */

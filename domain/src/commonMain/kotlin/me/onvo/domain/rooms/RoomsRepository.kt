@@ -10,6 +10,13 @@ import me.onvo.core.state.LoadState
 import me.onvo.domain.games.Game
 import me.onvo.domain.play.RoomOptions
 
+/** Where a shared room is now. Its host can take it to another game. */
+data class SharedRoom(
+    val game: String,
+    val version: Int,
+    val room: Room,
+)
+
 /**
  * Rooms seen from outside: finding them, opening one and looking after it. Playing in one
  * belongs to the player.
@@ -49,6 +56,16 @@ interface RoomsRepository {
         game: Game,
         room: String,
     ): RoomCheck
+
+    /**
+     * A shared public room with the game it plays by now. Null when it is closed, private or hidden
+     * from this member.
+     */
+    suspend fun listing(
+        room: String,
+        game: String,
+        version: Int,
+    ): AppResult<SharedRoom?, AppError> = AppResult.success(null)
 
     /** The public room a member is in, kept fresh while collected. Null when there is none to see. */
     fun liveRoomOf(member: String): Flow<ProfileRoom?>

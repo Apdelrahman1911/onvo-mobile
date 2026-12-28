@@ -32,6 +32,7 @@ fun roomSnapshot(
         collections = room.value("collections").list(::collection),
         requests = room.value("requests").list(::joinRequest),
         chat = room.value("chat")?.bool ?: true,
+        takesReactions = room.value("reactions")?.bool ?: false,
         voiceAvailable = room.value("voiceAvailable")?.bool ?: false,
         voice = room.value("voice")?.bool ?: false,
         voiceRevision = room.value("voiceRevision")?.int ?: 0,
@@ -44,6 +45,10 @@ fun roomSnapshot(
         state = room["state"] ?: RawJSON.Null,
         version = room.value("version")?.int ?: 0,
         selfID = selfID,
+        generation = room.value("generation")?.int ?: 0,
+        switchCapacity = room.value("switchCapacity")?.int,
+        hasCreatorHost = room.value("creatorHost")?.bool,
+        voiceInstance = room.string("voiceInstance"),
     )
 }
 
@@ -78,6 +83,7 @@ private fun listing(room: JSONSlices): RoomListing? {
 private fun member(wire: JSONValue): RoomMember? = RoomMember(
     id = wire["id"]?.string ?: return null,
     country = wire["country"]?.string,
+    gender = RoomMember.sharedGender(wire["gender"]?.string, wire.flag("guest"), wire["anonymous"]?.bool),
     guest = wire.flag("guest"),
     anonymous = wire["anonymous"]?.bool,
     guestName = wire["guestName"]?.string,

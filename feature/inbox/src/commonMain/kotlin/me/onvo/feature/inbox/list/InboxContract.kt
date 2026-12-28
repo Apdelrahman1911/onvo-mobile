@@ -3,10 +3,12 @@ package me.onvo.feature.inbox.list
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import me.onvo.core.error.AppError
+import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.GroupChat
 import me.onvo.domain.chats.GroupLeaving
 import me.onvo.domain.chats.InboxEntry
 import me.onvo.domain.chats.InboxFilter
+import me.onvo.domain.chats.MessageTagCount
 import me.onvo.domain.people.Author
 import me.onvo.domain.questions.Question
 
@@ -44,6 +46,10 @@ sealed interface InboxConfirmation {
     ) : InboxConfirmation
 
     data class Block(
+        val person: Author,
+    ) : InboxConfirmation
+
+    data class DeleteDirect(
         val person: Author,
     ) : InboxConfirmation
 }
@@ -154,6 +160,10 @@ data class InboxState(
     val blocked: Set<String> = emptySet(),
     val hasPlus: Boolean = false,
     val confirmation: InboxConfirmation? = null,
+    val tags: ImmutableList<MessageTagCount> = persistentListOf(),
+    val selectedTag: String? = null,
+    val feedbackChats: ImmutableList<DirectChat> = persistentListOf(),
+    val isLoadingFeedback: Boolean = false,
 ) {
     val isSearching: Boolean get() = query.isNotBlank()
 }
@@ -166,6 +176,10 @@ sealed interface InboxIntent {
 
     data class Choose(
         val filter: InboxFilter,
+    ) : InboxIntent
+
+    data class SelectTag(
+        val tag: String?,
     ) : InboxIntent
 
     data class Search(

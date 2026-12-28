@@ -31,5 +31,7 @@ data class PlayError(
         val validationFailed get() = PlayError("validation_failed")
         val connectionLost get() = PlayError("connection_lost")
         val serviceUnavailable get() = PlayError("service_unavailable")
+        /** The room went on with another game. */
+        val gameChanged get() = PlayError("game_changed")
     }
 }

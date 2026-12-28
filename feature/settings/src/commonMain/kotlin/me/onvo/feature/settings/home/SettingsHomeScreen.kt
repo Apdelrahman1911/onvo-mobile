@@ -270,6 +270,12 @@ private fun Account(
                 else -> tr("membership.plan.free")
             },
     )
+    SectionRow(
+        title = "crew.title",
+        icon = OnvoIcon.People,
+        onOpen = { actions.open(SettingsSection.Crew) },
+        detail = tr("crew.settings"),
+    )
 }
 
 @Composable

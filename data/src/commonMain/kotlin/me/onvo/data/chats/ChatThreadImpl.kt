@@ -43,6 +43,7 @@ import me.onvo.domain.chats.ChatMessage
 import me.onvo.domain.chats.ChatNotice
 import me.onvo.domain.chats.ChatPage
 import me.onvo.domain.chats.ChatRestriction
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.ChatText
 import me.onvo.domain.chats.ChatThread
 import me.onvo.domain.chats.ChatThreadState
@@ -103,6 +104,14 @@ internal class ChatThreadImpl(
             login.mutedChats.map { it[chat] }.distinctUntilChanged().collect { muted ->
                 if (muted != null) shown.update { it.copy(isMuted = muted) }
             }
+        }
+        scope.launch {
+            login.chatThemes
+                .map { themes -> if (chat in themes) themes[chat] to true else null to false }
+                .distinctUntilChanged()
+                .collect { (theme, known) ->
+                    if (known) shown.update { it.copy(theme = theme) }
+                }
         }
         when (chat) {
             is ChatID.Direct ->
@@ -271,9 +280,10 @@ internal class ChatThreadImpl(
         page.direct?.let {
             direct = it
             login.learnedMuted(chat, it.muted)
+            login.learnedTheme(chat, it.theme)
         }
         page.group?.let { group ->
-            shown.update { it.copy(group = group) }
+            shown.update { it.copy(group = group, theme = group.theme) }
             login.learned(group)
         }
     }
@@ -541,6 +551,10 @@ internal class ChatThreadImpl(
 
     override suspend fun setMuted(muted: Boolean) {
         login.setMuted(chat, muted).onFailure { say(ChatNotice.NetworkError) }
+    }
+
+    override suspend fun setTheme(theme: ChatSkin?) {
+        login.setTheme(chat, theme).onFailure { say(ChatNotice.ActionFailed) }
     }
 
     private fun say(notice: ChatNotice) {

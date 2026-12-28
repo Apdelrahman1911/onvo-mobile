@@ -119,6 +119,10 @@ sealed interface RoomEvent {
         val message: RoomChatMessage,
     ) : RoomEvent
 
+    data class Reaction(
+        val reaction: RoomChatReaction,
+    ) : RoomEvent
+
     /** A document of a room collection changed. Read it again; the value is not sent. */
     data class Data(
         val change: RoomDataChange,
@@ -150,6 +154,19 @@ interface RoomLink {
         text: String,
         to: RoomChatTarget,
     )
+
+    suspend fun chat(
+        text: String,
+        to: RoomChatTarget,
+        reply: String?,
+    ) = chat(text, to)
+
+    /** One emoji per seat and message. Null takes it back. */
+    suspend fun react(
+        emoji: String?,
+        message: String,
+        target: RoomChatTarget,
+    ) = Unit
 
     /**
      * A reliable game event. [to] is a seat, `@group` for the current group, or null for everyone.
@@ -185,12 +202,29 @@ interface RoomLink {
 
     suspend fun voiceAccess(): RoomVoiceAccess
 
+    /** Public profiles by seat. Guests and hidden players are absent. */
+    suspend fun people(): List<RoomSeatProfile> = emptyList()
+
+    /** Takes the whole room to another game of the Store. Only the host can. */
+    suspend fun switchGame(game: String): Unit = throw PlayError.serviceUnavailable
+
+    /** After `game_changed`: takes this seat along to the game the room plays now. */
+    suspend fun follow(): RoomMove = throw PlayError.offline
+
     /** Tells a waiting reconnect to try now: the network path changed or the app came back. */
     suspend fun reconnectNow()
 
     /** Gives the seat back and closes. Also finishes when the caller is cancelled meanwhile. */
     suspend fun leave()
 }
+
+/** A room that went on with another game, with this player already seated in it. */
+data class RoomMove(
+    val game: String,
+    /** The build the room plays. No other one can take part. */
+    val version: Int,
+    val link: RoomLink,
+)
 
 /** Progress while entering a room. Cancelling the coroutine stops waiting and frees the place in line. */
 sealed interface RoomWait {

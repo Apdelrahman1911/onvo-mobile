@@ -5,7 +5,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.io.files.Path
+import kotlinx.collections.immutable.ImmutableList
 import me.onvo.core.error.AppError
+import me.onvo.core.paging.PageSource
 import me.onvo.core.paging.PagedList
 import me.onvo.core.result.AppResult
 import me.onvo.core.result.EmptyResult
@@ -14,10 +16,12 @@ import me.onvo.data.session.AccountFile
 import me.onvo.data.session.PerLogin
 import me.onvo.domain.chats.ChatID
 import me.onvo.domain.chats.ChatOutbox
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.chats.ChatThread
 import me.onvo.domain.chats.ChatsRepository
 import me.onvo.domain.chats.DirectChat
 import me.onvo.domain.chats.GroupChat
+import me.onvo.domain.chats.MessageTagCount
 import me.onvo.domain.live.LiveUpdates
 import me.onvo.domain.people.Author
 import me.onvo.domain.people.FollowsRepository
@@ -73,6 +77,17 @@ class ChatsRepositoryImpl(
         chat: ChatID,
         muted: Boolean,
     ): EmptyResult<AppError> = login.setMuted(chat, muted)
+
+    override suspend fun setTheme(
+        chat: ChatID,
+        theme: ChatSkin?,
+    ): EmptyResult<AppError> = login.setTheme(chat, theme)
+
+    override suspend fun deleteDirect(userId: String): EmptyResult<AppError> = login.deleteDirect(userId)
+
+    override suspend fun tags(): AppResult<ImmutableList<MessageTagCount>, AppError> = chats.tags()
+
+    override fun feedback(game: String): PageSource<DirectChat> = chats.feedback(game)
 
     override suspend fun markRead(chat: ChatID): EmptyResult<AppError> = login.markRead(chat)
 

@@ -8,6 +8,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import me.onvo.core.error.AppError
+import me.onvo.domain.people.Affiliation
 
 /** A comment on a game, or a reply to one. There are only these two levels. */
 data class GameComment(
@@ -23,6 +24,11 @@ data class GameComment(
     val stars: Int? = null,
     val likes: Int = 0,
     val liked: Boolean = false,
+    val membershipBadge: String? = null,
+    val creatorBadge: String? = null,
+    val badges: ImmutableList<String> = persistentListOf(),
+    val isBusiness: Boolean = false,
+    val affiliation: Affiliation? = null,
 ) {
     val name: String get() = displayName ?: "@$username"
 

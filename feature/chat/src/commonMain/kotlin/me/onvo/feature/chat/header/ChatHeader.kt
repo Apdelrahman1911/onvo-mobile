@@ -47,6 +47,8 @@ internal interface ChatHeaderActions {
 
     fun openPreferences()
 
+    fun openThemes()
+
     fun setMuted(isMuted: Boolean)
 
     fun report()
@@ -56,6 +58,8 @@ internal interface ChatHeaderActions {
     fun unblock()
 
     fun leave()
+
+    fun deleteChat()
 
     /** Opens a room and sends its invitation here. */
     fun openRoom()
@@ -181,12 +185,14 @@ private fun MoreMenu(
             icon = if (thread.isMuted) OnvoIcon.Bell else OnvoIcon.BellOff,
             onClick = { actions.setMuted(!thread.isMuted) },
         )
+    val theme = MenuEntry(tr("inbox.theme.title"), OnvoIcon.Palette, onClick = actions::openThemes)
     val preferences = MenuEntry(tr("settings.inboxPrefs.title"), OnvoIcon.Sliders, onClick = actions::openPreferences)
     val items =
         if (thread.chat.isGroup) {
             listOfNotNull(
                 MenuEntry(tr("inbox.group.members"), OnvoIcon.People, onClick = actions::openInfo),
                 MenuEntry(tr("inbox.group.add"), OnvoIcon.PersonPlus, onClick = actions::openInfo).takeIf { state.canAdd },
+                theme,
                 mute,
                 preferences,
                 MenuEntry(tr("inbox.group.leave"), OnvoIcon.SignOut, isDestructive = true, startsSection = true, onClick = actions::leave),
@@ -194,10 +200,18 @@ private fun MoreMenu(
         } else {
             listOfNotNull(
                 MenuEntry(tr("shell.viewProfile"), OnvoIcon.PersonCircle, onClick = actions::openInfo),
+                theme,
                 // The server can only mute a chat that has messages.
                 mute.takeIf { state.stage == ChatState.Stage.Ready },
                 preferences,
-                person?.let { MenuEntry(tr("inbox.report"), OnvoIcon.Flag, startsSection = true, onClick = actions::report) },
+                MenuEntry(
+                    tr("inbox.row.delete"),
+                    OnvoIcon.Trash,
+                    isDestructive = true,
+                    startsSection = true,
+                    onClick = actions::deleteChat,
+                ).takeIf { state.stage == ChatState.Stage.Ready },
+                person?.let { MenuEntry(tr("inbox.report"), OnvoIcon.Flag, startsSection = state.stage != ChatState.Stage.Ready, onClick = actions::report) },
                 person?.let {
                     if (thread.isBlocked) {
                         MenuEntry(tr("postMenu.unblock", "username" to it.username), OnvoIcon.Ban, onClick = actions::unblock)

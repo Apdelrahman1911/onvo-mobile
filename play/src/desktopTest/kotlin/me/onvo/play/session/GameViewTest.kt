@@ -57,6 +57,27 @@ class GameViewTest {
     }
 
     @Test
+    fun `only public enum values reach game views`() {
+        val wire =
+            RawJSON.trusted(
+                """{"id":"room","hostId":"me","members":[
+                    {"id":"me","guest":false,"gender":"male","birth_date":"1991-04-03"},
+                    {"id":"peer","guest":false,"gender":"female"},
+                    {"id":"guest","guest":true,"gender":"male"},
+                    {"id":"hidden","anonymous":true,"guest":false,"gender":"female"},
+                    {"id":"unknown","guest":false,"gender":"legacy"},
+                    {"id":"cleared","guest":false,"gender":null},
+                    {"id":"old","guest":false}
+                ]}""",
+            )
+        val snapshot = assertNotNull(roomSnapshot(wire, "me"))
+        assertEquals(listOf("male", "female", null, null, null, null, null), snapshot.members.map { it.gender })
+        val view = GameView.json(snapshot, "session")
+        assertEquals("""{"me":"male","peer":"female"}""", JSONSlices(view.text)["genders"]?.text)
+        assertFalse("birth_date" in view.text || "1991-04-03" in view.text)
+    }
+
+    @Test
     fun `only changes that matter reach the game`() {
         val old = roomFixture()
 
@@ -78,6 +99,9 @@ class GameViewTest {
         assertTrue(isNews { withOther { it.copy(connected = false) } })
         assertTrue(isNews { withOther { it.copy(spectator = true) } })
         assertTrue(isNews { withOther { it.copy(country = "EG") } })
+        assertTrue(isNews { withOther { it.copy(gender = "female") } })
+        assertTrue(isNews { copy(listing = listing.copy(creatorCountry = "EG")) })
+        assertFalse(isNews { withOther { it.copy(gender = "other") } })
         assertTrue(isNews { copy(members = members.reversed()) })
         assertTrue(isNews { copy(listing = listing.copy(allowedCountries = listOf("EG"))) })
         assertTrue(isNews { withScope("s") })

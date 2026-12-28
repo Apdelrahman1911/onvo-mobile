@@ -1,6 +1,8 @@
 package me.onvo.data.session
 
+import kotlinx.collections.immutable.toImmutableList
 import me.onvo.data.api.JsonRow
+import me.onvo.data.people.affiliation
 import me.onvo.domain.live.AccountCounts
 import me.onvo.domain.people.Author
 import me.onvo.domain.session.MemberPermissions
@@ -27,11 +29,17 @@ internal fun JsonRow.accountStatus(): AccountStatus? {
                 avatarUrl = user.text("avatar_url"),
                 avatarUrlLarge = user.text("avatar_url_large"),
                 isVerified = user.flag("is_verified", or = false),
+                membershipBadge = user.text("membership_badge"),
+                creatorBadge = user.text("creator_badge"),
+                badges = user.texts("badges").toImmutableList(),
+                isBusiness = user.text("account_type") == "business",
+                affiliation = user.row("affiliation")?.let { try { it.affiliation() } catch (_: IllegalArgumentException) { null } },
             ),
         permissions =
             MemberPermissions(
                 isPlus = user.flag("plus_active", or = false),
                 isEmailVerified = user.flag("email_verified", or = false),
+                profileSetupRequired = user.flag("profile_setup_required", or = false),
             ),
         counts =
             AccountCounts(
@@ -47,7 +55,7 @@ internal fun JsonRow.accountStatus(): AccountStatus? {
     )
 }
 
-private fun JsonRow.webPage(): ServerNotice? = ServerNotice.WebPage(
+internal fun JsonRow.webPage(): ServerNotice.WebPage? = ServerNotice.WebPage(
     id = id("id") ?: return null,
     url = text("url") ?: return null,
     title = text("title"),

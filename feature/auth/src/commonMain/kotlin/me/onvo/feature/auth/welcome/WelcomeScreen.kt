@@ -8,23 +8,24 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +37,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -46,11 +53,15 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.persistentListOf
+import me.onvo.design.brand.OnvoSign
 import me.onvo.design.brand.OnvoWordmark
+import me.onvo.design.components.LivingShade
+import me.onvo.design.components.LivingShadeTone
+import me.onvo.design.components.PosterWords
 import me.onvo.design.controls.ButtonKind
 import me.onvo.design.controls.ButtonSize
 import me.onvo.design.controls.IconButton
@@ -66,6 +77,7 @@ import me.onvo.design.theme.OnvoMotion
 import me.onvo.design.theme.OnvoShape
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.account.SignInProvider
 import me.onvo.feature.auth.parts.AuthColumn
 import me.onvo.feature.auth.parts.ProviderButtons
 import me.onvo.feature.auth.parts.authSurface
@@ -82,7 +94,11 @@ interface WelcomeLinks {
     fun support()
 }
 
-/** The first page: what ONVO is or why an account helps, and the ways in. */
+/**
+ * The first page of the sign-in: pale lemon poster with soft living light (or black with a
+ * luminous ONVO sign in dark mode), bold stacked poster words, and a rounded sheet sliding over
+ * it with the ways in.
+ */
 @Composable
 fun WelcomeScreen(
     state: SignInState,
@@ -90,42 +106,111 @@ fun WelcomeScreen(
     onIntent: (SignInIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize().background(authSurface)) {
-        val isWide = maxWidth >= 600.dp && maxWidth > maxHeight
-        if (isWide) {
-            Row {
-                ArtWall(authSurface, Modifier.weight(1f).fillMaxHeight(), fadesBelow = false)
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { WaysIn(state, links, onIntent) }
+    val colors = OnvoTheme.colors
+    val sheetColor = if (colors.isDark) colors.sheet else authSurface
+    val isStill = LocalReduceMotion.current
+    val reveal = remember { Animatable(if (isStill) 1f else 0f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, OnvoMotion.layout()) }
+
+    Box(modifier.fillMaxSize().background(sheetColor)) {
+        PosterGround(
+            isDark = colors.isDark,
+            reveal = reveal.value,
+            modifier = Modifier.matchParentSize(),
+        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // Top bar spacing + poster words resting above the rounded sheet
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = true)
+                    .heightIn(min = 240.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(top = 64.dp, bottom = 26.dp)
+                    .padding(horizontal = OnvoSpacing.page + 4.dp),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                val reason = state.reason
+                val headline = tr(reason?.titleKey ?: "auth.slider.games.title")
+                Column(
+                    Modifier
+                        .widthIn(max = AuthColumn)
+                        .graphicsLayer {
+                            alpha = reveal.value.coerceIn(0f, 1f)
+                            translationY = (1f - reveal.value) * 24.dp.toPx()
+                        },
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PosterWords(
+                        lines = twoLines(headline, onlyIfLong = reason != null),
+                        size = if (reason == null) 58.sp else 44.sp,
+                        color = colors.text,
+                    )
+                    Text(
+                        text = tr(if (reason == null) "auth.slider.games.desc" else "auth.reason.text"),
+                        style = OnvoTheme.type.body,
+                        color = colors.textSecondary,
+                    )
+                }
             }
-        } else {
-            ArtOverWords(isSheet = state.reason != null) { WaysIn(state, links, onIntent) }
+
+            // Rounded bottom sheet sliding up over the poster
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(sheetColor),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                WaysIn(state, links, onIntent)
+            }
         }
         Tools(state, links, onIntent)
     }
 }
 
-/** The art takes what the words leave. When they need the whole screen, there is none. */
 @Composable
-private fun ArtOverWords(
-    isSheet: Boolean,
-    words: @Composable () -> Unit,
+private fun PosterGround(
+    isDark: Boolean,
+    reveal: Float,
+    modifier: Modifier = Modifier,
 ) {
-    val surface = authSurface
-    Layout(
-        content = {
-            Box { words() }
-            ArtWall(surface, fadesAbove = isSheet)
-        },
-    ) { (words, art), constraints ->
-        val loose = constraints.copy(minHeight = 0)
-        val shownWords = words.measure(loose)
-        val room = constraints.maxHeight - shownWords.height
-        val overlap = 52.dp.roundToPx()
-        val shownArt = if (room > 88.dp.roundToPx()) art.measure(constraints.copy(minHeight = room + overlap, maxHeight = room + overlap)) else null
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            shownArt?.place(0, 0)
-            shownWords.place(0, room, zIndex = 1f)
+    Box(modifier.clipToBounds()) {
+        if (isDark) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black)
+                    .drawBehind {
+                        drawCircle(
+                            brush =
+                                Brush.radialGradient(
+                                    colors = listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.06f), Color.Transparent),
+                                    center = Offset(size.width * 0.9f, 0f),
+                                    radius = 420.dp.toPx(),
+                                ),
+                        )
+                    },
+            )
+        } else {
+            LivingShade(Modifier.matchParentSize(), tone = LivingShadeTone.Poster)
         }
+        OnvoSign(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .width(460.dp)
+                    .offset(
+                        x = ((1f - reveal) * 80f + 160f).dp,
+                        y = 44.dp,
+                    )
+                    .graphicsLayer { rotationZ = -20f + reveal * 8f },
+            color = if (isDark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.55f),
+        )
     }
 }
 
@@ -139,23 +224,22 @@ private fun WaysIn(
     val face = state.face.takeUnless { showsAll }
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .widthIn(max = AuthColumn)
             .fillMaxWidth()
-            .padding(horizontal = OnvoSpacing.xl)
-            .padding(top = OnvoSpacing.lg, bottom = OnvoSpacing.sm),
+            .padding(horizontal = OnvoSpacing.page)
+            .padding(top = OnvoSpacing.xl, bottom = OnvoSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedContent(face, transitionSpec = { fadeIn(OnvoMotion.fade()) togetherWith fadeOut(OnvoMotion.fade()) }) { shown ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (shown == null) Promise(state) else FaceHeader(shown)
+                if (shown != null) FaceHeader(shown)
                 val waiting = state.registration
                 if (waiting != null && shown == null) {
-                    WaitingRegistration(waiting.email, onIntent, Modifier.padding(top = OnvoSpacing.xl))
+                    WaitingRegistration(waiting.email, onIntent, Modifier.padding(bottom = OnvoSpacing.lg))
                 }
                 if (shown == null) {
-                    AllWays(state, onIntent, Modifier.padding(top = OnvoSpacing.xl))
+                    AllWays(state, onIntent)
                 } else {
                     FaceWays(state, shown, onIntent, { showsAll = true }, Modifier.padding(top = OnvoSpacing.xl))
                 }
@@ -167,33 +251,10 @@ private fun WaysIn(
                 onClick = { onIntent(SignInIntent.Leave) },
                 kind = ButtonKind.Plain,
                 enabled = !state.isAtWork,
-                modifier = Modifier.padding(top = OnvoSpacing.xs),
+                modifier = Modifier.padding(top = OnvoSpacing.md).alpha(0.6f),
             )
         }
         Terms(links, Modifier.padding(vertical = OnvoSpacing.sm))
-    }
-}
-
-/** What waits behind the sign-in. */
-@Composable
-private fun ColumnScope.Promise(state: SignInState) {
-    val reason = state.reason
-    Rising(0) { OnvoWordmark(height = 30.dp, tint = OnvoTheme.colors.text) }
-    Rising(1, Modifier.padding(top = OnvoSpacing.lg)) {
-        Text(
-            text = tr(reason?.titleKey ?: "auth.slider.games.title"),
-            style = if (reason == null) OnvoTheme.type.display else OnvoTheme.type.largeTitle,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-    Rising(2, Modifier.padding(top = 6.dp)) {
-        Text(
-            text = tr(if (reason == null) "auth.slider.games.desc" else "auth.reason.text"),
-            style = OnvoTheme.type.body,
-            color = OnvoTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -246,24 +307,46 @@ private fun FaceWays(
 private fun AllWays(
     state: SignInState,
     onIntent: (SignInIntent) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OnvoButton(
-            title = tr("auth.welcome.email"),
-            onClick = { onIntent(SignInIntent.StartWithEmail) },
-            icon = OnvoIcon.Mail,
-            size = ButtonSize.Large,
-            fullWidth = true,
-            enabled = !state.isAtWork,
-        )
-        ProviderButtons(
-            providers = state.ways,
-            running = state.running,
-            enabled = !state.isAtWork,
-            onStart = { onIntent(SignInIntent.Start(it)) },
-            lastWay = state.lastWay,
-        )
+    val hasApple = SignInProvider.Apple in state.ways
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (hasApple) {
+            // App Store Guideline 4.8: prominent full-width Sign in with Apple pill first on iOS,
+            // followed by Google/X and Email/username.
+            ProviderButtons(
+                providers = state.ways,
+                running = state.running,
+                enabled = !state.isAtWork,
+                onStart = { onIntent(SignInIntent.Start(it)) },
+                lastWay = state.lastWay,
+            )
+            OnvoButton(
+                title = tr("auth.welcome.email"),
+                onClick = { onIntent(SignInIntent.StartWithEmail) },
+                icon = OnvoIcon.PersonCircle,
+                kind = ButtonKind.Secondary,
+                size = ButtonSize.Large,
+                fullWidth = true,
+                enabled = !state.isAtWork,
+            )
+        } else {
+            OnvoButton(
+                title = tr("auth.welcome.email"),
+                onClick = { onIntent(SignInIntent.StartWithEmail) },
+                icon = OnvoIcon.Mail,
+                size = ButtonSize.Large,
+                fullWidth = true,
+                enabled = !state.isAtWork,
+            )
+            ProviderButtons(
+                providers = state.ways,
+                running = state.running,
+                enabled = !state.isAtWork,
+                onStart = { onIntent(SignInIntent.Start(it)) },
+                lastWay = state.lastWay,
+            )
+        }
     }
 }
 
@@ -288,7 +371,7 @@ private fun WaitingRegistration(
     }
 }
 
-/** Above the art: closing the sheet, and help. */
+/** Above the poster: wordmark or close button, and the menu with legal/support. */
 @Composable
 private fun Tools(
     state: SignInState,
@@ -300,16 +383,17 @@ private fun Tools(
         Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-            .padding(horizontal = OnvoSpacing.md, vertical = OnvoSpacing.sm),
+            .padding(horizontal = OnvoSpacing.page, vertical = OnvoSpacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.reason != null) {
-            IconButton(OnvoIcon.Close, tr("common.close"), { onIntent(SignInIntent.Leave) }, surface = IconButtonSurface.GlassClear)
+            IconButton(OnvoIcon.Close, tr("common.close"), { onIntent(SignInIntent.Leave) }, surface = IconButtonSurface.Plain)
         } else {
-            Box(Modifier)
+            OnvoWordmark(height = 30.dp, tint = OnvoTheme.colors.text)
         }
         Box {
-            IconButton(OnvoIcon.More, tr("auth.menu.title"), { isMenuOpen = true }, surface = IconButtonSurface.GlassClear)
+            IconButton(OnvoIcon.More, tr("auth.menu.title"), { isMenuOpen = true }, surface = IconButtonSurface.Plain)
             OnvoMenu(
                 isOpen = isMenuOpen,
                 onDismiss = { isMenuOpen = false },
@@ -329,7 +413,7 @@ private fun Terms(
     modifier: Modifier,
 ) {
     val source = tr("auth.welcome.terms")
-    val link = TextLinkStyles(SpanStyle(color = OnvoTheme.colors.text, textDecoration = TextDecoration.Underline))
+    val link = TextLinkStyles(SpanStyle(color = OnvoTheme.colors.text))
     val text = remember(source, link) { linked(source, link, links::page) }
     Text(text, modifier, OnvoTheme.colors.textSecondary, style = OnvoTheme.type.caption, textAlign = TextAlign.Center)
 }
@@ -353,25 +437,19 @@ internal fun linked(
 
 private val markdownLink = Regex("""\[([^\]]+)]\((/[^)\s]*)\)""")
 
-/** The words come up one after the other, once. */
-@Composable
-private fun Rising(
-    place: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    var hasRisen by rememberSaveable { mutableStateOf(false) }
-    val isStill = LocalReduceMotion.current
-    val way = remember { Animatable(if (hasRisen || isStill) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!hasRisen) kotlinx.coroutines.delay(80L * place)
-        way.animateTo(1f, OnvoMotion.layout())
-        hasRisen = true
+/** Two short sentences make two lines. Where a language says it in one, split near the middle. */
+internal fun twoLines(
+    text: String,
+    onlyIfLong: Boolean = false,
+): List<String> {
+    if (onlyIfLong && text.length < 16) return listOf(text)
+    val ends = setOf('.', '。', '।', '۔', '、', '，')
+    val end = text.indexOfFirst { it in ends }
+    if (end in 0 until text.lastIndex) {
+        return listOf(text.substring(0, end + 1), text.substring(end + 1).trim())
     }
-    Box(
-        modifier.graphicsLayer {
-            alpha = way.value.coerceIn(0f, 1f)
-            translationY = (1f - way.value) * 18.dp.toPx()
-        },
-    ) { content() }
+    val middle = text.length / 2
+    val spaces = text.indices.filter { text[it] == ' ' }
+    val split = spaces.minByOrNull { kotlin.math.abs(it - middle) } ?: return listOf(text)
+    return listOf(text.substring(0, split), text.substring(split + 1))
 }

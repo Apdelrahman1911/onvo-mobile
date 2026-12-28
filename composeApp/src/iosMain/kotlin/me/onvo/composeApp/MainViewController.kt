@@ -13,12 +13,16 @@ import me.onvo.composeApp.di.appModules
 import me.onvo.composeApp.shell.OnvoRoot
 import me.onvo.composeApp.shell.ShellViewModel
 import me.onvo.composeApp.shell.startBackground
+import me.onvo.data.games.PlayActivityHttp
 import me.onvo.design.media.OnvoImages
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.navigation.PublicAddress
 import me.onvo.platform.system.PlatformDeepLinkBus
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.startKoin
+import org.koin.dsl.module
+import platform.Foundation.NSBundle
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLog
 import platform.Foundation.preferredLanguages
@@ -58,7 +62,13 @@ fun initializeKoin() {
         NSLog("[ONVO] Unhandled Kotlin exception:\n%@", trace)
         terminateWithUnhandledException(throwable)
     }
-    val koinApp = startKoin { modules(appModules()) }
+    val koinApp =
+        startKoin {
+            modules(appModules())
+            if (NSBundle.mainBundle.objectForInfoDictionaryKey("ONVO_ANALYTICS_V2") == "1") {
+                modules(module { single<PlayActivityApi> { PlayActivityHttp(get(), get(), get(), get(), platform = "ios") } })
+            }
+        }
     OnvoImages.install()
     koinApp.koin.startBackground {
         (NSLocale.preferredLanguages.firstOrNull() as? String)

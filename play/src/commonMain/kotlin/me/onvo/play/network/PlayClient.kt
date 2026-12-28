@@ -1,8 +1,10 @@
 package me.onvo.play.network
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.onvo.play.contract.DocumentStore
 import me.onvo.play.contract.PlayError
@@ -19,6 +21,8 @@ import me.onvo.play.contract.RoomWait
 import me.onvo.play.json.RawJSON
 import me.onvo.play.room.RoomAdmission
 import me.onvo.play.room.RoomRules
+import me.onvo.play.room.SeatMover
+import me.onvo.play.room.SeatService
 
 /**
  * The play service over HTTPS and one socket. The member's own token is only ever exchanged for a
@@ -90,9 +94,29 @@ class PlayClient(
         progress: (RoomWait) -> Unit,
     ): RoomLink {
         checkRoom(room)
-        return naming(options, options.guestName, { it.copy(guestName = null) }) {
-            enter(RoomAdmission.Door.Join(room), rawJSON(it), progress)
+        return try {
+            naming(options, options.guestName, { it.copy(guestName = null) }) {
+                enter(RoomAdmission.Door.Join(room), rawJSON(it), progress)
+            }
+        } catch (refusal: PlayError) {
+            if (refusal.code != "already_joined" || !hasAccount) throw refusal
+            try {
+                resume(room)
+            } catch (other: PlayError) {
+                if (other.code in setOf("cancelled", PlayError.gameChanged.code, PlayError.sessionChanged.code)) throw other
+                throw refusal
+            }
         }
+    }
+
+    /** The room changed its game while this login was away. The seat from before is still theirs. */
+    private suspend fun resume(room: String): RoomLink = seated { grant ->
+        val move = SeatMover(SeatService(api, grant, room), environment).move()
+        if (move.game != api.endpoint.game) {
+            CoroutineScope(environment.dispatcher).launch { move.link.leave() }
+            throw PlayError.gameChanged
+        }
+        move.link
     }
 
     /**
@@ -128,8 +152,10 @@ class PlayClient(
         door: RoomAdmission.Door,
         options: RawJSON,
         progress: (RoomWait) -> Unit,
-    ): RoomLink {
-        val room = grants.use { RoomAdmission(api, it, environment, progress).enter(door, options) }
+    ): RoomLink = seated { RoomAdmission(api, it, environment, progress).enter(door, options) }
+
+    private suspend fun seated(enter: suspend (String) -> RoomLink): RoomLink {
+        val room = grants.use(enter)
         try {
             // Waiting can take minutes. The seat must not outlive the sign-in or the wish to play.
             grants.checkSession()

@@ -35,7 +35,7 @@ data class PostPermissions(
                 canSeeReactions = post.counts.likes > 0 || (post.canRepost && post.counts.reposts > 0),
                 canEdit = isOwn,
                 // For a reply in somebody else's thread the server answers "done" and keeps it.
-                canDelete = if (post.isComment) me != null && threadOwner == me else isOwn,
+                canDelete = if (post.isComment) me != null && (isOwn || threadOwner == me) else isOwn,
                 canReport = !isOwn,
                 canHide = !isOwn && !post.isComment && post.postId != null,
                 canBlock = !isOwn && !post.isGuestAuthor,

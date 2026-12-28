@@ -36,7 +36,7 @@ internal fun GamePageRoot(
     val haptics = rememberHaptics()
     LaunchedEffect(model) { model.effects.collect { it.tell(model::onIntent, navigator, toasts, haptics) } }
     LifecycleResumeEffect(model) {
-        model.onIntent(GamePageIntent.Watch(true))
+        model.onIntent(GamePageIntent.Watch(true, directPlay = focus == GameFocus.Play))
         onPauseOrDispose { model.onIntent(GamePageIntent.Watch(false)) }
     }
     // Coming back to the page must not start the game or scroll again.

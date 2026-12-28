@@ -72,6 +72,32 @@ class GameSessionRoomTest {
         assertFalse(bench.views.last()["session"]?.string in sessions)
     }
 
+    @Test
+    fun `gender changes reach the room and clear on privacy changes or leaving`() = runTest {
+        val (bench, room) = joined(roomFixture().withOther { it.copy(gender = "male") })
+
+        fun genders() = bench.views
+            .last()["genders"]
+            ?.raw
+            ?.text
+        assertEquals("""{"other":"male"}""", genders())
+        room.change { it.withOther { seat -> seat.copy(gender = "female") } }
+        bench.settle()
+        assertEquals("""{"other":"female"}""", genders())
+        room.change { it.withOther { seat -> seat.copy(gender = null) } }
+        bench.settle()
+        assertEquals("{}", genders())
+        room.change { it.withOther { seat -> seat.copy(gender = "male", anonymous = true) } }
+        bench.settle()
+        assertEquals("{}", genders())
+        room.change { it.withOther { seat -> seat.copy(anonymous = false) } }
+        bench.settle()
+        assertEquals("""{"other":"male"}""", genders())
+        bench.session.leaveRoom()
+        bench.settle()
+        assertNull(genders())
+    }
+
     /** What a game may know about the player alone: whether an account plays openly, and a nickname. */
     @Test
     fun `how the player shows up after a room`() = runTest {

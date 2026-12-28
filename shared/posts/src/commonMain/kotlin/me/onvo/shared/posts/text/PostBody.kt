@@ -42,7 +42,7 @@ private const val CUT_LINES = 12
 fun PostBody(
     text: String,
     modifier: Modifier = Modifier,
-    style: TextStyle = OnvoTheme.type.callout,
+    style: TextStyle = OnvoTheme.type.post,
     onMore: (() -> Unit)? = null,
 ) {
     val passages = remember(text) { postPassages(text) }

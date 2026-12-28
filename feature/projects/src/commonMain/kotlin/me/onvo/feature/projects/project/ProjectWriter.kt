@@ -277,7 +277,14 @@ class ProjectWriter internal constructor(
         val review = api.review(version, id).step().or { return@run it }
         project?.takeIf { it.latest == version }?.let { set(it.copy(review = review)) }
         afterRelease()
-        Step.Done(if (review.decision == GameReview.Decision.Approved) ProjectNotice.Approved else ProjectNotice.ChangesRequested)
+        Step.Done(
+            when (review.decision) {
+                GameReview.Decision.Pending -> ProjectNotice.InReview
+                GameReview.Decision.Approved -> ProjectNotice.Approved
+                GameReview.Decision.ChangesRequested -> ProjectNotice.ChangesRequested
+                null -> null
+            },
+        )
     }
 
     /** [live] is the Store version the person saw while deciding. */

@@ -27,9 +27,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
 import me.onvo.core.error.isNotFound
+import me.onvo.core.error.status
 import me.onvo.core.paging.PageSource
 import me.onvo.core.result.AppResult
 import me.onvo.core.result.EmptyResult
+import me.onvo.core.result.map
 import me.onvo.core.state.Backoff
 import me.onvo.core.state.LoadState
 import me.onvo.core.text.trimmedTo
@@ -40,6 +42,7 @@ import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameID
 import me.onvo.domain.games.GameLimits
 import me.onvo.domain.games.GamePackage
+import me.onvo.domain.games.GamePin
 import me.onvo.domain.games.GameQuery
 import me.onvo.domain.games.GameReportTarget
 import me.onvo.domain.games.GamesRepository
@@ -61,20 +64,6 @@ class GamesRepositoryImpl(
 ) : GamesRepository {
     private val cards = CardLoader(api, book, scope)
     private val isMember: Boolean get() = me.value != null
-
-    /** A member shows one game first at most, so all pins together are one choice. */
-    private data class Pin(
-        val game: String,
-        val isOn: Boolean,
-    )
-
-    private val pins =
-        SettledChanges<Unit, Pin>(
-            scope = scope,
-            send = { _, pin -> api.put("games/${pin.game}/pin", jsonBody("pinned" to pin.isOn)) },
-            show = { _, pin -> book.pin(pin.game, pin.isOn) },
-            settled = { _, _ -> book.settleAll(GameBook.Field.Pinned) },
-        )
 
     init {
         lists.onGames = cards::found
@@ -152,7 +141,7 @@ class GamesRepositoryImpl(
     // The Store
 
     private data class Shelves(
-        val newest: List<Game> = emptyList(),
+        val featured: List<Game> = emptyList(),
         val rated: List<Game> = emptyList(),
         val popular: List<Game> = emptyList(),
         val played: List<Game> = emptyList(),
@@ -176,9 +165,8 @@ class GamesRepositoryImpl(
                     .take(StoreSections.RATED)
             StoreSections(
                 featured =
-                    shelves.newest
+                    shelves.featured
                         .now()
-                        .postersFirst()
                         .take(StoreSections.FEATURED)
                         .toImmutableList(),
                 topRated = if (rated.size < StoreSections.FEWEST_RATED) persistentListOf() else rated.toImmutableList(),
@@ -205,14 +193,14 @@ class GamesRepositoryImpl(
         if (!shelves.value.isLoaded) showSaved(readsPlayed)
         shelves.update { it.copy(isLoading = true) }
         try {
-            val newest = async { lists.load(GameLists.Shelf.Store, GameQuery()) }
+            val featured = async { readFeatured() }
             val rated = async { lists.load(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Rating)) }
             val popular = async { lists.load(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Popular)) }
             val played = async { if (readsPlayed) lists.load(GameLists.Shelf.Played, GameQuery()) else AppResult.success(emptyList()) }
-            val answers = listOf(newest.await(), rated.await(), popular.await(), played.await())
+            val answers = listOf(featured.await(), rated.await(), popular.await(), played.await())
             shelves.update { old ->
                 Shelves(
-                    newest = answers[0].or(old.newest),
+                    featured = answers[0].or(old.featured),
                     rated = answers[1].or(old.rated),
                     popular = answers[2].or(old.popular),
                     played = answers[3].or(old.played),
@@ -227,12 +215,24 @@ class GamesRepositoryImpl(
         }
     }
 
+    /** The server selects eligible artwork and ordering. Only older servers need the poster heuristic. */
+    private suspend fun readFeatured(): AppResult<List<Game>, AppError> {
+        val banners = lists.load(GameLists.Shelf.Featured, GameQuery())
+        if (banners is AppResult.Failure && (banners.error.status == 404 || banners.error.status == 405)) {
+            return lists.load(GameLists.Shelf.Store, GameQuery()).map { it.postersFirst() }
+        }
+        return banners
+    }
+
     /** What the last visit showed, until the server answers. */
     private suspend fun showSaved(readsPlayed: Boolean) {
-        val newest = lists.saved(GameLists.Shelf.Store, GameQuery()) ?: return
+        val featured =
+            lists.saved(GameLists.Shelf.Featured, GameQuery())
+                ?: lists.saved(GameLists.Shelf.Store, GameQuery())?.postersFirst()
+                ?: return
         val old =
             Shelves(
-                newest = newest,
+                featured = featured,
                 rated = lists.saved(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Rating)).orEmpty(),
                 popular = lists.saved(GameLists.Shelf.Store, GameQuery(sort = GameQuery.Sort.Popular)).orEmpty(),
                 played = if (readsPlayed) lists.saved(GameLists.Shelf.Played, GameQuery()).orEmpty() else emptyList(),
@@ -290,15 +290,53 @@ class GamesRepositoryImpl(
         return answer
     }
 
+    override fun playRecorded(id: String) {
+        if (isMember && !GameID.isLink(id)) lists.played(id)
+    }
+
     // For the creator
 
     override suspend fun setPinned(
         id: String,
         isPinned: Boolean,
+        note: String?,
     ): EmptyResult<AppError> {
-        // Asked before the new pin is shown.
-        return pins.set(Unit, Pin(id, isPinned), confirmed = { book.pinnedWith(id)?.let { Pin(it, isOn = true) } ?: Pin(id, isOn = false) })
+        val before = book[id]
+        val creator = before?.creatorProfile?.id
+        book.pin(id, isPinned, note)
+        val body =
+            if (note != null) {
+                jsonBody("pinned" to isPinned, "note" to note)
+            } else {
+                jsonBody("pinned" to isPinned)
+            }
+        val answer =
+            api.put("games/$id/pin", body) { row ->
+                val list = if ("pins" in row) row.list("pins") { it.gamePin() } else null
+                list ?: if (isPinned) listOf(GamePin(id, note?.trim()?.ifEmpty { null })) else emptyList()
+            }
+        when (answer) {
+            is AppResult.Success -> {
+                if (creator != null) book.applyPins(creator, answer.value)
+                book.settleAll(GameBook.Field.Pinned)
+                return AppResult.success(Unit)
+            }
+
+            is AppResult.Failure -> {
+                if (before != null) {
+                    book.edit(id, GameBook.Field.Pinned) { it.copy(pinned = before.pinned, pinNote = before.pinNote) }
+                }
+                book.settleAll(GameBook.Field.Pinned)
+                return answer
+            }
+        }
     }
+
+    override suspend fun sendFeedback(
+        game: String,
+        body: String,
+        clientId: String,
+    ): EmptyResult<AppError> = api.post("games/$game/feedback", jsonBody("body" to body, "client_id" to clientId.lowercase()))
 
     override suspend fun report(
         target: GameReportTarget,
@@ -322,7 +360,6 @@ class GamesRepositoryImpl(
 
     /** The end of a login. */
     suspend fun clear() {
-        pins.clear()
         cards.clear()
         storeLoads.clear()
         storeReadAt = null

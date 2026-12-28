@@ -17,7 +17,19 @@ data class GameCreator(
     val creatorBadge: String? = null,
     /** Awards given by ONVO: onvo, arcade, crown, play. */
     val badges: ImmutableList<String> = persistentListOf(),
+    val isBusiness: Boolean = false,
+    val affiliation: me.onvo.domain.people.Affiliation? = null,
 )
+
+/** A pinned game entry returned by `PUT games/{game}/pin`. */
+data class GamePin(
+    val game: String,
+    val note: String? = null,
+) {
+    companion object {
+        const val NOTE_LIMIT = 80
+    }
+}
 
 /**
  * One published release: a Store card, a game page, or the page behind a private link.
@@ -41,8 +53,9 @@ data class Game(
     /** The username of the creator. */
     val creator: String,
     val creatorProfile: GameCreator,
-    /** The creator shows it first on their profile. */
+    /** The creator shows it first on their profile, with an optional short note. */
     val pinned: Boolean = false,
+    val pinNote: String? = null,
     /** Only the server knows it, and only for a member. */
     val saved: Boolean? = null,
     /** Null behind a private link. */
@@ -68,6 +81,7 @@ data class Game(
     val images: ImmutableList<String> get() = manifest.images
     val cover: String? get() = manifest.cover
     val isMultiplayer: Boolean get() = manifest.isMultiplayer
+    val needsOthers: Boolean get() = manifest.needsOthers
 
     val isSaved: Boolean get() = saved == true
 

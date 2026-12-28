@@ -55,6 +55,32 @@ class ProjectRulesTest {
     }
 
     @Test
+    fun reviewOfANewVersionKeepsThePreviousReleaseAvailable() {
+        val pending = project(decision = GameReview.Decision.of("pending"), live = 1, link = 2)
+        assertEquals(Project.Status.InReview, pending.status)
+        assertEquals(Project.StoreStage.InReview, pending.storeStage(true))
+        assertEquals(Project.StoreStage.NeedsUpdate, pending.storeStage(false))
+        assertEquals(Project.Place.Store, pending.place)
+        assertEquals(1, pending.live)
+        assertEquals(2, pending.link?.version)
+    }
+
+    @Test
+    fun reviewTracksTheVisibleVersionSeparatelyFromTheNewestOne() {
+        val current = project(live = 2, link = 2).copy(liveReview = GameReview(2, GameReview.Decision.Pending))
+        assertEquals(Project.Status.InReview, current.status)
+        assertEquals(Project.StoreStage.InReview, current.storeStage(true))
+        assertEquals(Project.VersionState.InReview, current.state(GameBuild(current.id, 2, "aa")))
+        assertEquals(Project.NextStep.Share, current.nextStep(true))
+        val newer = current.taking(project(latest = 3, live = 2, decision = approved))
+        assertTrue(newer.liveInReview)
+        assertEquals(Project.Status.InReview, newer.status)
+        assertEquals(Project.StoreStage.Approved, newer.storeStage(true))
+        assertEquals(2, newer.link?.version)
+        assertFalse(newer.taking(project(latest = 3, live = 3, decision = approved)).liveInReview)
+    }
+
+    @Test
     fun aStoreGameWithALinkCountsOnlyInTheStore() {
         assertEquals(Project.Place.Store, project(live = 2, link = 2).place)
         assertEquals(Project.Place.Link, project(link = 2).place)
@@ -62,9 +88,27 @@ class ProjectRulesTest {
     }
 
     @Test
+    fun storeFeedbackNeverHidesThePlayableVersionOrMakesPrivateBuildsPublic() {
+        for (review in listOf(GameReview.Decision.Pending, refused)) {
+            val draft = project(decision = review)
+            assertNull(draft.sharedId)
+            assertNull(draft.playId(2))
+            assertEquals(Project.NextStep.CreateLink, draft.nextStep(true))
+            val both = project(live = 1, link = 2, decision = review)
+            assertEquals("link_a", both.sharedId)
+            assertEquals("link_a", both.playId(2))
+            assertEquals(both.id, both.playId(1))
+            assertNull(both.playId(3))
+            assertEquals(Project.NextStep.Share, both.nextStep(true))
+            assertEquals(Project.NextStep.UpdateLink, project(live = 1, link = 1, decision = review).nextStep(true))
+        }
+        assertEquals("night-shift", project(live = 2, link = 1).sharedId)
+        assertEquals("night-shift", project(live = 2, link = 2).sharedId)
+    }
+
+    @Test
     fun theNextStep() {
         assertEquals(Project.NextStep.AddBuild, project(latest = 0).nextStep(false))
-        assertEquals(Project.NextStep.FixReview, project(decision = refused).nextStep(true))
         assertEquals(Project.NextStep.CreateLink, project().nextStep(true))
         assertEquals(Project.NextStep.Share, project(live = 2).nextStep(true))
         assertEquals(Project.NextStep.UpdateStore, project(live = 1).nextStep(true))

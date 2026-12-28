@@ -52,7 +52,7 @@ data class PhotoSpec(
     val quality: Int = 85,
 ) {
     companion object {
-        val Avatar = PhotoSpec(maxPixels = 1024, maxBytes = 2 shl 20)
+        val Avatar = PhotoSpec(maxPixels = 1024, maxBytes = 2 shl 20, quality = 96)
         val Message = PhotoSpec(maxPixels = 1600, maxBytes = 3 shl 20)
         val Post = Message
         val Header = PhotoSpec(maxPixels = 1920, maxBytes = 6 shl 20)

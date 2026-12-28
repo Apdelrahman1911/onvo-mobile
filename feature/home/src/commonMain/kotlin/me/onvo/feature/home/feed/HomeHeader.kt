@@ -138,6 +138,7 @@ internal fun HomeHeader(
                         choices =
                             persistentListOf(
                                 Choice(HomeFeed.ForYou, tr("feed.home.forYou")),
+                                Choice(HomeFeed.Games, tr("feed.home.games")),
                                 Choice(HomeFeed.Following, tr("feed.home.following")),
                             ),
                         onSelect = onFeed,

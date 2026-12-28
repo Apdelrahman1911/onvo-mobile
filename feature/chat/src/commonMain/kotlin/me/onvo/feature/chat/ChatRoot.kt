@@ -24,16 +24,21 @@ import me.onvo.design.text.tr
 import me.onvo.design.theme.LocalLanguage
 import me.onvo.domain.chats.ChatID
 import me.onvo.domain.chats.ChatNotice
+import me.onvo.domain.chats.ChatSkin
 import me.onvo.domain.games.GameAddress
 import me.onvo.domain.games.GameRef
 import me.onvo.domain.games.GameShareKind
 import me.onvo.domain.games.GamesRepository
 import me.onvo.domain.play.PlayCenter
 import me.onvo.domain.play.PlayStage
+import me.onvo.domain.session.SessionStore
+import me.onvo.domain.session.member
 import me.onvo.feature.chat.composer.ComposerState
 import me.onvo.feature.chat.messages.ChatRow
+import me.onvo.feature.chat.themes.ChatThemeSheet
 import me.onvo.navigation.AppLink
 import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.MembershipTopic
 import me.onvo.navigation.PushTarget
 import me.onvo.navigation.ReportKind
 import me.onvo.navigation.Route
@@ -56,14 +61,27 @@ import org.koin.core.parameter.parametersOf
 internal fun ChatRoot(target: ChatTarget) {
     val model = koinViewModel<ChatViewModel> { parametersOf(target) }
     val play = koinInject<PlayCenter>()
+    val session = koinInject<SessionStore>()
+    val navigator = LocalNavigator.current
     val state by model.state.collectAsStateWithLifecycle()
     val composer by model.composer.collectAsStateWithLifecycle()
     val writing by remember(composer) { composer?.state ?: MutableStateFlow(ComposerState()) }.collectAsStateWithLifecycle()
     val playing by play.nowPlaying.collectAsStateWithLifecycle()
     val stage by play.stage.collectAsStateWithLifecycle()
+    val sessionState by session.state.collectAsStateWithLifecycle()
     var isResumed by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<Picking?>(null) }
-    val outside = rememberOutside(model) { picking = it }
+    var isThemeSheetOpen by remember { mutableStateOf(false) }
+    var previewTheme by remember { mutableStateOf<ChatSkin?>(null) }
+    val outside =
+        rememberOutside(
+            model = model,
+            onPick = { picking = it },
+            onOpenThemes = {
+                previewTheme = state.thread?.theme
+                isThemeSheetOpen = true
+            },
+        )
     val openRoom = rememberOpenRoom()
     LifecycleResumeEffect(model) {
         isResumed = true
@@ -81,11 +99,26 @@ internal fun ChatRoot(target: ChatTarget) {
         writing = writing,
         site = GameAddress.SITE,
         currentRoom = playing?.takeIf { it.roomId != null }?.let { it.roomName ?: it.title },
-        isInFront = isResumed && stage != PlayStage.FullScreen && picking == null,
+        isInFront = isResumed && stage != PlayStage.FullScreen && picking == null && !isThemeSheetOpen,
         canPlay = rememberPlayable(state.rows),
         outside = outside,
         onIntent = model::onIntent,
+        previewTheme = previewTheme,
+        isPreviewingTheme = isThemeSheetOpen,
     )
+    if (isThemeSheetOpen) {
+        ChatThemeSheet(
+            saved = state.thread?.theme,
+            hasPlus = sessionState.member?.permissions?.isPlus == true,
+            onPreview = { previewTheme = it },
+            onApply = { model.onIntent(ChatIntent.SetTheme(it)) },
+            onUpgrade = {
+                isThemeSheetOpen = false
+                navigator.present(Sheet.Membership(topic = MembershipTopic.Themes))
+            },
+            onDismiss = { isThemeSheetOpen = false },
+        )
+    }
     val done = { picking = null }
     when (picking) {
         Picking.Card -> GamePicker({ model.onIntent(ChatIntent.Attach(it)) }, done)
@@ -210,6 +243,7 @@ private fun Effects(
                     people.setBlocked(effect.person, true)
                 }
                 is ChatEffect.Left -> navigator.back()
+                ChatEffect.Deleted -> navigator.back()
                 is ChatEffect.OpenRoom -> openRoom(effect.chat, effect.name, effect.game.id)
             }
         }
@@ -220,6 +254,7 @@ private fun Effects(
 private fun rememberOutside(
     model: ChatViewModel,
     onPick: (Picking) -> Unit,
+    onOpenThemes: () -> Unit,
 ): ChatOutside {
     val navigator = LocalNavigator.current
     val focus = LocalFocusManager.current
@@ -228,6 +263,7 @@ private fun rememberOutside(
     val sharing = koinInject<ShareSheet>()
     val scope = rememberCoroutineScope()
     val pick by rememberUpdatedState(onPick)
+    val openThemesAction by rememberUpdatedState(onOpenThemes)
     return remember(model, navigator, focus, people, play, sharing, scope) {
         object : ChatOutside {
             private val state get() = model.state.value
@@ -244,6 +280,11 @@ private fun rememberOutside(
 
             override fun openPreferences() = navigator.open(Route.Settings(AppLink.SettingsSection.Inbox))
 
+            override fun openThemes() {
+                focus.clearFocus()
+                openThemesAction()
+            }
+
             override fun setMuted(isMuted: Boolean) = model.onIntent(ChatIntent.SetMuted(isMuted))
 
             override fun report() {
@@ -257,6 +298,8 @@ private fun rememberOutside(
             }
 
             override fun leave() = model.onIntent(ChatIntent.AskLeave)
+
+            override fun deleteChat() = model.onIntent(ChatIntent.AskDeleteDirect)
 
             override fun openRoom() = choose(Picking.Room)
 

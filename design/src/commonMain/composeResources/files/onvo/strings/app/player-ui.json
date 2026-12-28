@@ -164,8 +164,8 @@
     "ar": "إخفاء الحساب"
   },
   "player.entry.privateHint": {
-    "en": "Your profile stays hidden. Players can see your country.",
-    "ar": "يبقى حسابك مخفيًا. يمكن للاعبين رؤية بلدك."
+    "en": "Your profile and gender stay hidden. Your country follows your privacy settings.",
+    "ar": "لن يظهر ملفك الشخصي أو جنسك، وتظهر دولتك وفقًا لإعدادات الخصوصية."
   },
   "player.entry.guestName": {
     "en": "Guest name",
@@ -1226,6 +1226,18 @@
   "player.plus.title": {
     "en": "Bring voice to your room",
     "ar": "فعّل المحادثة الصوتية في غرفتك"
+  },
+  "player.plus.ownerRequiredCreator": {
+    "en": "Your Creator plan includes Plus. This room is on Free. The room owner needs Plus to enable voice.",
+    "ar": "تشمل باقة Creator الخاصة بك مزايا بلس. تستخدم هذه الغرفة الباقة المجانية، ويحتاج مالكها إلى بلس لتفعيل المحادثة الصوتية."
+  },
+  "player.plus.ownerRequiredMember": {
+    "en": "You already have Plus. Voice depends on the room owner’s plan.",
+    "ar": "لديك اشتراك بلس بالفعل. يعتمد تفعيل المحادثة الصوتية على باقة مالك الغرفة."
+  },
+  "player.plus.ownerRequired": {
+    "en": "The room owner hasn’t activated Plus for this room. Only they can enable voice for everyone.",
+    "ar": "لم يُفعّل مالك الغرفة اشتراك بلس لهذه الغرفة. وهو وحده من يمكنه تفعيل المحادثة الصوتية للجميع."
   },
   "player.plus.inRoom": {
     "en": "This room started on Free. Host a new room with Plus to turn on voice for everyone.",

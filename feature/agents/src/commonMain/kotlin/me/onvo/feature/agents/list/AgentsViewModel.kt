@@ -23,6 +23,7 @@ import me.onvo.domain.agents.AgentProblem
 import me.onvo.domain.agents.AgentType
 import me.onvo.domain.agents.AgentWords
 import me.onvo.domain.agents.AgentsRepository
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.feature.agents.access.AccessIntent
 import me.onvo.feature.agents.access.AccessModel
 import me.onvo.feature.agents.access.AccessState
@@ -97,7 +98,7 @@ data class AgentsState(
 data class LinkState(
     val agentType: AgentType? = null,
     val isWaiting: Boolean = false,
-    /** The message is still here and can be copied again. After a restart of the app it is not. */
+    /** This request was created on this device during this login. */
     val isInHand: Boolean = false,
     val until: Instant? = null,
     val hasExpired: Boolean = false,
@@ -206,6 +207,7 @@ class AgentsViewModel(
     private val repository: AgentsRepository,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<AgentsState, AgentsIntent, AgentsEffect>(AgentsState(address = repository.mcpUrl)) {
+    private val login = SessionGeneration.current
     private val access = AccessModel(viewModelScope, board, games, AgentChoice.Kind.Full)
     private var watching: Job? = null
     private var openId: String? = null
@@ -243,7 +245,7 @@ class AgentsViewModel(
                 link =
                     link.copy(
                         isWaiting = board.hasLink,
-                        isInHand = board.message != null,
+                        isInHand = board.request != null,
                         until = board.linkUntil,
                         hasExpired = board.ending == Ending.Expired,
                         expectsApp = board.appUntil != null,
@@ -336,31 +338,33 @@ class AgentsViewModel(
         }
     }
 
+    /** Effects may have waited in the queue while the screen was away. */
+    internal fun canDeliver(effect: AgentsEffect): Boolean {
+        if (login != SessionGeneration.current) return false
+        val message =
+            when (effect) {
+                is AgentsEffect.CopySecret -> effect.message
+                is AgentsEffect.Share -> effect.message
+                else -> return true
+            }
+        val request = board.state.value.request ?: return false
+        return message.linkId == request.linkId && message.until > clock.now()
+    }
+
     private fun hand(way: Way) {
-        if (state.value.link.working != null) return
-        val now = clock.now()
-        val message = board.state.value.message
-        if (message != null && now >= message.until) {
-            // The choice on this page can be a new one by now, so an old link is never renewed with it unasked.
-            viewModelScope.launch { board.load() }
-            return
-        }
-        // A waiting link keeps the access it was made with.
-        val consent =
-            board.state.value.pending
-                .firstOrNull()
-                ?.renewedConsent(now) ?: access.consent
-        if (message == null && consent == null) return
+        if (state.value.link.working != null || login != SessionGeneration.current) return
+        val pending = board.state.value
+        val consent = pending.request?.consent ?: pending.pending.firstOrNull()?.renewedConsent(clock.now()) ?: access.consent ?: return
         update { copy(link = link.copy(working = way, problem = null)) }
         viewModelScope.launch {
             val answer =
                 when {
-                    message != null -> Handed.Ready(message, isAgain = true)
-                    consent is AgentConsent.Full && !owner.confirm() -> Handed.Busy
-                    consent != null -> board.makeMessage(consent, state.value.link.agentType)
-                    else -> Handed.Busy
+                    pending.request == null && consent is AgentConsent.Full && !owner.confirm() -> Handed.Busy
+                    login != SessionGeneration.current -> Handed.Busy
+                    else -> board.makeMessage(consent, state.value.link.agentType, pending.linkId)
                 }
             update { copy(link = link.copy(working = null)) }
+            if (login != SessionGeneration.current) return@launch
             when (answer) {
                 is Handed.Ready ->
                     send(

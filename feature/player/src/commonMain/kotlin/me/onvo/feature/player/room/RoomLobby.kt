@@ -62,6 +62,7 @@ internal fun RoomLobby(
         LobbyAccess(state, room, onIntent)
     }
     if (room.requests.isNotEmpty()) JoinRequests(state, room, onIntent)
+    if (room.canSwitchGame) SwitchGameRow(state, onIntent)
     VoiceBox(state, room, onIntent)
     PeopleList(state, room, prompts, onIntent)
     if (room.isHost) RoomControls(state, room, onIntent)

@@ -101,6 +101,7 @@ sealed interface GamePageIntent {
     /** The page came on screen or left it. Nothing is asked for while nobody looks. */
     data class Watch(
         val isOn: Boolean,
+        val directPlay: Boolean = false,
     ) : GamePageIntent
 
     /** What the link or card that opened the page asked for. */

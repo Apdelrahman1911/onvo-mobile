@@ -116,7 +116,8 @@ internal fun ArtworkEditor(
 ) {
     val art = state.model.edits?.artwork ?: return
     val title = state.form?.let { StudioText.title(it) }.orEmpty()
-    val free = GameLimits.images - art.size
+    val limit = state.model.project?.galleryLimit ?: GameLimits.images
+    val free = limit - art.size
     val viewer = rememberMediaViewer()
     val toasts = LocalToasts.current
     val removed = tr("studio.art.removed")
@@ -138,7 +139,7 @@ internal fun ArtworkEditor(
         several.pick()
     }
 
-    ArtHeader(art.size, editor, onIntent)
+    ArtHeader(art.size, limit, editor, onIntent)
     if (art.isEmpty()) {
         AddCover(!editor.isReading, add)
     } else {
@@ -199,6 +200,7 @@ private suspend fun prepare(picked: List<PickedMedia>): List<ByteArray>? {
 @Composable
 private fun ArtHeader(
     count: Int,
+    limit: Int,
     editor: EditorState,
     onIntent: (ProjectIntent) -> Unit,
 ) {
@@ -208,7 +210,7 @@ private fun ArtHeader(
         Text(tr("studio.art.note"), style = OnvoTheme.type.callout, color = colors.textSecondary)
         Row(Modifier.heightIn(min = 40.dp), Arrangement.spacedBy(OnvoSpacing.sm), Alignment.CenterVertically) {
             Text(
-                OnvoFormat.leftToRight("$count / ${GameLimits.images}") + " · " +
+                OnvoFormat.leftToRight("$count / $limit") + " · " +
                     tr("studio.art.best", "size" to OnvoFormat.leftToRight("1600 × 900")),
                 Modifier.weight(1f),
                 style = OnvoTheme.type.meta.tabular(),

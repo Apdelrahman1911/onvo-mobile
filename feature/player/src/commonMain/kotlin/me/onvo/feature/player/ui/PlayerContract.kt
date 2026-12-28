@@ -51,6 +51,15 @@ data class PlayerState(
 
     /** Alone or in a room without voice, the microphone explains what voice needs. */
     val offersPlus: Boolean get() = PlusOffer.applies(room, isOnline, hasInvite = form.invite != null)
+    /** A joiner's own plan can explain the difference, but only the room controls voice. */
+    val joinerVoiceKey: String
+        get() = when {
+            !session.hasAccount -> "player.plus.ownerRequired"
+            session.me?.membershipBadge == "creator" -> "player.plus.ownerRequiredCreator"
+            session.me?.membershipBadge == "plus" || form.benefits?.voiceIncluded == true -> "player.plus.ownerRequiredMember"
+            else -> "player.plus.ownerRequired"
+        }
+
     val mic: MicState get() = MicState.of(room, voice.mic, offersPlus)
 
     /** The second picture shows more of the game than the cover the player just tapped. */
@@ -250,6 +259,10 @@ sealed interface PlayerIntent {
         val edit: ChannelEdit,
     ) : PlayerIntent
 
+    data class SwitchGame(
+        val game: Game,
+    ) : PlayerIntent
+
     data object ClearError : PlayerIntent
 
     // Voice
@@ -302,6 +315,15 @@ sealed interface PlayerIntent {
 
     data class DropFloating(
         val id: String,
+    ) : PlayerIntent
+
+    data class ReplyTo(
+        val entry: me.onvo.feature.player.chat.ChatEntry?,
+    ) : PlayerIntent
+
+    data class React(
+        val messageId: String,
+        val emoji: String,
     ) : PlayerIntent
 
     // To the rest of the app

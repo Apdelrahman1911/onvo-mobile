@@ -35,12 +35,12 @@ internal fun NoticeFaces(
             notice.destination == null -> Symbol(OnvoIcon.BellOff)
             notice.isGuest -> Avatar(guestAvatar, tr("guest.name"), size = FaceSize, isGuest = true)
             people.size > 1 -> {
-                Avatar(people[1].avatarUrl, people[1].name, Modifier.align(Alignment.TopEnd), size = STACKED)
+                Avatar(people[1].avatarUrl, people[1].name, Modifier.align(Alignment.TopEnd), size = STACKED, isBusiness = people[1].isBusiness)
                 Rimmed(Modifier.align(Alignment.BottomStart).offset(x = (-2).dp, y = 2.dp)) {
-                    Avatar(people[0].avatarUrl, people[0].name, size = STACKED)
+                    Avatar(people[0].avatarUrl, people[0].name, size = STACKED, isBusiness = people[0].isBusiness)
                 }
             }
-            people.isNotEmpty() -> Avatar(people[0].avatarUrl, people[0].name, size = FaceSize)
+            people.isNotEmpty() -> Avatar(people[0].avatarUrl, people[0].name, size = FaceSize, isBusiness = people[0].isBusiness)
             else -> Symbol(OnvoIcon.Person)
         }
         if (notice.destination != null) {
@@ -67,7 +67,8 @@ private fun Mark(kind: Kind) {
     val (disc, sign) =
         when (kind) {
             Kind.Like, Kind.StoryLike -> colors.heart to Color.White
-            Kind.GameComment, Kind.RoomReady -> colors.action to colors.onAction
+            Kind.Repost -> colors.repost to colors.canvas
+            Kind.GameComment, Kind.RoomReady, Kind.PlusGift, Kind.CrewInvite, Kind.CrewJoined -> colors.action to colors.onAction
             else -> colors.text to colors.canvas
         }
     Box(Modifier.size(22.dp).background(disc, CircleShape), Alignment.Center) {

@@ -9,7 +9,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
@@ -22,10 +24,12 @@ import me.onvo.domain.agents.AgentConsent
 import me.onvo.domain.agents.AgentLink
 import me.onvo.domain.agents.AgentProblem
 import me.onvo.domain.agents.AgentType
+import me.onvo.domain.agents.AgentWords
 import me.onvo.domain.agents.AgentsRepository
 import me.onvo.domain.build.AgentBriefing
 import me.onvo.domain.build.BuildRepository
 import me.onvo.domain.games.GameAddress
+import me.onvo.domain.session.SessionGeneration
 import me.onvo.feature.studio.plan.PlanPicture
 import me.onvo.mvi.MviViewModel
 
@@ -79,10 +83,12 @@ sealed interface HandoffEffect {
     class Copy(
         val text: String,
         val until: Instant?,
+        val requestId: String? = null,
     ) : HandoffEffect
 
     class Share(
         val text: String,
+        val requestId: String? = null,
     ) : HandoffEffect
 
     data object Connected : HandoffEffect
@@ -99,7 +105,7 @@ class Handoff(
 
 /**
  * Gives a brief to an AI agent: one that is connected already, or a new one through a link that
- * works once. The link only lives here in memory. It is never stored or logged.
+ * works once. Only the request ID is kept for renewal and cancellation.
  */
 class HandoffViewModel(
     private val handoff: Handoff,
@@ -110,16 +116,37 @@ class HandoffViewModel(
 ) : MviViewModel<HandoffState, HandoffIntent, HandoffEffect>(HandoffState()) {
     private val briefing = handoff.briefing
     private var scopes = briefing.scopes(emptyList())
-    private var link: AgentLink? = null
+    private val login = SessionGeneration.current
+    private var pendingId: String? = null
     private var access: AgentAccess? = null
     private var watching: Job? = null
     private var copied: Job? = null
 
     init {
+        viewModelScope.launch {
+            SessionGeneration.state.first { it != login }
+            pendingId = null
+            access = null
+            update { HandoffState() }
+            viewModelScope.coroutineContext.cancelChildren()
+        }
         viewModelScope.launch { load() }
     }
 
+    /** A queued copy or share is valid only for the same login and the same pending code. */
+    internal fun canDeliver(effect: HandoffEffect): Boolean {
+        if (login != SessionGeneration.current) return false
+        val requestId =
+            when (effect) {
+                is HandoffEffect.Copy -> effect.requestId
+                is HandoffEffect.Share -> effect.requestId
+                else -> null
+            } ?: return true
+        return requestId == pendingId && (state.value.until ?: Instant.DISTANT_PAST) > clock.now()
+    }
+
     override fun onIntent(intent: HandoffIntent) {
+        if (login != SessionGeneration.current) return
         when (intent) {
             HandoffIntent.Retry -> viewModelScope.launch { load() }
             is HandoffIntent.Watch -> {
@@ -131,7 +158,7 @@ class HandoffViewModel(
             HandoffIntent.Share ->
                 viewModelScope.launch {
                     val text = if (access != null) state.value.instructions else message()?.first
-                    if (text != null) send(HandoffEffect.Share(text))
+                    if (text != null) send(HandoffEffect.Share(text, pendingId))
                 }
             HandoffIntent.CancelLink -> viewModelScope.launch { cancelLink() }
         }
@@ -184,10 +211,13 @@ class HandoffViewModel(
             // Coming back asks right away.
             while (true) {
                 if (state.value.stage == HandoffStage.Waiting) {
-                    agents.load().getOrNull()?.let(::take)
+                    val requested = pendingId
+                    val connections = agents.load().getOrNull()
+                    if (connections != null && pendingId == requested && !state.value.isWorking) take(connections)
                     val until = state.value.until
                     if (state.value.stage == HandoffStage.Waiting && until != null && until <= clock.now()) {
-                        update { copy(stage = HandoffStage.Expired, hasCopied = false) }
+                        pendingId = null
+                        update { copy(stage = HandoffStage.Expired, hasCopied = false, until = null) }
                     }
                 }
                 delay(3500.milliseconds)
@@ -200,11 +230,17 @@ class HandoffViewModel(
     private fun take(connections: List<AgentAccess>) {
         val now = clock.now()
         update { copy(hasOtherAgent = connections.any { it.isConnected(now) }) }
-        val mine = connections.firstOrNull { it.id == link?.id && it.isConnected(now) }
-        val found = mine ?: connections.firstOrNull { briefing.canBuild(it, now) } ?: return
+        val mine = connections.firstOrNull { it.id == pendingId && it.isConnected(now) }
+        val found = mine ?: connections.firstOrNull { briefing.canBuild(it, now) }
         val wasWaiting = state.value.stage == HandoffStage.Waiting
+        if (found == null) {
+            if (wasWaiting && state.value.until?.let { it > now } == true && connections.none { it.id == pendingId && it.isPending(now) }) {
+                clearPending()
+            }
+            return
+        }
         access = found
-        link = null
+        pendingId = null
         update {
             copy(
                 stage = HandoffStage.Connected,
@@ -224,7 +260,7 @@ class HandoffViewModel(
     private fun showInstructions() {
         val lines =
             access?.let { briefing.lines(it.scopes.toSet(), it.accountWide, site) }
-                ?: briefing.lines(scopes.toSet(), isAccountWide = false, web = site)
+                ?: briefing.lines(scopes.toSet(), isAccountWide = false, web = site, includeConnection = false)
         val text =
             lines.joinToString("\n\n") { line ->
                 if (line.key.isEmpty()) line.values["text"].orEmpty() else Strings.text(line.key, Strings.language.value, line.values)
@@ -238,7 +274,7 @@ class HandoffViewModel(
             showCopied(forGood = false)
         } else {
             val (text, until) = message() ?: return
-            send(HandoffEffect.Copy(text, until))
+            send(HandoffEffect.Copy(text, until, pendingId))
             showCopied(forGood = true)
         }
     }
@@ -254,55 +290,51 @@ class HandoffViewModel(
             }
     }
 
-    /**
-     * The message with the link, which is used up by the first agent that opens it. A link that
-     * still works is used again.
-     */
+    /** Each explicit copy or share rotates the pending code, keeping the same game and access. */
     private suspend fun message(): Pair<String, Instant>? {
-        if (state.value.isWorking) return null
-        val now = clock.now()
-        val old = link
-        val end = old?.pendingUntil
-        if (old != null && end != null && end - now > 20.seconds) return text(old) to end
+        if (state.value.isWorking || login != SessionGeneration.current) return null
+        val replaced = pendingId?.takeIf { state.value.until?.let { until -> until > clock.now() } == true }
         update { copy(isWorking = true, problem = null) }
-        // The server clears expired links away by itself and only replaces working ones.
-        val replaced = old?.takeIf { end == null || end > now }?.id
         val answer = agents.createLink(AgentConsent.Custom(scopes, briefing.game), replaced, state.value.agentType)
+        if (login != SessionGeneration.current) return null
         update { copy(isWorking = false) }
         return when (answer) {
             is AppResult.Success -> {
                 val until = answer.value.pendingUntil ?: (clock.now() + 10.minutes)
-                link = answer.value
+                pendingId = answer.value.id
                 update { copy(stage = HandoffStage.Waiting, until = until) }
                 text(answer.value) to until
             }
             is AppResult.Failure -> {
-                val wasReplaced = answer.error.status == 409 && answer.error.refusal?.says("Pending") == true
+                val wasReplaced = answer.error.status == 409 && replaced != null
                 if (wasReplaced) changed() else update { copy(problem = AgentProblem.of(answer.error).textKey) }
                 null
             }
         }
     }
 
-    private fun text(link: AgentLink): String =
-        listOf(Strings.text("agents.message.intro"), link.url, state.value.instructions).joinToString("\n\n")
+    private fun text(link: AgentLink): String = AgentWords.pairing(link, state.value.instructions)
 
     /** The link was used or removed in the meantime. */
-    private suspend fun changed() {
-        link = null
+    private fun clearPending() {
+        pendingId = null
         update { copy(problem = "agents.connect.changed", stage = HandoffStage.Start, until = null, hasCopied = false) }
+    }
+
+    private suspend fun changed() {
+        clearPending()
         load()
     }
 
     private suspend fun cancelLink() {
-        val old = link ?: return
+        val old = pendingId ?: return
         if (state.value.isWorking) return
         update { copy(isWorking = true, problem = null) }
-        val answer = agents.revoke(old.id, onlyPending = true)
+        val answer = agents.revoke(old, onlyPending = true)
         update { copy(isWorking = false) }
         when (answer) {
             is AppResult.Success -> {
-                link = null
+                pendingId = null
                 update { copy(stage = HandoffStage.Start, until = null, hasCopied = false) }
             }
             is AppResult.Failure ->

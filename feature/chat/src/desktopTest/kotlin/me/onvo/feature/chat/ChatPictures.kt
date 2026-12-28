@@ -144,6 +144,8 @@ internal object NoOutside : ChatOutside {
 
     override fun openPreferences() = Unit
 
+    override fun openThemes() = Unit
+
     override fun setMuted(isMuted: Boolean) = Unit
 
     override fun report() = Unit
@@ -153,6 +155,8 @@ internal object NoOutside : ChatOutside {
     override fun unblock() = Unit
 
     override fun leave() = Unit
+
+    override fun deleteChat() = Unit
 
     override fun openRoom() = Unit
 

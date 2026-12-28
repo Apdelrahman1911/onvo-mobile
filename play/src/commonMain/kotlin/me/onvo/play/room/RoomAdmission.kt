@@ -26,6 +26,11 @@ internal class RoomAdmission(
         data class Join(
             val room: String,
         ) : Door
+
+        /** Back to a seat this grant already has. */
+        data class Resume(
+            val room: String,
+        ) : Door
     }
 
     private val time get() = environment.time
@@ -56,6 +61,7 @@ internal class RoomAdmission(
             when (door) {
                 Door.Create -> "rooms"
                 is Door.Join -> "rooms/${door.room}/join"
+                is Door.Resume -> "rooms/${door.room}/resume"
             }
         var isInLine = false
         try {

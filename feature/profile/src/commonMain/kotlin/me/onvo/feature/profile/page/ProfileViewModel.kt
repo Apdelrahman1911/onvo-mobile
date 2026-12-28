@@ -139,7 +139,7 @@ class ProfileViewModel(
     fun feed(tab: ProfileTab): PostListModel? {
         val state = state.value
         val user = state.profile?.id
-        if (user == null || !state.isOpen || tab == ProfileTab.Games) return null
+        if (user == null || !state.isOpen || tab == ProfileTab.Games || tab == ProfileTab.About) return null
         return feeds.getOrPut(tab) {
             val source =
                 when (tab) {

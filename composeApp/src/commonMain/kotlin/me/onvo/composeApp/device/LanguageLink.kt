@@ -1,6 +1,7 @@
 package me.onvo.composeApp.device
 
 import kotlinx.coroutines.flow.first
+import me.onvo.core.text.AppLocale
 import me.onvo.domain.account.PreferencesRepository
 import me.onvo.domain.repository.LanguageRepository
 import me.onvo.domain.settings.LanguagePreference
@@ -31,10 +32,13 @@ class LanguageLink(
         }
         if (seen == chosen) return
         memory.putString(SEEN, chosen)
-        val choice = LanguagePreference.entries.firstOrNull { it.code == chosen } ?: LanguagePreference.System
+        val choice = LanguagePreference.ofCode(chosen)
         if (choice == inApp) return
         languages.set(choice)
-        val spoken = choice.code.ifEmpty { if (system.ofDevice().firstOrNull { it == "ar" || it == "en" } == "ar") "ar" else "en" }
+        val spoken =
+            choice.code.ifEmpty {
+                system.ofDevice().firstNotNullOfOrNull { AppLocale.of(it)?.code } ?: AppLocale.ENGLISH
+            }
         preferences.setLanguage(spoken)
     }
 

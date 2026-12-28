@@ -1,6 +1,7 @@
 package me.onvo.feature.stories.row
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,9 +94,6 @@ internal fun StoryRowScreen(
     ) {
         if (state.me != null) {
             item("own", "ring") { OwnRing(state, state.me, onIntent, exits, Modifier.animateItem()) }
-            if (state.own != null && state.canAdd && !state.isPublishing) {
-                item("add", "add") { AddRing(exits.onAdd, Modifier.animateItem()) }
-            }
         }
         when {
             state.hasFailed -> if (state.me != null) item("failure") { Failure(state.isRetrying) { onIntent(StoryRowIntent.Retry) } }
@@ -209,6 +207,7 @@ private fun OwnRing(
             else ->
                 listOf(
                     MenuEntry(tr("stories.row.menu.view"), OnvoIcon.Eye) { exits.onOpen(own) },
+                    MenuEntry(tr("stories.add"), OnvoIcon.Plus, onClick = exits.onAdd),
                     MenuEntry(tr("stories.viewer.share"), OnvoIcon.Share) { exits.onShare(newest) },
                     MenuEntry(tr("stories.edit"), OnvoIcon.Pencil) { exits.onEdit(newest) },
                     MenuEntry(tr("stories.delete"), OnvoIcon.Trash, isDestructive = true) { onIntent(StoryRowIntent.AskToDelete(newest)) },
@@ -240,14 +239,31 @@ private fun OwnRing(
                 if (state.isPublishing) disabled()
             },
     ) {
-        StoryRingFace(
-            me,
-            if (own == null) StoryRingState.Own else StoryRingState.Unseen,
-            Modifier.storyDoor(me.id),
-            own?.game,
-            RING,
-            state.progress,
-        )
+        val showAddBadge = own != null && !state.isPublishing
+        Box(contentAlignment = Alignment.Center) {
+            StoryRingFace(
+                me,
+                if (own == null) StoryRingState.Own else StoryRingState.Unseen,
+                Modifier.storyDoor(me.id),
+                if (showAddBadge) null else own?.game,
+                RING,
+                state.progress,
+            )
+            if (showAddBadge) {
+                val addLabel = tr("stories.add")
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(26.dp)
+                        .border(2.dp, OnvoTheme.colors.canvas, CircleShape)
+                        .background(OnvoTheme.colors.action, CircleShape)
+                        .pressable(label = addLabel, shape = CircleShape, onClick = exits.onAdd),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(OnvoIcon.Plus, null, size = 15.dp, tint = OnvoTheme.colors.onAction)
+                }
+            }
+        }
     }
 }
 

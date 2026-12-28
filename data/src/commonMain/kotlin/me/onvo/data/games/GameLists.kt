@@ -30,6 +30,7 @@ class GameLists(
         val path: String,
     ) {
         Store("games"),
+        Featured("games/discover/featured"),
         Saved("games/library"),
         Played("games/library/played"),
     }
@@ -80,7 +81,10 @@ class GameLists(
         ?.items
         ?.let(book::remember)
 
-    private fun request(question: Question) = ApiRequest.games(question.shelf.path, question.query, question.limit, question.offset)
+    private fun request(question: Question) = when (question.shelf) {
+        Shelf.Featured -> ApiRequest.get(question.shelf.path, cached = true)
+        else -> ApiRequest.games(question.shelf.path, question.query, question.limit, question.offset)
+    }
 
     private suspend fun page(question: Question): AppResult<Page<Game>, AppError> = shared.run(question) {
         val since = book.now()

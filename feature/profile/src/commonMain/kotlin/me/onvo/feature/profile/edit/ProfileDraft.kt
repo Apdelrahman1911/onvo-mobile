@@ -32,6 +32,7 @@ data class ProfileDraft(
     /** ISO code of two letters. */
     val country: String? = null,
     val showCountry: Boolean = false,
+    val showGender: Boolean = true,
     val showRoom: Boolean = false,
     val links: ImmutableList<Link> = persistentListOf(),
     /** New followers need an approval. Null while the preferences are not known. */
@@ -155,6 +156,7 @@ data class ProfileDraft(
         smallAvatar = changed(from) { smallAvatar },
         country = changed(from) { country },
         showCountry = changed(from) { showCountry },
+        showGender = changed(from) { showGender },
         showRoom = changed(from) { showRoom },
     )
 
@@ -193,6 +195,7 @@ data class ProfileDraft(
             smallAvatar = account.smallAvatar,
             country = account.country?.uppercase(),
             showCountry = account.showCountry,
+            showGender = account.showGender,
             showRoom = account.showRoom,
             links =
                 account.links

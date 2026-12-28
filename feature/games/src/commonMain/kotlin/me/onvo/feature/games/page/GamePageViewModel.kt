@@ -2,8 +2,11 @@ package me.onvo.feature.games.page
 
 import androidx.lifecycle.viewModelScope
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
@@ -33,11 +36,15 @@ import me.onvo.domain.games.MoreGames
 import me.onvo.domain.games.RatingsRepository
 import me.onvo.domain.people.FollowsRepository
 import me.onvo.domain.people.PeopleRepository
+import me.onvo.domain.play.PlayActivityApi
 import me.onvo.domain.play.PlayCenter
+import me.onvo.domain.play.PlayMessage
 import me.onvo.domain.play.PlayStage
 import me.onvo.domain.play.play
 import me.onvo.domain.rooms.Room
 import me.onvo.domain.rooms.RoomsRepository
+import me.onvo.domain.session.SessionGeneration
+import me.onvo.domain.session.SessionState
 import me.onvo.domain.session.SessionStore
 import me.onvo.domain.session.member
 import me.onvo.feature.games.replies.RepliesModel
@@ -68,6 +75,7 @@ class GamePageSources(
 class GamePageViewModel(
     private val id: String,
     private val sources: GamePageSources,
+    activity: PlayActivityApi? = null,
 ) : MviViewModel<GamePageState, GamePageIntent, GamePageEffect>(sources.firstState(id)) {
     private val games = sources.games
     private val play = sources.play
@@ -81,7 +89,7 @@ class GamePageViewModel(
         val member: String?,
     )
 
-    private val isVisible = MutableStateFlow(false)
+    private val visibility = MutableStateFlow(GamePageIntent.Watch(false))
     private val moreGames = MutableStateFlow(MoreGames())
 
     /** The release the server told about. A card from yesterday that opened the page is no news. */
@@ -89,20 +97,21 @@ class GamePageViewModel(
     private var votesOnTheirWay = 0
 
     init {
+        if (activity != null) viewModelScope.launch { observeListing(activity) }
         viewModelScope.launch { follow() }
         viewModelScope.launch { replies.state.collect { update { copy(replies = it) } } }
         viewModelScope.launch { followMoreGames() }
         viewModelScope.launch {
             // Nobody looks at the page behind a running game.
             combine(
-                isVisible,
+                visibility,
                 play.stage,
                 sources.network.isOnline,
                 sources.session.state.map {
                     it.member?.id
                 },
-            ) { isVisible, stage, isOnline, member ->
-                Attention(isVisible && stage != PlayStage.FullScreen, isOnline, member)
+            ) { visible, stage, isOnline, member ->
+                Attention(visible.isOn && stage != PlayStage.FullScreen, isOnline, member)
             }.distinctUntilChanged().collectLatest { if (it.isWatching) watch() }
         }
         viewModelScope.launch {
@@ -120,6 +129,36 @@ class GamePageViewModel(
                 .filterNotNull()
                 .distinctUntilChanged()
                 .collect { play.prefetch(id) }
+        }
+    }
+
+    // One foreground detail screen, independent of prefetch, refresh and recomposition.
+    @OptIn(ExperimentalUuidApi::class)
+    private suspend fun observeListing(activity: PlayActivityApi) {
+        val (version, login) =
+            combine(
+                visibility,
+                play.stage,
+                state,
+                sources.session.state,
+                sources.network.isOnline,
+            ) { visible, stage, page, session, online ->
+                if (!visible.isOn || visible.directPlay || !online || stage == PlayStage.FullScreen) return@combine null
+                if (page.phase != GamePagePhase.Ready || page.game == null) return@combine null
+                when (session) {
+                    SessionState.Guest -> page.game.version to null
+                    is SessionState.Member -> page.game.version to SessionGeneration.current.toString()
+                    else -> null
+                }
+            }.filterNotNull().first()
+        val source = if (GameID.isLink(id)) "link" else "unknown"
+        val event = PlayMessage.Event(Uuid.random().toString(), version, source, "game.open")
+        try {
+            withTimeoutOrNull(6.seconds) { activity.send(id, login, event) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A failed observation cannot affect a listing or its Play action.
         }
     }
 
@@ -252,7 +291,7 @@ class GamePageViewModel(
 
     override fun onIntent(intent: GamePageIntent) {
         when (intent) {
-            is GamePageIntent.Watch -> isVisible.value = intent.isOn
+            is GamePageIntent.Watch -> visibility.value = intent
             is GamePageIntent.Arrive -> arrive(intent.focus)
             GamePageIntent.Arrived -> update { copy(destination = null) }
             GamePageIntent.Refresh -> refresh()

@@ -81,6 +81,31 @@ internal fun ChatComposer(
                 MentionRow(suggestions) { typed.type(RoomChatModel.clipped(RoomMentions.insert(typed.text, it))) }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.page), Arrangement.spacedBy(6.dp)) {
+                chat.replyTo?.let { replying ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(OnvoTheme.colors.cardRaised, OnvoShape.md)
+                            .padding(horizontal = OnvoSpacing.md, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Label(
+                                if (replying.isMine) tr("player.member.you") else replying.senderName,
+                                style = OnvoTheme.type.caption,
+                                color = OnvoTheme.colors.accent,
+                            )
+                            Text(
+                                replying.message.text,
+                                style = OnvoTheme.type.meta,
+                                color = OnvoTheme.colors.textSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                        IconButton(OnvoIcon.Close, tr("common.cancel"), { onIntent(PlayerIntent.ReplyTo(null)) }, size = 28.dp)
+                    }
+                }
                 val hidden = (target as? RoomChatTarget.Direct)?.seat?.takeIf { it in chat.hiddenSeats }
                 if (hidden != null) {
                     Hint(tr("player.chat.hidePlayer") + " · " + state.name(hidden), icon = OnvoIcon.EyeOff)

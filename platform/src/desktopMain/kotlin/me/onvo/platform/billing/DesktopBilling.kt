@@ -7,6 +7,7 @@ class DesktopBillingManager : BillingManager {
     override val isAvailable: Boolean = false
     override val platform: BillingPlatform = BillingPlatform.None
     override val products: StateFlow<List<BillingProduct>> = MutableStateFlow(emptyList())
+    override val giftProducts: StateFlow<List<GiftBillingProduct>> = MutableStateFlow(emptyList())
     override val entitled: StateFlow<Boolean> = MutableStateFlow(false)
     override val loadFailed: StateFlow<Boolean> = MutableStateFlow(false)
     override val entitlementEnvironment: StateFlow<BillingEnvironment?> = MutableStateFlow(null)

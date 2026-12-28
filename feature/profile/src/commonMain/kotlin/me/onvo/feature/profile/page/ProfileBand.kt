@@ -42,7 +42,7 @@ sealed interface ProfileBand {
             access != Profile.Access.Open || !profile.isAvailable -> None
             profile.header == ProfileHeader.None -> None
             profile.header == ProfileHeader.Image -> profile.headerUrl?.let(::Picture) ?: Face
-            else -> games.firstOrNull { it.images.isNotEmpty() }?.let { OfGame(it.id, it.bandImage) } ?: Face
+            else -> games.firstOrNull(Game::pinned)?.takeIf { it.images.isNotEmpty() }?.let { OfGame(it.id, it.bandImage) } ?: Face
         }
 
         /** 34% of the width, neither a stripe nor half of a tablet. */

@@ -119,7 +119,7 @@ private fun HandOver(
             )
         }
         OnvoButton(
-            tr("agents.connect.copy"),
+            tr(if (link.isWaiting) "agents.connect.copyNew" else "agents.connect.copy"),
             { onIntent(AgentsIntent.Hand(Way.Copy)) },
             icon = OnvoIcon.Copy,
             size = ButtonSize.Large,

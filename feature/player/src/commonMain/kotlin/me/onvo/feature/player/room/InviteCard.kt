@@ -70,7 +70,9 @@ internal fun InviteCard(
                 fullWidth = true,
                 enabled = gate.isEnabled,
             )
-            OnvoButton(tr("player.entry.alone"), { onIntent(PlayerIntent.ForgetInvite) }, kind = ButtonKind.Plain, fullWidth = true)
+            // The only way back from an invitation, so it stays when nobody can play alone.
+            val back = if (state.game?.needsOthers == true) "common.cancel" else "player.entry.alone"
+            OnvoButton(tr(back), { onIntent(PlayerIntent.ForgetInvite) }, kind = ButtonKind.Plain, fullWidth = true)
         }
     }
 }

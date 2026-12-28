@@ -8,6 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,17 +23,21 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import me.onvo.core.error.AppError
 import me.onvo.core.error.status
+import me.onvo.core.result.AppResult
 import me.onvo.core.state.LoadState
 import me.onvo.core.state.value
 import me.onvo.domain.account.AccountClosing
 import me.onvo.domain.account.AccountPreferences
+import me.onvo.domain.account.BirthDates
 import me.onvo.domain.account.ClockHours
 import me.onvo.domain.account.ClockTime
 import me.onvo.domain.account.CountryRule
+import me.onvo.domain.account.DirectAudience
 import me.onvo.domain.account.DailySchedule
 import me.onvo.domain.account.InboxPreference
 import me.onvo.domain.account.LinkCardStyle
 import me.onvo.domain.account.NotificationPreference
+import me.onvo.domain.account.PersonalDetails
 import me.onvo.domain.account.PreferenceField
 import me.onvo.domain.account.ProfileUpdate
 import me.onvo.domain.account.SafetyPreference
@@ -195,6 +200,50 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun directAudienceAndAnonymousQuestionsRemainIndependent() = runTest {
+        val server = server("""{"inbox":{"dm_followers_only":true,"stop_anonymous":true,"allow_only_plus":true}}""")
+        val store = store(server)
+        store.load().ok()
+        assertEquals(DirectAudience.Followers, store.shown.directAudience)
+        store.setDirectAudience(DirectAudience.Plus).ok()
+        assertEquals(listOf<String?>("""{"section":"inbox","value":{"dm_audience":"plus"}}"""), server.bodies(save))
+        assertEquals(DirectAudience.Plus, store.shown.directAudience)
+        assertTrue(store.shown[InboxPreference.StopAnonymous])
+        assertTrue(store.shown[InboxPreference.PlusOnly])
+    }
+
+    @Test
+    fun onePersonalDetailsWriteHonorsTheAgeBoundaryAndPrivacy() = runTest {
+        val user =
+            """{"id":"7","country":"JO","gender":"other","show_country":false,"profile_setup_required":true}"""
+        val response = data("""{"user":$user,"preferences":{},"links":[]}""")
+        val server = FakeServer(this).apply { on("GET settings", response) }
+        val store = store(server)
+        val dates = BirthDates(Instant.parse("2026-03-04T00:00:00Z"))
+        store.load().ok()
+        val account = store.loadPersonalDetails().ok()
+        assertEquals(listOf(emptyMap(), mapOf("include_birth_date" to "true")), server.sent("GET settings").map { it.query })
+        val details = PersonalDetails(account, dates)
+        assertTrue(account.profileSetupRequired)
+        assertNull(details.update(dates))
+        assertNull(details.gender)
+        assertEquals("JO", details.country)
+        assertFalse(details.showCountry)
+        assertTrue(details.showGender)
+        assertNull(dates.parse("2013-03-05"))
+        assertNull(dates.parse("1899-12-31"))
+        assertNull(dates.parse("2012-02-30"))
+        val update = assertNotNull(details.copy(gender = "female", date = dates.parse("2013-03-04")).update(dates))
+        store.updateProfile(update).ok()
+        assertEquals(
+            """{"show_country":false,"show_gender":true,"gender":"female","birth_date":"2013-03-04","country":"JO"}""",
+            server.bodies("POST settings/profile").single(),
+        )
+        assertFalse(checkNotNull(store.account.value.value).profileSetupRequired)
+        assertNull(store.account.value.value?.birthDate)
+    }
+
+    @Test
     fun countryRules() = runTest {
         val server = server("""{"inbox":{"stop_music":true,"question_countries":{"mode":"what"}}}""")
         val store = store(server)
@@ -299,12 +348,20 @@ class SettingsStoreTest {
     @Test
     fun theLastVisitIsThereWithoutAConnection() = runTest {
         val folder = Path(Files.createTempDirectory("onvo-settings").toString())
-        val server = FakeServer(this, folder).apply { on("GET settings", account("""{"privacy_status":"private"}""")) }
-        store(server).load().ok()
+        val original = account("""{"privacy_status":"private"}""")
+        val response = Reply(original.body.replace(""""id":"7"""", """"id":"7","birth_date":"2001-02-24""""))
+        val server = FakeServer(this, folder).apply {
+            on("GET settings") { if (it.query["include_birth_date"] == "true") response else original }
+        }
+        val first = store(server)
+        first.load().ok()
+        assertEquals("2001-02-24", first.loadPersonalDetails().ok().birthDate)
+        assertNull(first.account.value.value?.birthDate)
         advanceUntilIdle()
         server.on("GET settings", lost)
         val later = store(server)
-        later.load()
+        assertNull(later.load().ok().birthDate)
+        assertIs<AppResult.Failure<*>>(later.loadPersonalDetails())
         assertTrue(later.shown.isPrivate)
     }
 

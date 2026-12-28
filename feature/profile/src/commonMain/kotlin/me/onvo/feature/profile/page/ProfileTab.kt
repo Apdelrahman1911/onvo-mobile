@@ -15,6 +15,7 @@ enum class ProfileTab(
     /** Only answers to questions, although the route of the server is called replies. */
     Answers("profile.tabs.answers"),
     Saved("profile.tabs.saved"),
+    About("profile.tabs.about"),
     ;
 
     companion object {
@@ -25,7 +26,7 @@ enum class ProfileTab(
         ): ImmutableList<ProfileTab> = entries
             .filter { tab ->
                 when (tab) {
-                    Posts, Answers -> true
+                    Posts, Answers, About -> true
                     Games -> games > 0
                     Saved -> isSelf
                 }

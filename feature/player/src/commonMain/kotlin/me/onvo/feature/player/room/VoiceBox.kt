@@ -56,10 +56,10 @@ internal fun VoiceBox(
     if (!room.voiceAvailable) {
         if (state.offersPlus) {
             InfoNote(
-                tr("player.plus.inRoom"),
+                tr(if (room.isHost) "player.plus.inRoom" else state.joinerVoiceKey),
                 icon = OnvoIcon.Mic,
                 tone = NoteTone.Highlight,
-                actionTitle = tr("player.voice.explorePlus"),
+                actionTitle = if (room.isHost) tr("player.voice.explorePlus") else null,
                 onAction = { onIntent(PlayerIntent.Show(PlayerPanel.Plus)) },
             )
         }

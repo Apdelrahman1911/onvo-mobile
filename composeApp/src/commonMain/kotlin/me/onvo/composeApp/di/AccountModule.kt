@@ -15,6 +15,8 @@ import me.onvo.data.auth.Md5PasswordHasher
 import me.onvo.data.build.BuildRepositoryImpl
 import me.onvo.data.build.PlanKeeper
 import me.onvo.data.config.BaseUrlProvider
+import me.onvo.data.crew.CrewRepositoryImpl
+import me.onvo.data.membership.GiftsRepositoryImpl
 import me.onvo.data.membership.MembershipRepositoryImpl
 import me.onvo.data.preferences.DevicePreferencesRepositoryImpl
 import me.onvo.data.preferences.LanguageRepositoryImpl
@@ -32,7 +34,9 @@ import me.onvo.domain.account.PreferencesRepository
 import me.onvo.domain.agents.AgentsRepository
 import me.onvo.domain.auth.PasswordHasher
 import me.onvo.domain.build.BuildRepository
+import me.onvo.domain.crew.CrewRepository
 import me.onvo.domain.feature.feed.PostInteractionStore
+import me.onvo.domain.membership.GiftsRepository
 import me.onvo.domain.membership.MembershipRepository
 import me.onvo.domain.repository.AuthRepository
 import me.onvo.domain.repository.BlockingRepository
@@ -85,6 +89,8 @@ val accountModule =
         } binds arrayOf(DevicesRepository::class, SessionScopedCache::class)
         single { MembershipRepositoryImpl(api = get(), scope = get<AppCoroutineScope>().scope) } binds
             arrayOf(MembershipRepository::class, SessionScopedCache::class)
+        single<CrewRepository> { CrewRepositoryImpl(api = get()) }
+        single<GiftsRepository> { GiftsRepositoryImpl(api = get()) }
         single {
             val addresses = get<BaseUrlProvider>()
             AgentsRepositoryImpl(api = get(), scope = get<AppCoroutineScope>().scope) { addresses.get().apiBaseUrl.trimEnd('/') + "/v3" }

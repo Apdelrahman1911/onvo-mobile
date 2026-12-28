@@ -34,4 +34,5 @@ enum class ChatSkin(
 data class MessageTagCount(
     val tag: String,
     val count: Int,
+    val gameTitle: String? = null,
 )

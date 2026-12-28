@@ -20,7 +20,7 @@ fun MeltingArt(
     modifier: Modifier = Modifier,
     start: Float = 0.44f,
 ) {
-    val tone = CoverTone.of(title)
+    val tone = CoverTone.of(title).color
     Box(modifier.fillMaxSize()) {
         CoverImage(url = url, title = title, modifier = Modifier.fillMaxSize(), radius = 0.dp)
         Box(

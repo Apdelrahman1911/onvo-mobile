@@ -17,15 +17,18 @@ import me.onvo.domain.membership.ReceivedGift
 
 class GiftsRepositoryImpl(
     private val api: Api,
-    private val store: String = "google",
 ) : GiftsRepository {
-    override suspend fun offer(account: String): AppResult<GiftOffer, AppError> =
+    override suspend fun offer(
+        account: String,
+        store: String,
+    ): AppResult<GiftOffer, AppError> =
         api.get("subscriptions/gifts/offer/$account", "store" to store) { GiftOffer(it.flag("available", or = false)) }
 
     override suspend fun reserve(
         months: Int,
         account: String,
         requestId: String,
+        store: String,
     ): AppResult<String, AppError> = api.post(
         "subscriptions/gifts/$store",
         jsonBody("recipient_id" to account, "months" to months, "request_id" to requestId.lowercase()),
@@ -33,14 +36,14 @@ class GiftsRepositoryImpl(
 
     override suspend fun deliver(
         order: String,
-        receipt: String,
-        productId: String?,
+        signedReceiptOrToken: String,
+        store: String,
     ): AppResult<GiftOrder, AppError> {
         val body =
             if (store == "apple") {
-                jsonBody("signed_transaction" to receipt)
+                jsonBody("signed_transaction" to signedReceiptOrToken)
             } else {
-                jsonBody("purchase_token" to receipt, "product_id" to productId)
+                jsonBody("purchase_token" to signedReceiptOrToken)
             }
         return api.post("subscriptions/gifts/${order.lowercase()}/$store", body) { it.giftOrder() }
     }

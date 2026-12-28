@@ -83,9 +83,9 @@ private fun JsonRow.chatGroup() = ChatGroup(
 )
 
 internal fun JsonRow.messageTagCount() = MessageTagCount(
-    game = text("game") ?: missing("game"),
-    title = text("title") ?: text("game") ?: missing("game"),
+    tag = text("tag") ?: text("game")?.let { "feedback:$it" } ?: missing("tag"),
     count = int("count") ?: 0,
+    gameTitle = text("title") ?: text("game"),
 )
 
 internal fun JsonRow.chatMessage(): ChatMessage {

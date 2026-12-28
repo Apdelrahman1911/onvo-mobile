@@ -29,21 +29,22 @@ fun PosterWords(
     modifier: Modifier = Modifier,
     color: Color = OnvoTheme.colors.text,
 ) {
-    val isLatin = AppLocale.of(Strings.language).hasOnvoLetters
+    val isLatin = AppLocale.hasOnvoLetters(Strings.language.value)
     val baseSize = if (isLatin) size.value else size.value * 0.84f
-    val family = OnvoTheme.type.display.fontFamily
+    val displayType = OnvoTheme.type.display
+    val family = displayType.fontFamily
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier.semantics { heading() }) {
         val maxWidthPx = with(density) { maxWidth.toPx() }
         val chosen =
-            remember(lines, baseSize, maxWidthPx, family, isLatin) {
+            remember(lines, baseSize, maxWidthPx, displayType, isLatin) {
                 val scales = listOf(1f, 0.92f, 0.84f, 0.76f, 0.68f, 0.6f, 0.52f, 0.44f)
                 scales.firstOrNull { scale ->
                     val candidate = baseSize * scale
                     val style =
-                        OnvoTheme.type.display.copy(
+                        displayType.copy(
                             fontFamily = family,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = candidate.sp,
@@ -54,7 +55,7 @@ fun PosterWords(
             }
         val finalSize = baseSize * chosen
         val style =
-            OnvoTheme.type.display.copy(
+            displayType.copy(
                 fontFamily = family,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = finalSize.sp,

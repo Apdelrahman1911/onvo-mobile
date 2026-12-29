@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -83,7 +84,7 @@ internal fun ContinueRail(
     layout: StoreLayout,
     onSeeAll: () -> Unit,
 ) = Rail(tr("games.continue.title"), layout.margin, onSeeAll = onSeeAll) {
-    items(games, key = { it.id }) { ContinueCard(it, Modifier.width(layout.railCard).animateItem()) }
+    items(games, key = { it.id }, contentType = { "continue" }) { ContinueCard(it, Modifier.width(layout.railCard).animateItem()) }
 }
 
 @Composable
@@ -125,7 +126,7 @@ internal fun PopularRail(
     layout: StoreLayout,
     onSeeAll: () -> Unit,
 ) = Rail(tr("games.sort.popular"), layout.margin, onSeeAll = onSeeAll) {
-    items(games, key = { it.id }) { GameGridCard(it, "popular", Modifier.width(layout.railCard).animateItem()) }
+    items(games, key = { it.id }, contentType = { "popular" }) { GameGridCard(it, "popular", Modifier.width(layout.railCard).animateItem()) }
 }
 
 /** The best rated games in pages of three, each with its place. */
@@ -134,10 +135,13 @@ internal fun TopRatedRail(
     games: ImmutableList<Game>,
     layout: StoreLayout,
     onSeeAll: () -> Unit,
-) = Rail(tr("games.topRated"), layout.margin, spacing = OnvoSpacing.xl, onSeeAll = onSeeAll) {
-    itemsIndexed(games.chunked(PAGE), key = { _, page -> page.first().id }) { index, page ->
-        Column(Modifier.width(layout.rankedPage)) {
-            page.forEachIndexed { row, game -> GameRow(game, "rated", rank = index * PAGE + row + 1) }
+) {
+    val pages = remember(games) { games.chunked(PAGE) }
+    Rail(tr("games.topRated"), layout.margin, spacing = OnvoSpacing.xl, onSeeAll = onSeeAll) {
+        itemsIndexed(pages, key = { _, page -> page.first().id }, contentType = { _, _ -> "rated-page" }) { index, page ->
+            Column(Modifier.width(layout.rankedPage)) {
+                page.forEachIndexed { row, game -> GameRow(game, "rated", rank = index * PAGE + row + 1) }
+            }
         }
     }
 }
@@ -148,11 +152,14 @@ internal fun GenreRail(
     tiles: ImmutableList<GenreTile>,
     layout: StoreLayout,
     onOpen: (GameCategory) -> Unit,
-) = Rail(tr("games.store.genres"), layout.margin) {
+) {
     val lines = if (tiles.size > ONE_LINE) 2 else 1
-    items(tiles.chunked(lines), key = { it.first().genre.name }) { column ->
-        Column(verticalArrangement = Arrangement.spacedBy(StoreLayout.Gutter)) {
-            for (tile in column) GenreCard(tile, Modifier.width(if (layout.isWide) 208.dp else 164.dp)) { onOpen(tile.genre) }
+    val columns = remember(tiles, lines) { tiles.chunked(lines) }
+    Rail(tr("games.store.genres"), layout.margin) {
+        items(columns, key = { it.first().genre.name }, contentType = { "genre-col" }) { column ->
+            Column(verticalArrangement = Arrangement.spacedBy(StoreLayout.Gutter)) {
+                for (tile in column) GenreCard(tile, Modifier.width(if (layout.isWide) 208.dp else 164.dp)) { onOpen(tile.genre) }
+            }
         }
     }
 }

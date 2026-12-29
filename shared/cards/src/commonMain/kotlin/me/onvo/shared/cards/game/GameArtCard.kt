@@ -50,6 +50,7 @@ fun GameArtCard(
             title = title,
             modifier = Modifier.fillMaxSize(),
             start = if (isLarge) 0.42f else 0.48f,
+            targetSizePx = if (isLarge) 900 else 540,
         )
         Row(
             Modifier

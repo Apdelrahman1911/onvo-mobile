@@ -62,7 +62,7 @@ class AppLinkTest {
             "id" to AppLink.MyLink,
         )
         assertEquals(AppLink.Profile("lina", AppLink.ProfileSection.Games), link("https://www.onvo.me/lina/games"))
-        assertNull(link("$site/events"))
+        assertEquals(AppLink.Page("$site/events"), link("$site/events"))
     }
 
     @Test

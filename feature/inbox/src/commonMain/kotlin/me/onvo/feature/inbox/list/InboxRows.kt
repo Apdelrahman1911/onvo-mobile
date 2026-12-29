@@ -57,18 +57,18 @@ internal fun LazyListScope.inboxRows(
                 // Older rows can still fit this place, so it reads on by itself.
                 if (index == 0 && list.hasMore) LaunchedEffect(list.end) { onLoadMore() }
             }
-        InboxListState.Phase.Failed -> item("failure") { InboxFailure(list.isOffline, onRetry) }
-        InboxListState.Phase.Empty -> item("empty") { empty() }
+        InboxListState.Phase.Failed -> item("failure", contentType = "failure") { InboxFailure(list.isOffline, onRetry) }
+        InboxListState.Phase.Empty -> item("empty", contentType = "empty") { empty() }
         InboxListState.Phase.Ready -> {
-            items(list.rows, key = { it.entry.id }, contentType = { "row" }) { row ->
+            items(list.rows, key = { it.entry.id }, contentType = { it.entry::class }) { row ->
                 SwipeableRow(row, context, row.entry.isOn(chosen), onIntent, Modifier.animateItem())
             }
             if (list.hasProblem) {
-                item("problem") { PartialProblem(list.isOffline, onRetry) }
+                item("problem", contentType = "problem") { PartialProblem(list.isOffline, onRetry) }
             } else if (list.hasMore && isSearching) {
-                item("older") { SearchOlder(list.isLoadingMore, onLoadMore) }
+                item("older", contentType = "older") { SearchOlder(list.isLoadingMore, onLoadMore) }
             } else if (list.hasMore) {
-                item("more") { LoadingMore(list.end, onLoadMore) }
+                item("more", contentType = "more") { LoadingMore(list.end, onLoadMore) }
             }
         }
     }

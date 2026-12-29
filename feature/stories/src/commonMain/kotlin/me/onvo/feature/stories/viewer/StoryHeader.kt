@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,13 +118,14 @@ internal fun StoryProgress(
     val series = remember(playback.order, id) { playback.seriesOf(id) }
     val place = series.indexOf(id)
     val isCurrent = id == playback.current
-    var now by remember { mutableLongStateOf(clock()) }
+    val nowState = remember { mutableLongStateOf(clock()) }
     LaunchedEffect(playback.run, isCurrent) {
-        now = clock()
-        while (isCurrent && playback.isRunning) withFrameNanos { now = clock() }
+        nowState.longValue = clock()
+        while (isCurrent && playback.isRunning) withFrameNanos { nowState.longValue = clock() }
     }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier.fillMaxWidth().height(3.dp)) {
+        val now = nowState.longValue
         val gap = (if (series.size > 10) 2.dp else 4.dp).toPx()
         val width = (size.width - gap * (series.size - 1)) / series.size
         val corner = CornerRadius(size.height / 2)

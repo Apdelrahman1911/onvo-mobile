@@ -143,7 +143,9 @@ private fun ChatLog(
             PaddingValues(horizontal = OnvoSpacing.page, vertical = OnvoSpacing.sm),
             reverseLayout = true,
         ) {
-            items(rows, key = { it.id }) { row -> ChatBubble(state, row, prompts, onIntent, Modifier.animateItem()) }
+            items(rows, key = { it.id }, contentType = { if (it.entry.isMine) "mine" else "other" }) { row ->
+                ChatBubble(state, row, prompts, onIntent, Modifier.animateItem())
+            }
         }
         if (rows.isEmpty()) {
             Column(

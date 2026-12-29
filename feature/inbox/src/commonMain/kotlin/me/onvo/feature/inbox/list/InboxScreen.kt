@@ -106,7 +106,7 @@ internal fun InboxScreen(
                 contentPadding = padding,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                item("search") {
+                item("search", contentType = "search") {
                     SearchField(
                         text = state.query,
                         onTextChange = { onIntent(InboxIntent.Search(it)) },
@@ -114,7 +114,7 @@ internal fun InboxScreen(
                         modifier = Modifier.column().padding(horizontal = OnvoSpacing.page).padding(bottom = OnvoSpacing.xs),
                     )
                 }
-                item("chips") {
+                item("chips", contentType = "chips") {
                     ChipBar(
                         selection = state.filter,
                         choices = InboxFilter.entries.map { Choice(it, it.title()) }.toImmutableList(),
@@ -124,7 +124,7 @@ internal fun InboxScreen(
                     )
                 }
                 if (state.tags.isNotEmpty()) {
-                    item("tags") {
+                    item("tags", contentType = "tags") {
                         val tagChoices =
                             buildList {
                                 add(Choice<String?>(null, tr("inbox.filter.all")))
@@ -142,7 +142,7 @@ internal fun InboxScreen(
                         )
                     }
                 }
-                item("offline") { OfflineBanner(Modifier.column(), tr("inbox.list.offline")) }
+                item("offline", contentType = "offline") { OfflineBanner(Modifier.column(), tr("inbox.list.offline")) }
                 if (state.selectedTag != null) {
                     feedbackContent(state, onIntent)
                 } else {
@@ -168,7 +168,7 @@ private fun LazyListScope.feedbackContent(
     onIntent: (InboxIntent) -> Unit,
 ) {
     if (state.isLoadingFeedback) {
-        item("feedback-loading") {
+        item("feedback-loading", contentType = "feedback-loading") {
             Box(Modifier.column().padding(OnvoSpacing.xl), contentAlignment = Alignment.Center) {
                 me.onvo.design.controls.Spinner()
             }
@@ -176,7 +176,7 @@ private fun LazyListScope.feedbackContent(
         return
     }
     if (state.feedbackChats.isEmpty()) {
-        item("feedback-empty") {
+        item("feedback-empty", contentType = "feedback-empty") {
             EmptyState(
                 art = EmptyArt.Inbox,
                 title = tr("inbox.list.noMatches"),
@@ -241,7 +241,7 @@ private fun LazyListScope.content(
         }
     }
     if (state.people.isNotEmpty()) {
-        item("people-title") {
+        item("people-title", contentType = "section-header") {
             Text(
                 tr("inbox.list.people"),
                 Modifier

@@ -296,24 +296,32 @@ private fun IdeaStage() {
     }
 }
 
-/** Animated voice waveform bars inside [RoomStage]. */
+/** Animated voice waveform bars inside [RoomStage], capped to ~30 FPS with draw-phase reads. */
 @Composable
 internal fun VoiceWave(
     modifier: Modifier = Modifier,
     color: Color = OnvoColors.Lemon,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    var time by remember { mutableDoubleStateOf(0.0) }
+    val timeState = remember { mutableDoubleStateOf(0.0) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) return@LaunchedEffect
+        var lastDrawNanos = 0L
         while (true) {
-            withFrameNanos { nanos -> time = nanos / 1_000_000_000.0 }
+            withFrameNanos { nanos ->
+                if (lastDrawNanos != 0L && nanos - lastDrawNanos < WAVE_FRAME_INTERVAL_NANOS) return@withFrameNanos
+                lastDrawNanos = nanos
+                timeState.doubleValue = nanos / 1_000_000_000.0
+            }
         }
     }
     Canvas(modifier) {
+        val time = timeState.doubleValue
         val step = 6.dp.toPx()
         val count = (size.width / step).toInt().coerceAtLeast(1)
         val barWidth = 3.dp.toPx()
+        val halfBar = 1.5.dp.toPx()
+        val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
         for (index in 0 until count) {
             val edge = sin(PI * (index + 0.5) / count)
             val level =
@@ -322,13 +330,15 @@ internal fun VoiceWave(
                 } else {
                     abs(sin(time * 3.1 + index * 0.55) * 0.55 + sin(time * 5.3 + index * 1.7) * 0.45) * edge
                 }
-            val barH = max(3.dp.toPx(), (size.height * level).toFloat())
+            val barH = max(barWidth, (size.height * level).toFloat())
             drawRoundRect(
                 color = color,
-                topLeft = Offset(index * step + 1.5.dp.toPx(), (size.height - barH) / 2f),
+                topLeft = Offset(index * step + halfBar, (size.height - barH) / 2f),
                 size = Size(barWidth, barH),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                cornerRadius = corner,
             )
         }
     }
 }
+
+private const val WAVE_FRAME_INTERVAL_NANOS = 33_333_333L

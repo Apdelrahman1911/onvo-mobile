@@ -22,11 +22,13 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
+import platform.Foundation.NSLock
 import platform.Foundation.create
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
 import platform.Security.SecItemUpdate
+import platform.Security.errSecItemNotFound
 import platform.Security.errSecMissingEntitlement
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessGroup
@@ -49,10 +51,68 @@ private fun sharedAccessGroup(): String? =
         ?.trim()
         ?.takeIf { it.isNotEmpty() && !it.contains("$(") }
 
+/**
+ * Shared process-wide read-through cache for the default [SECURE_KEYCHAIN_SERVICE] so hot auth
+ * token reads (`accessToken`, `refreshToken`, `vuse`, `anonToken`, `device_fingerprint`) hit
+ * memory in O(1) instead of issuing synchronous `SecItemCopyMatching` XPC calls to `securityd`.
+ */
+private object DefaultKeychainCache {
+    val lock = NSLock()
+    val entries = HashMap<String, String?>(16)
+    var entitlementUnavailable: Boolean = false
+}
+
+/** Pre-warms hot Keychain entries off the main thread during iOS app startup. */
+object IosKeychainWarmup {
+    private val startupKeys =
+        listOf(
+            "accessToken",
+            "refreshToken",
+            "vuse",
+            "anonToken",
+            "anonVuse",
+            "accessExpiry",
+            "device_fingerprint",
+            "playGuest",
+        )
+
+    fun warmUp(storage: SecureStorage = IosKeychainStorage()) {
+        for (key in startupKeys) {
+            storage.getString(key)
+        }
+    }
+}
+
 class IosKeychainStorage(
     private val service: String = SECURE_KEYCHAIN_SERVICE,
     private val accessGroup: String? = sharedAccessGroup(),
 ) : SecureStorage {
+    private val usesSharedCache = service == SECURE_KEYCHAIN_SERVICE
+    private val localLock = NSLock()
+    private val localCache = HashMap<String, String?>(8)
+    private var localEntitlementUnavailable = false
+
+    private inline fun <T> withLock(block: () -> T): T {
+        val lock = if (usesSharedCache) DefaultKeychainCache.lock else localLock
+        lock.lock()
+        return try {
+            block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    private fun cacheMap(): HashMap<String, String?> = if (usesSharedCache) DefaultKeychainCache.entries else localCache
+
+    private fun isEntitlementUnavailable(): Boolean =
+        if (usesSharedCache) DefaultKeychainCache.entitlementUnavailable else localEntitlementUnavailable
+
+    private fun markEntitlementUnavailable() {
+        if (usesSharedCache) DefaultKeychainCache.entitlementUnavailable = true else localEntitlementUnavailable = true
+    }
+
+    private fun shouldUseGroup(): Boolean = accessGroup != null && !isEntitlementUnavailable()
+
     private fun baseEntries(
         key: String?,
         includeGroup: Boolean,
@@ -69,11 +129,14 @@ class IosKeychainStorage(
         value: String,
     ) {
         val data = value.encodeToByteArray().toNSData()
-        val status = putWithGroup(key, data, includeGroup = accessGroup != null)
+        val tryGroup = withLock { shouldUseGroup() }
+        val status = putWithGroup(key, data, includeGroup = tryGroup)
         // Unsigned/simulator Linux builds may lack keychain-access-groups entitlement (-34018): fall back cleanly.
-        if (status == errSecMissingEntitlement && accessGroup != null) {
+        if (status == errSecMissingEntitlement && tryGroup) {
+            withLock { markEntitlementUnavailable() }
             putWithGroup(key, data, includeGroup = false)
         }
+        withLock { cacheMap()[key] = value }
     }
 
     private fun putWithGroup(
@@ -82,64 +145,82 @@ class IosKeychainStorage(
         includeGroup: Boolean,
     ): Int {
         val base = baseEntries(key, includeGroup)
-        val probe = withCfDictionary(base) { query -> SecItemCopyMatching(query, null) }
-        if (probe == errSecMissingEntitlement) return probe
-        return if (probe == errSecSuccess) {
-            val updateEntries =
-                listOf(
-                    CfEntry.Obj(kSecValueData, data),
-                    CfEntry.Raw(kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
-                )
+        val updateEntries =
+            listOf(
+                CfEntry.Obj(kSecValueData, data),
+                CfEntry.Raw(kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
+            )
+        // Update directly first (1 XPC round-trip on token refresh); fall back to Add only on miss.
+        val updated =
             withCfDictionary(base) { query ->
                 withCfDictionary(updateEntries) { attrs ->
                     SecItemUpdate(query, attrs)
                 }
             }
-        } else {
-            val addEntries =
-                base +
-                    listOf(
-                        CfEntry.Obj(kSecValueData, data),
-                        CfEntry.Raw(kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly),
-                    )
-            withCfDictionary(addEntries) { attrs ->
-                SecItemAdd(attrs, null)
-            }
+        if (updated != errSecItemNotFound) return updated
+        val addEntries = base + updateEntries
+        return withCfDictionary(addEntries) { attrs ->
+            SecItemAdd(attrs, null)
         }
     }
 
-    override fun getString(key: String): String? =
-        readKeychainString(service = service, account = key, accessGroup = accessGroup)
-            ?: if (accessGroup != null) readKeychainString(service = service, account = key, accessGroup = null) else null
+    override fun getString(key: String): String? {
+        withLock {
+            val map = cacheMap()
+            if (map.containsKey(key)) return map[key]
+        }
+        val tryGroup = withLock { shouldUseGroup() }
+        val value =
+            if (tryGroup) {
+                val (status, found) = readKeychainEntry(service = service, account = key, accessGroup = accessGroup)
+                if (status == errSecMissingEntitlement) {
+                    withLock { markEntitlementUnavailable() }
+                    readKeychainString(service = service, account = key, accessGroup = null)
+                } else {
+                    found ?: readKeychainString(service = service, account = key, accessGroup = null)
+                }
+            } else {
+                readKeychainString(service = service, account = key, accessGroup = null)
+            }
+        withLock {
+            val map = cacheMap()
+            if (!map.containsKey(key)) map[key] = value
+            return map[key]
+        }
+    }
 
     override fun remove(key: String) {
-        if (accessGroup != null) {
-            withCfDictionary(baseEntries(key, includeGroup = true)) { SecItemDelete(it) }
+        if (withLock { shouldUseGroup() }) {
+            val status = withCfDictionary(baseEntries(key, includeGroup = true)) { SecItemDelete(it) }
+            if (status == errSecMissingEntitlement) withLock { markEntitlementUnavailable() }
         }
         withCfDictionary(baseEntries(key, includeGroup = false)) { SecItemDelete(it) }
+        withLock { cacheMap()[key] = null }
     }
 
     override fun clear() {
-        if (accessGroup != null) {
-            withCfDictionary(baseEntries(key = null, includeGroup = true)) { SecItemDelete(it) }
+        if (withLock { shouldUseGroup() }) {
+            val status = withCfDictionary(baseEntries(key = null, includeGroup = true)) { SecItemDelete(it) }
+            if (status == errSecMissingEntitlement) withLock { markEntitlementUnavailable() }
         }
         withCfDictionary(baseEntries(key = null, includeGroup = false)) { SecItemDelete(it) }
+        withLock { cacheMap().clear() }
     }
 
-    override fun contains(key: String): Boolean {
-        if (accessGroup != null) {
-            val status = withCfDictionary(baseEntries(key, includeGroup = true)) { SecItemCopyMatching(it, null) }
-            if (status == errSecSuccess) return true
-        }
-        return withCfDictionary(baseEntries(key, includeGroup = false)) { SecItemCopyMatching(it, null) == errSecSuccess }
-    }
+    override fun contains(key: String): Boolean = getString(key) != null
 }
 
 internal fun readKeychainString(
     service: String,
     account: String,
     accessGroup: String? = null,
-): String? = memScoped {
+): String? = readKeychainEntry(service = service, account = account, accessGroup = accessGroup).second
+
+private fun readKeychainEntry(
+    service: String,
+    account: String,
+    accessGroup: String? = null,
+): Pair<Int, String?> = memScoped {
     val resultPtr = alloc<CFTypeRefVar>()
     val entries =
         buildList {
@@ -151,9 +232,9 @@ internal fun readKeychainString(
             add(CfEntry.Raw(kSecMatchLimit, kSecMatchLimitOne))
         }
     val status = withCfDictionary(entries) { query -> SecItemCopyMatching(query, resultPtr.ptr) }
-    if (status != errSecSuccess) return@memScoped null
-    val data = CFBridgingRelease(resultPtr.value) as? NSData ?: return@memScoped null
-    data.toByteArray().decodeToString()
+    if (status != errSecSuccess) return@memScoped status to null
+    val data = CFBridgingRelease(resultPtr.value) as? NSData ?: return@memScoped status to null
+    status to data.toByteArray().decodeToString()
 }
 
 private sealed interface CfEntry {

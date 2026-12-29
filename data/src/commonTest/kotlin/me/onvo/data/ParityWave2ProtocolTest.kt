@@ -191,6 +191,20 @@ class ParityWave2ProtocolTest {
                                   "username": "hydra",
                                   "profile_language": "ar"
                                 },
+                                "profile_looks": [
+                                  {
+                                    "skin": "classic",
+                                    "name": { "en": "Classic", "ar": "كلاسيكي" },
+                                    "about": { "en": "Clean card", "ar": "بطاقة بسيطة" },
+                                    "image": { "url": "https://cdn.onvo.me/looks/classic.png", "width": 400, "height": 500 }
+                                  },
+                                  {
+                                    "skin": "future_unknown_skin",
+                                    "name": { "en": "Unknown", "ar": "غير معروف" },
+                                    "about": { "en": "Skipped", "ar": "تخطي" },
+                                    "image": { "url": "https://cdn.onvo.me/looks/unknown.png", "width": 400, "height": 500 }
+                                  }
+                                ],
                                 "preferences": { "language": "en" }
                               }
                             }
@@ -205,6 +219,10 @@ class ParityWave2ProtocolTest {
         val store = SettingsStore(srv.api, KvStore(com.russhwolf.settings.MapSettings()), LoginTokens(srv.storage), backgroundScope)
         val loaded = (store.load(force = true) as AppResult.Success).value
         assertEquals("ar", loaded.profileLanguage)
+        assertEquals(1, loaded.looks.size)
+        assertEquals("Classic", loaded.looks.first().name("en"))
+        assertEquals("كلاسيكي", loaded.looks.first().name("ar"))
+        assertEquals(0.8f, loaded.looks.first().ratio)
 
         assertIs<AppResult.Success<*>>(store.updateProfile(ProfileUpdate(profileLanguage = "fr")))
         assertTrue(postedBodies.last().contains(""""profile_language":"fr""""))

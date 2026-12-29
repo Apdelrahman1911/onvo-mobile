@@ -8,14 +8,29 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.allocArrayOf
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.kCFBooleanFalse
+import platform.CoreFoundation.kCFBooleanTrue
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
+import platform.Foundation.NSNumber
 import platform.Foundation.create
+import platform.ImageIO.CGImageSourceCreateThumbnailAtIndex
+import platform.ImageIO.CGImageSourceCreateWithData
+import platform.ImageIO.kCGImageSourceCreateThumbnailFromImageAlways
+import platform.ImageIO.kCGImageSourceCreateThumbnailWithTransform
+import platform.ImageIO.kCGImageSourceShouldCache
+import platform.ImageIO.kCGImageSourceShouldCacheImmediately
+import platform.ImageIO.kCGImageSourceThumbnailMaxPixelSize
 import platform.UIKit.UIColor
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
@@ -31,7 +46,9 @@ private class IosPictureEncoder : PictureEncoder {
     ): ByteArray? = withContext(Dispatchers.Default) {
         if (picture.isEmpty() || maxPixels <= 0 || maxBytes <= 0) return@withContext null
         val nsData = memScoped { NSData.create(bytes = allocArrayOf(picture), length = picture.size.toULong()) }
-        val source = UIImage.imageWithData(nsData) ?: return@withContext null
+        // Downsample directly during decode via ImageIO (matching Swift ImageDecoder) to avoid
+        // full-resolution 12-48 MP bitmap spikes in RAM.
+        val source = decodeDownsampled(nsData, maxPixels) ?: UIImage.imageWithData(nsData) ?: return@withContext null
         val (srcW, srcH) =
             source.size.useContents {
                 (width * source.scale).roundToInt() to (height * source.scale).roundToInt()
@@ -58,6 +75,45 @@ private class IosPictureEncoder : PictureEncoder {
             if (encoded.size <= maxBytes) return@withContext encoded
         }
         null
+    }
+
+    private fun decodeDownsampled(
+        nsData: NSData,
+        maxPixels: Int,
+    ): UIImage? {
+        val cfData = CFBridgingRetain(nsData) ?: return null
+        val sourceOpts = CFDictionaryCreateMutable(null, 1, null, null)
+        val thumbOpts = CFDictionaryCreateMutable(null, 4, null, null)
+        val maxNum = CFBridgingRetain(NSNumber(int = maxPixels))
+        try {
+            if (sourceOpts != null) {
+                CFDictionaryAddValue(sourceOpts, kCGImageSourceShouldCache, kCFBooleanFalse)
+            }
+            val imgSource = CGImageSourceCreateWithData(cfData.reinterpret(), sourceOpts) ?: return null
+            try {
+                if (thumbOpts != null) {
+                    CFDictionaryAddValue(thumbOpts, kCGImageSourceCreateThumbnailFromImageAlways, kCFBooleanTrue)
+                    CFDictionaryAddValue(thumbOpts, kCGImageSourceCreateThumbnailWithTransform, kCFBooleanTrue)
+                    CFDictionaryAddValue(thumbOpts, kCGImageSourceShouldCacheImmediately, kCFBooleanTrue)
+                    if (maxNum != null) {
+                        CFDictionaryAddValue(thumbOpts, kCGImageSourceThumbnailMaxPixelSize, maxNum)
+                    }
+                }
+                val cgImage = CGImageSourceCreateThumbnailAtIndex(imgSource, 0u, thumbOpts) ?: return null
+                try {
+                    return UIImage.imageWithCGImage(cgImage, scale = 1.0, orientation = platform.UIKit.UIImageOrientation.UIImageOrientationUp)
+                } finally {
+                    CFRelease(cgImage)
+                }
+            } finally {
+                CFRelease(imgSource)
+            }
+        } finally {
+            if (maxNum != null) CFRelease(maxNum)
+            if (thumbOpts != null) CFRelease(thumbOpts)
+            if (sourceOpts != null) CFRelease(sourceOpts)
+            CFRelease(cfData)
+        }
     }
 }
 

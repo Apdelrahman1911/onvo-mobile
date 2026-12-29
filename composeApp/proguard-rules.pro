@@ -3,8 +3,8 @@
 # Keep Kotlin metadata
 -keep class kotlin.Metadata
 
-# Keep serialization
--keepattributes *Annotation*, InnerClasses
+# Keep serialization & generic type metadata for R8 full mode
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 -dontnote kotlinx.serialization.AnnotationsKt
 -keep,includedescriptorclasses class me.onvo.**$$serializer { *; }
 -keepclassmembers class me.onvo.** {

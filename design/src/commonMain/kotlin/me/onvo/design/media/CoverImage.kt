@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -133,7 +131,7 @@ fun CoverPlaceholder(
     showsInitial: Boolean = true,
 ) {
     val initial = if (showsInitial) CoverTone.initial(title) else null
-    BoxWithConstraints(
+    Box(
         modifier
             .fillMaxSize()
             .background(CoverTone.of(title).color)
@@ -142,15 +140,10 @@ fun CoverPlaceholder(
         contentAlignment = Alignment.Center,
     ) {
         if (initial != null) {
-            val side = minOf(maxWidth, maxHeight).let { if (it == Dp.Infinity) 48.dp else it }
             Text(
                 initial,
                 color = Color.White.copy(alpha = 0.34f),
-                style =
-                    OnvoTheme.type.title.copy(
-                        fontSize = with(LocalDensity.current) { (side * 0.42f).toSp() },
-                        lineHeight = with(LocalDensity.current) { (side * 0.5f).toSp() },
-                    ),
+                style = OnvoTheme.type.largeTitle,
             )
         }
     }

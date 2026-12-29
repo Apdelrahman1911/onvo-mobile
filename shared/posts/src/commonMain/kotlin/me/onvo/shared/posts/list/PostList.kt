@@ -46,6 +46,7 @@ fun PostList(
             header()
             postItems(state, events, extra, empty)
         }
+        PrefetchPostMedia(state.items, listState)
         TrackPostVisits(visits, listState, isWatched && !desk.isBusy)
     }
 }

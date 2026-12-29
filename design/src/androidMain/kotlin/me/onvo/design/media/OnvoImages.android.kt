@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import coil3.BitmapImage
 import coil3.ComponentRegistry
+import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.decode.BitmapFactoryDecoder
 import coil3.gif.AnimatedImageDecoder
@@ -15,6 +16,7 @@ import coil3.network.HttpException
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.allowRgb565
 import coil3.request.bitmapConfig
 import coil3.toBitmap
 import java.io.ByteArrayOutputStream
@@ -28,6 +30,8 @@ internal actual fun ComponentRegistry.Builder.addPlatformComponents() {
     add(OkHttpNetworkFetcherFactory())
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
 }
+
+internal actual fun ImageLoader.Builder.configurePlatform(): ImageLoader.Builder = allowRgb565(true)
 
 internal actual fun imageCacheFolder(context: PlatformContext): String? = context.cacheDir.resolve("pictures").absolutePath
 

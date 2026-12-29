@@ -72,7 +72,6 @@ object Strings {
             "shell",
             "stories",
             "studio",
-            "android-inbox",
         )
 
     private val current = MutableStateFlow("en")
@@ -81,6 +80,11 @@ object Strings {
     val language: StateFlow<String> = current
 
     val table: StringTable by lazy { loadStringTable(areas) }
+
+    /** Warms the string table for [language] off the main thread during app startup. */
+    fun preload(language: String = current.value) {
+        table.has("app.name", AppLocale.normalize(language))
+    }
 
     fun setLanguage(language: String) {
         current.value = AppLocale.normalize(language)

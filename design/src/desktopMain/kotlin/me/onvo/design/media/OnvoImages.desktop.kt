@@ -3,6 +3,7 @@ package me.onvo.design.media
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import coil3.ComponentRegistry
+import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.network.HttpException
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -20,6 +21,8 @@ internal actual fun isConnectionProblem(error: Throwable): Boolean = error is IO
 internal actual fun ComponentRegistry.Builder.addPlatformComponents() {
     add(OkHttpNetworkFetcherFactory())
 }
+
+internal actual fun ImageLoader.Builder.configurePlatform(): ImageLoader.Builder = this
 
 internal actual fun imageCacheFolder(context: PlatformContext): String? =
     File(System.getProperty("java.io.tmpdir"), "onvo-pictures").absolutePath

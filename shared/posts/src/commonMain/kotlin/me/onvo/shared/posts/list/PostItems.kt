@@ -5,15 +5,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import me.onvo.core.paging.PagedPhase
 import me.onvo.core.paging.PagedState
-import me.onvo.design.media.PrefetchImages
+import me.onvo.design.media.rememberImagePrefetcher
 import me.onvo.design.theme.OnvoSize
 import me.onvo.domain.posts.Post
 import me.onvo.domain.posts.PostMedia
@@ -72,8 +76,7 @@ private fun LazyItemScope.PostListRow(
     events: PostListEvents,
 ) {
     val post = posts[index]
-    LaunchedEffect(post.id, posts.size) { events.onShown(post) }
-    PrefetchPictures(posts, index)
+    LaunchedEffect(post.id) { events.onShown(post) }
     PostCard(post, Modifier.animateItem(fadeInSpec = null).readable())
 }
 
@@ -93,14 +96,34 @@ internal fun PostPlaceholder(
     }
 }
 
-/** The pictures of the next cards. One that is there before its card does not flash. */
+/**
+ * Single list-level image prefetcher that waits for fast flings to settle before decoding upcoming
+ * post media, avoiding per-row coroutine/decode storms during active scrolling.
+ */
 @Composable
-private fun PrefetchPictures(
+internal fun PrefetchPostMedia(
     posts: ImmutableList<Post>,
-    index: Int,
+    listState: LazyListState,
 ) {
-    val urls = (index + 1..index + PREFETCHED).mapNotNull { posts.getOrNull(it)?.media?.picture }
-    if (urls.isNotEmpty()) PrefetchImages(urls, prefetchSize)
+    if (posts.isEmpty()) return
+    val prefetch = rememberImagePrefetcher(prefetchSize)
+    LaunchedEffect(posts, listState, prefetch) {
+        snapshotFlow {
+            if (listState.isScrollInProgress) {
+                null
+            } else {
+                listState.layoutInfo.visibleItemsInfo
+                    .lastOrNull { PostRow.messageId(it.key) != null }
+                    ?.let { PostRow.messageId(it.key) }
+            }
+        }.distinctUntilChanged().collectLatest { lastVisibleId ->
+            if (lastVisibleId == null) return@collectLatest
+            val idx = posts.indexOfFirst { it.id == lastVisibleId }
+            if (idx < 0) return@collectLatest
+            val urls = (idx + 1..idx + PREFETCHED).mapNotNull { posts.getOrNull(it)?.media?.picture }
+            if (urls.isNotEmpty()) prefetch(urls)
+        }
+    }
 }
 
 private const val PREFETCHED = 3

@@ -107,7 +107,7 @@ internal fun StoreScreen(
     onBuild: () -> Unit = {},
     rooms: @Composable (Dp) -> Unit = { RoomRail(margin = it) },
 ) {
-    val onGrid: (GameListIntent) -> Unit = { onIntent(StoreIntent.Grid(it)) }
+    val onGrid: (GameListIntent) -> Unit = remember(onIntent) { { onIntent(StoreIntent.Grid(it)) } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val hasLargeText = isLargeText()
         val layout = remember(maxWidth, hasLargeText) { StoreLayout(maxWidth, hasLargeText) }

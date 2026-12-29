@@ -84,14 +84,15 @@ private fun AvatarArt(
     name: String,
     size: Dp,
 ) {
+    val targetPx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
     when (face) {
         is AvatarFace.Picture ->
-            RemoteImage(face.url, null, Modifier.fillMaxSize()) { absence ->
+            RemoteImage(face.url, null, Modifier.fillMaxSize(), targetSizePx = targetPx) { absence ->
                 when {
                     absence == ImageAbsence.Loading -> NeutralPlaceholder()
                     face.fallback == null -> LetterFace(name, size)
                     else ->
-                        RemoteImage(face.fallback, null, Modifier.fillMaxSize()) {
+                        RemoteImage(face.fallback, null, Modifier.fillMaxSize(), targetSizePx = targetPx) {
                             if (it == ImageAbsence.Loading) NeutralPlaceholder() else LetterFace(name, size)
                         }
                 }

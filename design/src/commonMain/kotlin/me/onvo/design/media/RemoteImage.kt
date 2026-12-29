@@ -110,6 +110,7 @@ fun RemoteImage(
     colorFilter: ColorFilter? = null,
     onLoaded: ((width: Int, height: Int) -> Unit)? = null,
     isDetailed: Boolean = false,
+    targetSizePx: Int? = null,
     placeholder: @Composable (ImageAbsence) -> Unit,
 ) {
     val address = remember(url, MediaUrl.webOrigin) { MediaUrl.resolve(url) }
@@ -126,7 +127,7 @@ fun RemoteImage(
         if (address == null) {
             placeholder(ImageAbsence.Missing)
         } else {
-            LoadingImage(address, contentScale, isCritical, alignment, colorFilter, onLoaded, isDetailed, placeholder)
+            LoadingImage(address, contentScale, isCritical, alignment, colorFilter, onLoaded, isDetailed, targetSizePx, placeholder)
         }
     }
 }
@@ -140,6 +141,7 @@ private fun LoadingImage(
     colorFilter: ColorFilter?,
     onLoaded: ((Int, Int) -> Unit)?,
     isDetailed: Boolean,
+    targetSizePx: Int?,
     placeholder: @Composable (ImageAbsence) -> Unit,
 ) {
     val context = LocalPlatformContext.current
@@ -148,11 +150,15 @@ private fun LoadingImage(
     val arrival = remember(url) { ImageArrival(scope) }
     var attempt by remember(url) { mutableIntStateOf(0) }
     val request =
-        remember(url, context, isStill, isDetailed, attempt) {
+        remember(url, context, isStill, isDetailed, targetSizePx, attempt) {
             imageRequest(context, url)
                 .apply {
                     if (isStill) still()
-                    if (isDetailed) size(ImageTarget.DETAIL_PIXELS).scale(Scale.FIT)
+                    if (isDetailed) {
+                        size(ImageTarget.DETAIL_PIXELS).scale(Scale.FIT)
+                    } else if (targetSizePx != null && targetSizePx > 0) {
+                        size(targetSizePx, targetSizePx)
+                    }
                 }.build()
         }
 
@@ -294,6 +300,8 @@ internal fun LocalImage(
             }
         }
     Box(modifier.clipToBounds().then(spoken), propagateMinConstraints = true) {
-        LoadingImage(uri, contentScale, isCritical = false, Alignment.Center, null, null, isDetailed = false) { MissingPicture(it) }
+        LoadingImage(uri, contentScale, isCritical = false, Alignment.Center, null, null, isDetailed = false, targetSizePx = null) {
+            MissingPicture(it)
+        }
     }
 }

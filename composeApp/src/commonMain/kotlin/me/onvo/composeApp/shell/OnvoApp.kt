@@ -21,6 +21,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.onvo.composeApp.features
 import me.onvo.core.error.text
@@ -88,10 +90,14 @@ internal fun OnvoApp(
                             val prompt by shell.profilePrompt.collectAsStateWithLifecycle()
                             val counts by badges.counts.collectAsStateWithLifecycle()
                             val playStage by play.stage.collectAsStateWithLifecycle()
-                            val song by music.state.collectAsStateWithLifecycle()
+                            val hasMusic by
+                                remember(music) { music.state.map { it.current != null }.distinctUntilChanged() }
+                                    .collectAsStateWithLifecycle(false)
                             val isOnline by network.isOnline.collectAsStateWithLifecycle()
                             val notice by session.notice.collectAsStateWithLifecycle()
-                            val place by router.place.collectAsStateWithLifecycle()
+                            val hasSheets by
+                                remember(router) { router.place.map { it.sheets.isNotEmpty() }.distinctUntilChanged() }
+                                    .collectAsStateWithLifecycle(false)
                             var pendingGiftOrder by remember(state.member?.id) { mutableStateOf<String?>(null) }
                             LaunchedEffect(state.member?.id) {
                                 if (state.member == null) return@LaunchedEffect
@@ -100,9 +106,9 @@ internal fun OnvoApp(
                                     pendingGiftOrder = res.value.firstOrNull { !it.seen }?.order
                                 }
                             }
-                            LaunchedEffect(pendingGiftOrder, playStage, place.sheets.isEmpty()) {
+                            LaunchedEffect(pendingGiftOrder, playStage, !hasSheets) {
                                 val order = pendingGiftOrder ?: return@LaunchedEffect
-                                if (playStage == PlayStage.FullScreen || place.sheets.isNotEmpty()) return@LaunchedEffect
+                                if (playStage == PlayStage.FullScreen || hasSheets) return@LaunchedEffect
                                 delay(600)
                                 if (pendingGiftOrder == order) {
                                     pendingGiftOrder = null
@@ -112,7 +118,7 @@ internal fun OnvoApp(
                             AppShell(
                                 router = router,
                                 screens = screens,
-                                status = ShellStatus(state.member?.author, counts, playStage, song.current != null, isOnline),
+                                status = ShellStatus(state.member?.author, counts, playStage, hasMusic, isOnline),
                             )
                             ServerNotices(notice, session::dismissNotice)
                             GameSwitchDialog(play, games)

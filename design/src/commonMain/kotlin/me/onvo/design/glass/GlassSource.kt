@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -24,8 +23,7 @@ import androidx.compose.ui.platform.InspectorInfo
  * Marks the content that the glass of this [GlassScene] shows blurred. Give the marked content its own
  * background, otherwise the glass takes the color of the page for empty places.
  */
-fun Modifier.glassSource(): Modifier = // A layer of its own, so that glass can draw again without drawing the content again.
-    graphicsLayer().then(GlassSourceElement)
+fun Modifier.glassSource(): Modifier = this then GlassSourceElement
 
 private data object GlassSourceElement : ModifierNodeElement<GlassSourceNode>() {
     override fun create() = GlassSourceNode()

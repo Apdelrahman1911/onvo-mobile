@@ -1,5 +1,6 @@
 package me.onvo.core.text
 
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 
 /**
@@ -76,14 +77,15 @@ class StringTable(
     words: Map<String, Map<String, String>>,
     private val loader: ((String) -> Map<String, String>)? = null,
 ) {
-    private val cache: MutableMap<String, Map<String, String>> = words.toMutableMap()
+    @Volatile
+    private var cache: Map<String, Map<String, String>> = words
 
     private fun dict(language: String): Map<String, String> {
         cache[language]?.let { return it }
         val norm = AppLocale.normalize(language)
         cache[norm]?.let { return it }
         val loaded = loader?.invoke(norm).orEmpty()
-        cache[norm] = loaded
+        cache = cache + (norm to loaded)
         return loaded
     }
 

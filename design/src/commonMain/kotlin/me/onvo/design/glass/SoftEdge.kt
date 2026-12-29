@@ -44,12 +44,14 @@ enum class ScreenEdge { Top, Bottom }
  * @param strength how much of the content the page color covers right at the edge.
  * @param amount 0 while nothing is under the bar, then 1.
  */
+private val FullAmount: () -> Float = { 1f }
+
 @Composable
 fun Modifier.softEdge(
     edge: ScreenEdge,
     color: Color = OnvoTheme.colors.canvas,
     strength: Float = 0.94f,
-    amount: () -> Float = { 1f },
+    amount: () -> Float = FullAmount,
 ): Modifier = this then SoftEdgeElement(edge, color, strength, LocalGlassQuality.current ?: systemGlassQuality(), amount)
 
 private data class SoftEdgeElement(
@@ -93,14 +95,21 @@ private class SoftEdgeNode(
         quality: GlassQuality,
         amount: () -> Float,
     ) {
+        val visualsChanged =
+            this.edge != edge ||
+                this.color != color ||
+                this.strength != strength ||
+                this.quality != quality
         this.edge = edge
         this.color = color
         this.strength = strength
         this.quality = quality
         this.amount = amount
-        brushes = null
-        if (isAttached) follow()
-        invalidateDraw()
+        if (visualsChanged) {
+            brushes = null
+            if (isAttached) follow()
+            invalidateDraw()
+        }
     }
 
     override fun onAttach() {

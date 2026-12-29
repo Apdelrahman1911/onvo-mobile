@@ -63,7 +63,10 @@ internal fun Pages(
     val home = stacks[AppTab.Home.ordinal]
     val entries = if (place.tab == AppTab.Home) home else home + stacks[place.tab.ordinal]
 
-    val splitTabs = AppTab.entries.filterTo(mutableSetOf(), place::splits)
+    val splitTabs =
+        remember(place.isWide, place.account, place.emptyLists, place.buildSection, place.stacks) {
+            AppTab.entries.filterTo(mutableSetOf(), place::splits)
+        }
     val split = remember(splitTabs) { SplitStrategy(splitTabs::contains) }
 
     val reduceMotion = LocalReduceMotion.current

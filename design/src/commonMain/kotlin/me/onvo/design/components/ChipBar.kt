@@ -22,12 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
@@ -92,10 +91,11 @@ fun ChipRow(
     scroll: ScrollState = rememberScrollState(),
     content: @Composable RowScope.() -> Unit,
 ) {
+    val canvas = OnvoTheme.colors.canvas
     Row(
         modifier
             .fillMaxWidth()
-            .fadedSides(margin)
+            .fadedSides(margin, canvas)
             .horizontalScroll(scroll)
             .padding(horizontal = margin)
             .selectableGroup(),
@@ -105,22 +105,24 @@ fun ChipRow(
     )
 }
 
-/** Fades what scrolls past the sides. As wide as the margin, so nothing looks faded at rest. */
-fun Modifier.fadedSides(margin: Dp): Modifier = if (margin.value <= 0f) {
+/**
+ * Fades what scrolls past the sides using cached edge gradients in [canvasColor] instead of an
+ * offscreen GPU RenderTarget. As wide as the margin, so nothing looks faded at rest.
+ */
+fun Modifier.fadedSides(
+    margin: Dp,
+    canvasColor: Color = Color.Transparent,
+): Modifier = if (margin.value <= 0f || canvasColor == Color.Transparent) {
     this
 } else {
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val edge = (margin.toPx() / size.width.coerceAtLeast(1f)).coerceAtMost(0.5f)
-        val fade =
-            Brush.horizontalGradient(
-                0f to Color.Transparent,
-                edge to Color.Black,
-                1 - edge to Color.Black,
-                1f to Color.Transparent,
-            )
+    drawWithCache {
+        val w = margin.toPx().coerceAtMost(size.width * 0.5f)
+        val leftFade = Brush.horizontalGradient(listOf(canvasColor, Color.Transparent), startX = 0f, endX = w)
+        val rightFade = Brush.horizontalGradient(listOf(Color.Transparent, canvasColor), startX = size.width - w, endX = size.width)
         onDrawWithContent {
             drawContent()
-            drawRect(fade, blendMode = BlendMode.DstIn)
+            drawRect(leftFade, topLeft = Offset.Zero, size = Size(w, size.height))
+            drawRect(rightFade, topLeft = Offset(size.width - w, 0f), size = Size(w, size.height))
         }
     }
 }

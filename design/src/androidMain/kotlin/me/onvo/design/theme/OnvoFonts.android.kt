@@ -61,6 +61,14 @@ private class BundledFont(
     override fun hashCode() = file.hashCode()
 }
 
+/** Pre-warms bundled Gellix & Arabic typefaces off the main thread during app startup. */
+fun preloadOnvoFonts(context: Context) {
+    val appContext = context.applicationContext ?: context
+    gellix.forEach { (weight, file) ->
+        runCatching { Loader.loadBlocking(appContext, BundledFont(weight, file)) }
+    }
+}
+
 private object Loader : AndroidFont.TypefaceLoader {
     private val loaded = HashMap<String, Typeface?>()
 

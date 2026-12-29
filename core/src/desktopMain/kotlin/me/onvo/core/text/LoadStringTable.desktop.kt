@@ -39,7 +39,6 @@ internal actual fun loadStringTable(areas: List<String>): StringTable {
     val preloaded =
         mapOf(
             AppLocale.ENGLISH to loadLocale(AppLocale.ENGLISH),
-            AppLocale.ARABIC to loadLocale(AppLocale.ARABIC),
         )
     return StringTable(preloaded, loader = ::loadLocale)
 }

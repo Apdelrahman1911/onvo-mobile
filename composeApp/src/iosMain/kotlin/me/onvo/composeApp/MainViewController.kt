@@ -6,6 +6,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlin.native.setUnhandledExceptionHook
 import kotlin.native.terminateWithUnhandledException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import me.onvo.composeApp.arrivals.Arrival
 import me.onvo.composeApp.arrivals.Asked
 import me.onvo.composeApp.arrivals.arrivalOf
@@ -15,8 +20,11 @@ import me.onvo.composeApp.shell.ShellViewModel
 import me.onvo.composeApp.shell.startBackground
 import me.onvo.data.games.PlayActivityHttp
 import me.onvo.design.media.OnvoImages
+import me.onvo.design.media.trimMemoryIos
+import me.onvo.design.media.warmUpIos
 import me.onvo.domain.play.PlayActivityApi
 import me.onvo.navigation.PublicAddress
+import me.onvo.platform.storage.IosKeychainWarmup
 import me.onvo.platform.system.PlatformDeepLinkBus
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -25,7 +33,10 @@ import org.koin.dsl.module
 import platform.Foundation.NSBundle
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLog
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.preferredLanguages
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 
 /** Entry point consumed by iosApp/iOSApp.swift. */
 fun MainViewController() = ComposeUIViewController(
@@ -62,6 +73,11 @@ fun initializeKoin() {
         NSLog("[ONVO] Unhandled Kotlin exception:\n%@", trace)
         terminateWithUnhandledException(throwable)
     }
+    // Pre-warm hot Keychain entries and Coil disk cache off the main thread so cold start
+    // overlaps Keychain/disk I/O with Koin DI assembly and first frame rendering.
+    val warmupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    warmupScope.launch { IosKeychainWarmup.warmUp() }
+
     val koinApp =
         startKoin {
             modules(appModules())
@@ -70,11 +86,36 @@ fun initializeKoin() {
             }
         }
     OnvoImages.install()
+    warmupScope.launch { OnvoImages.warmUpIos() }
+    installIosMemoryObservers()
     koinApp.koin.startBackground {
         (NSLocale.preferredLanguages.firstOrNull() as? String)
             ?.substringBefore('-')
             ?.substringBefore('_')
             ?.lowercase()
             ?: "en"
+    }
+}
+
+private var memoryObserversInstalled = false
+
+/** Mirrors native Swift `ImageCache.swift`: drop decoded bitmaps on memory warning or background. */
+private fun installIosMemoryObservers() {
+    if (memoryObserversInstalled) return
+    memoryObserversInstalled = true
+    val center = NSNotificationCenter.defaultCenter
+    center.addObserverForName(
+        name = UIApplicationDidReceiveMemoryWarningNotification,
+        `object` = null,
+        queue = null,
+    ) { _ ->
+        OnvoImages.trimMemoryIos()
+    }
+    center.addObserverForName(
+        name = UIApplicationDidEnterBackgroundNotification,
+        `object` = null,
+        queue = null,
+    ) { _ ->
+        OnvoImages.trimMemoryIos()
     }
 }

@@ -10,6 +10,32 @@ enum class ProfileSkin(
 ) {
     Classic("classic"),
     Gamer("gamer"),
+    ;
+
+    companion object {
+        fun of(wire: String?): ProfileSkin? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/**
+ * One way the public page can look: a preview picture of this account's public page rendered by
+ * the server (`GET /v3/settings` → `profile_looks`). Unknown skins are skipped gracefully.
+ */
+data class ProfileLook(
+    val skin: ProfileSkin,
+    val nameEn: String,
+    val nameAr: String,
+    val aboutEn: String,
+    val aboutAr: String,
+    val imageUrl: String,
+    val imageWidth: Double = 0.0,
+    val imageHeight: Double = 0.0,
+) {
+    val ratio: Float get() = if (imageWidth > 0.0 && imageHeight > 0.0) (imageWidth / imageHeight).toFloat() else 0.8f
+
+    fun name(language: String): String = if (language.startsWith("ar", ignoreCase = true) && nameAr.isNotBlank()) nameAr else nameEn
+
+    fun about(language: String): String = if (language.startsWith("ar", ignoreCase = true) && aboutAr.isNotBlank()) aboutAr else aboutEn
 }
 
 /** What stands at the top of a profile. */

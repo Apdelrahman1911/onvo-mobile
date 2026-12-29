@@ -48,6 +48,7 @@ kotlin {
                 "PhotosUI",
                 "AVFoundation",
                 "AVKit",
+                "ImageIO",
                 "UserNotifications",
                 "WebKit",
             ).forEach { framework ->

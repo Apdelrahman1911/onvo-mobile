@@ -3,6 +3,7 @@ package me.onvo.domain.account
 import kotlin.time.Instant
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import me.onvo.domain.people.ProfileLook
 
 /** The own account as the settings show it. */
 data class AccountDetails(
@@ -41,6 +42,8 @@ data class AccountDetails(
     val showRoom: Boolean = false,
     val createdAt: Instant? = null,
     val links: ImmutableList<AccountLink> = persistentListOf(),
+    /** Server-rendered previews of public page looks (`GET /v3/settings` → `profile_looks`). */
+    val looks: ImmutableList<ProfileLook> = persistentListOf(),
 )
 
 /** A link of the own profile. [type] is the short name of the service, such as "ig". */

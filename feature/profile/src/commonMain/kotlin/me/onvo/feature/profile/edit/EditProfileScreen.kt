@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
 import me.onvo.core.error.AppError
 import me.onvo.core.error.isOffline
 import me.onvo.design.components.EmptyArt
@@ -111,7 +112,12 @@ private fun Form(
                 EditorDisplay(draft, onIntent, doors.onCountry, doors.onProfileLanguage)
                 if (state.isCreator) EditorBadge(draft, state.account?.avatarUrl, onIntent)
                 EditorInterests(draft, onIntent)
-                EditorSkins(draft.skin, canPreview = !state.hasChanges, doors.onPreview) { onIntent(Intent.Skin(it)) }
+                EditorSkins(
+                    skin = draft.skin,
+                    canPreview = !state.hasChanges,
+                    onPreview = doors.onPreview,
+                    looks = state.account?.looks ?: persistentListOf(),
+                ) { onIntent(Intent.Skin(it)) }
             }
         }
     }

@@ -65,3 +65,11 @@ fi
 
 cp .apple-linux/receipt.json "$out/xtool-receipt.json"
 python3 -I "$script_dir/verify-ios-bundle.py" "$kind" "$bundle" | tee "$out/bundle-verification.json"
+
+# Emit reproducible iOS bundle size telemetry for performance benchmarking.
+app_total_bytes=$(du -sb "$bundle" | awk '{print $1}')
+macho_bytes=$(stat -c %s "$bundle/ONVO" 2>/dev/null || echo 0)
+res_bytes=$(du -sb "$bundle/compose-resources" 2>/dev/null | awk '{print $1}' || echo 0)
+echo "ios_benchmark_bundle_bytes=$app_total_bytes"
+echo "ios_benchmark_macho_bytes=$macho_bytes"
+echo "ios_benchmark_compose_resources_bytes=$res_bytes"

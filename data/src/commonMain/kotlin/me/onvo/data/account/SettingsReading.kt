@@ -20,6 +20,8 @@ import me.onvo.domain.account.LinkCardStyle
 import me.onvo.domain.account.PreferenceKey
 import me.onvo.domain.account.PreferenceSwitches
 import me.onvo.domain.account.SignInProvider
+import me.onvo.domain.people.ProfileLook
+import me.onvo.domain.people.ProfileSkin
 
 /** `GET settings`. */
 internal data class SettingsSnapshot(
@@ -36,8 +38,27 @@ internal fun JsonRow.settings(): SettingsSnapshot {
             user.accountDetails().copy(
                 plusActive = flag("plus_active", or = false),
                 links = list("links") { it.link() }.toImmutableList(),
+                looks = list("profile_looks") { it.profileLook() }.toImmutableList(),
             ),
         preferences = row("preferences")?.preferences() ?: AccountPreferences(),
+    )
+}
+
+private fun JsonRow.profileLook(): ProfileLook? {
+    val skin = ProfileSkin.of(text("skin")) ?: return null
+    val name = row("name") ?: return null
+    val about = row("about") ?: return null
+    val image = row("image") ?: return null
+    val imageUrl = image.text("url") ?: return null
+    return ProfileLook(
+        skin = skin,
+        nameEn = name.text("en").orEmpty(),
+        nameAr = name.text("ar").orEmpty(),
+        aboutEn = about.text("en").orEmpty(),
+        aboutAr = about.text("ar").orEmpty(),
+        imageUrl = imageUrl,
+        imageWidth = image.double("width") ?: 0.0,
+        imageHeight = image.double("height") ?: 0.0,
     )
 }
 

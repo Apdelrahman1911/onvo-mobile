@@ -1,10 +1,14 @@
 import ComposeApp
+#if canImport(Intents)
+import Intents
+#endif
 import SwiftUI
 
 @main
 struct iOSApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
+    @State private var lastStoreReconcileAt: Date = .distantPast
 
     init() {
         // 1. Migrate legacy v3.1.1 Keychain (`me.onvo.app.tokens`) & UserDefaults (`onvo_theme`,
@@ -30,11 +34,24 @@ struct iOSApp: App {
                         PlatformDeepLinkBus.shared.onIncomingUrl(url: url.absoluteString)
                     }
                 }
-                .onChange(of: scenePhase) { _, phase in
+                .onContinueUserActivity("INSendMessageIntent") { activity in
+                    #if canImport(Intents)
+                    if let intent = activity.interaction?.intent as? INSendMessageIntent,
+                       let handle = intent.recipients?.first?.personHandle?.value,
+                       !handle.isEmpty {
+                        PlatformDeepLinkBus.shared.onIncomingUrl(url: "https://onvo.me/\(handle)")
+                    }
+                    #endif
+                }
+                .onChange(of: scenePhase) { oldPhase, newPhase in
                     let isDemo = ProcessInfo.processInfo.arguments.contains("--demo") ||
                         ProcessInfo.processInfo.environment["ONVO_DEMO"] == "1"
-                    if phase == .active && !isDemo {
-                        StoreKitBridge.shared.reconcileInBackground()
+                    if newPhase == .active && oldPhase != .active && !isDemo {
+                        let now = Date()
+                        if now.timeIntervalSince(lastStoreReconcileAt) >= 30 {
+                            lastStoreReconcileAt = now
+                            StoreKitBridge.shared.reconcileInBackground()
+                        }
                     }
                 }
         }

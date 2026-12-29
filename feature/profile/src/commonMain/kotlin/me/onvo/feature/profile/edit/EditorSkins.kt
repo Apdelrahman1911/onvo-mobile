@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -25,6 +28,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import me.onvo.design.components.Hint
 import me.onvo.design.components.SectionHeader
 import me.onvo.design.components.cardSurface
@@ -36,11 +41,15 @@ import me.onvo.design.controls.pressable
 import me.onvo.design.haptics.rememberHaptics
 import me.onvo.design.icons.Icon
 import me.onvo.design.icons.OnvoIcon
+import me.onvo.design.media.ImageAbsence
+import me.onvo.design.media.RemoteImage
 import me.onvo.design.text.Label
 import me.onvo.design.text.tr
+import me.onvo.design.theme.LocalLanguage
 import me.onvo.design.theme.OnvoShape
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.people.ProfileLook
 import me.onvo.domain.people.ProfileSkin
 
 /** How the page on the web looks. It changes nothing inside the app. */
@@ -49,8 +58,10 @@ internal fun EditorSkins(
     skin: ProfileSkin,
     canPreview: Boolean,
     onPreview: () -> Unit,
+    looks: ImmutableList<ProfileLook> = persistentListOf(),
     onChoose: (ProfileSkin) -> Unit,
 ) {
+    val language = LocalLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
         SectionHeader(
             tr("editProfile.skin.title"),
@@ -65,16 +76,100 @@ internal fun EditorSkins(
                 )
             },
         )
-        if (isLargeText()) {
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
-                for (choice in ProfileSkin.entries) SkinCard(choice, choice == skin, Modifier.fillMaxWidth()) { onChoose(choice) }
+        if (looks.isNotEmpty()) {
+            if (isLargeText()) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.lg)) {
+                    for (look in looks) LookCard(look, look.skin == skin, language, Modifier.fillMaxWidth()) { onChoose(look.skin) }
+                }
+            } else {
+                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                    for (look in looks) LookCard(look, look.skin == skin, language, Modifier.weight(1f)) { onChoose(look.skin) }
+                }
             }
+            val selectedLook = looks.firstOrNull { it.skin == skin }
+            Hint(selectedLook?.about(language)?.takeIf { it.isNotBlank() } ?: tr("editProfile.skin.${skin.wire}Text"))
         } else {
-            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
-                for (choice in ProfileSkin.entries) SkinCard(choice, choice == skin, Modifier.weight(1f)) { onChoose(choice) }
+            if (isLargeText()) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                    for (choice in ProfileSkin.entries) SkinCard(choice, choice == skin, Modifier.fillMaxWidth()) { onChoose(choice) }
+                }
+            } else {
+                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                    for (choice in ProfileSkin.entries) SkinCard(choice, choice == skin, Modifier.weight(1f)) { onChoose(choice) }
+                }
+            }
+            Hint(tr("editProfile.skin.${skin.wire}Text"))
+        }
+    }
+}
+
+/** Server-rendered preview card matching upstream `EditorSections.swift` (`ProfileLook`). */
+@Composable
+private fun LookCard(
+    look: ProfileLook,
+    isOn: Boolean,
+    language: String,
+    modifier: Modifier,
+    onChoose: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val colors = OnvoTheme.colors
+    val outerShape = RoundedCornerShape(28.dp)
+    val ringColor = if (isOn) colors.ring else Color.Transparent
+    val title = look.name(language).ifBlank { tr("editProfile.skin.${look.skin.wire}") }
+    Column(
+        modifier
+            .pressable(
+                onClick = {
+                    haptics.select()
+                    onChoose()
+                },
+                role = Role.RadioButton,
+                shape = outerShape,
+            ).semantics { selected = isOn },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .border(2.5.dp, ringColor, outerShape)
+                .padding(4.dp)
+                .aspectRatio(look.ratio.coerceIn(0.5f, 1.5f))
+                .clip(OnvoShape.xxl)
+                .border(0.5.dp, colors.hairline, OnvoShape.xxl),
+        ) {
+            RemoteImage(
+                url = look.imageUrl,
+                label = null,
+                modifier = Modifier.fillMaxSize(),
+            ) { absence ->
+                Box(Modifier.fillMaxSize().background(colors.fill), contentAlignment = Alignment.Center) {
+                    if (absence != ImageAbsence.Loading) {
+                        Icon(OnvoIcon.Person, null, size = 28.dp, tint = colors.textTertiary)
+                    }
+                }
             }
         }
-        Hint(tr("editProfile.skin.${skin.wire}Text"))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (isOn) {
+                Icon(
+                    OnvoIcon.CheckCircle,
+                    null,
+                    isSolid = true,
+                    size = 18.dp,
+                    tint = colors.ring,
+                )
+            }
+            Label(
+                text = title,
+                style = OnvoTheme.type.label,
+                color = if (isOn) colors.text else colors.textSecondary,
+            )
+        }
     }
 }
 

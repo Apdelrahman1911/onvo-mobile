@@ -1,6 +1,7 @@
 package me.onvo.design.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import me.onvo.core.text.AppLocale
@@ -15,14 +16,19 @@ import org.jetbrains.compose.resources.Font
 
 @Composable
 internal actual fun rememberOnvoFamily(language: String): FontFamily = when {
-    AppLocale.usesArabicFont(language) -> FontFamily(Font(Res.font.arabic))
+    AppLocale.usesArabicFont(language) -> {
+        val arabic = Font(Res.font.arabic)
+        remember(arabic) { FontFamily(arabic) }
+    }
     !AppLocale.hasOnvoLetters(language) -> FontFamily.Default
-    else ->
-        FontFamily(
-            Font(Res.font.gellix_regular, FontWeight.Normal),
-            Font(Res.font.gellix_medium, FontWeight.Medium),
-            Font(Res.font.gellix_semibold, FontWeight.SemiBold),
-            Font(Res.font.gellix_bold, FontWeight.Bold),
-            Font(Res.font.gellix_extrabold, FontWeight.ExtraBold),
-        )
+    else -> {
+        val regular = Font(Res.font.gellix_regular, FontWeight.Normal)
+        val medium = Font(Res.font.gellix_medium, FontWeight.Medium)
+        val semibold = Font(Res.font.gellix_semibold, FontWeight.SemiBold)
+        val bold = Font(Res.font.gellix_bold, FontWeight.Bold)
+        val extrabold = Font(Res.font.gellix_extrabold, FontWeight.ExtraBold)
+        remember(regular, medium, semibold, bold, extrabold) {
+            FontFamily(regular, medium, semibold, bold, extrabold)
+        }
+    }
 }

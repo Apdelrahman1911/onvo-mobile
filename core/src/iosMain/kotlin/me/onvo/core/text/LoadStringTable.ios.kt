@@ -26,7 +26,7 @@ internal actual fun loadStringTable(areas: List<String>): StringTable {
 
     fun read(name: String): String? {
         if (discoveredPrefix != null) {
-            NSString.stringWithContentsOfFile("$discoveredPrefix/$name", NSUTF8StringEncoding, null)?.let { return it }
+            return NSString.stringWithContentsOfFile("$discoveredPrefix/$name", NSUTF8StringEncoding, null)
         }
         for (prefix in staticPrefixes) {
             NSString.stringWithContentsOfFile("$prefix/$name", NSUTF8StringEncoding, null)?.let { return it }
@@ -61,11 +61,8 @@ internal actual fun loadStringTable(areas: List<String>): StringTable {
         return merged
     }
 
-    val preloaded =
-        mapOf(
-            AppLocale.ENGLISH to loadLocale(AppLocale.ENGLISH),
-            AppLocale.ARABIC to loadLocale(AppLocale.ARABIC),
-        )
+    // Preload English fallback only at startup (matching Swift `L.swift`); other locales load lazily on demand.
+    val preloaded = mapOf(AppLocale.ENGLISH to loadLocale(AppLocale.ENGLISH))
     return StringTable(preloaded, loader = ::loadLocale)
 }
 

@@ -65,7 +65,8 @@ internal fun BuildSessionsRoot(
     board: ProjectBoard = koinInject(),
 ) {
     val state by desk.state.collectAsStateWithLifecycle()
-    val projects by board.projects.collectAsStateWithLifecycle()
+    val boardState by board.state.collectAsStateWithLifecycle()
+    val projects = boardState.projects
     val navigator = LocalNavigator.current
     val toasts = LocalToasts.current
     val scope = rememberCoroutineScope()
@@ -221,7 +222,7 @@ internal fun BuildSessionsRoot(
     }
 
     renaming?.let { target ->
-        OnvoDialog(onDismiss = { renaming = null }, title = tr("build.chat.rename")) {
+        OnvoDialog(onDismiss = { renaming = null }, label = tr("build.chat.rename")) {
             Text(tr("build.chat.rename"), style = OnvoTheme.type.title2, color = OnvoTheme.colors.text)
             OnvoTextField(
                 label = tr("build.chat.name"),

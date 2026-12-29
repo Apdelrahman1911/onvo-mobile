@@ -25,7 +25,7 @@ internal fun GeographySections(detail: CreatorEngagement) {
                 InsightNote("insights.geoEmpty")
             } else {
                 val peak = countries.first().players
-                InsightList(rows = countries, keyOf = { it.country }) { row ->
+                InsightList<CreatorEngagement.Country>(rows = countries, keyOf = { it.country }) { row ->
                     val countryInfo = OnvoCountry.byCode[row.country.uppercase()]
                     InsightExpandableRow(
                         key = row.country,
@@ -35,7 +35,7 @@ internal fun GeographySections(detail: CreatorEngagement) {
                                 horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
                             ) {
                                 if (countryInfo != null) {
-                                    CountryFlag(countryInfo.id, size = 23.dp)
+                                    CountryFlag(countryInfo.id)
                                 }
                                 InsightBar(
                                     label = countryInfo?.name(language) ?: row.country,
@@ -150,7 +150,7 @@ internal fun TopGamesSection(
 ) {
     val sorted = games.sortedByDescending { it.starts }
     InsightSection(tr("insights.topGames")) {
-        InsightList(rows = sorted, keyOf = { it.game }) { game ->
+        InsightList<CreatorReport.GameRank>(rows = sorted, keyOf = { it.game }) { game ->
             InsightExpandableRow(
                 key = game.game,
                 header = {

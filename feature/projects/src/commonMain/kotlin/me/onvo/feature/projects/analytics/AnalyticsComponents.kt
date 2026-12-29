@@ -164,7 +164,7 @@ internal fun <T> InsightExpandableRow(
             Box(Modifier.weight(1f)) { header() }
             Icon(
                 icon = if (expanded) OnvoIcon.ChevronUp else OnvoIcon.ChevronDown,
-                contentDescription = null,
+                label = null,
                 size = 16.dp,
                 tint = OnvoTheme.colors.textSecondary,
             )

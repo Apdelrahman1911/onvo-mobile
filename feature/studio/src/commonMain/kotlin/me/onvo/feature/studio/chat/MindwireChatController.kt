@@ -559,8 +559,9 @@ class MindwireChatController(
 
                 MindwireEvent.Type.Result -> {
                     val finalParts = finishStreamingThinking(current.liveParts)
-                    if (finalParts.isEmpty() && !event.text.isNullOrBlank()) {
-                        finalParts += MindwirePart.Text("result-$lastSequence", event.text)
+                    val resultText = event.text
+                    if (finalParts.isEmpty() && !resultText.isNullOrBlank()) {
+                        finalParts += MindwirePart.Text("result-$lastSequence", resultText)
                     }
                     val committed =
                         if (finalParts.isNotEmpty()) {

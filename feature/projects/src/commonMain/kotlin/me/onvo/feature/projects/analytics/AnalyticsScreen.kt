@@ -153,7 +153,7 @@ internal fun AnalyticsRoot(
     var detailError by remember { mutableStateOf<AppError?>(null) }
 
     val sharedGames = remember(boardState.projects) { boardState.projects.filter { it.live != null || it.link != null } }
-    val projectTitles = remember(boardState.projects) { boardState.projects.associate { it.id to StudioText.title(it) } }
+    val projectTitles = remember(boardState.projects) { boardState.projects.associate { it.id to it.title.ifBlank { it.id } } }
     val selectedProject = remember(boardState.projects, selectedGameId) { boardState.projects.firstOrNull { it.id == selectedGameId } }
 
     suspend fun loadSummary() {
@@ -290,11 +290,12 @@ internal fun AnalyticsRoot(
                                         },
                                     )
                                     val d = detail
+                                    val timing = loaded.timing
                                     if (d != null) {
                                         SessionsDetailSections(d)
-                                    } else if (detailLoaded && loaded.timing != null && loaded.timing.measuredStarts > 0) {
+                                    } else if (detailLoaded && timing != null && timing.measuredStarts > 0) {
                                         val avgSeconds =
-                                            (loaded.timing.measuredSeconds.toDouble() / loaded.timing.measuredStarts.toDouble()).roundToInt()
+                                            (timing.measuredSeconds.toDouble() / timing.measuredStarts.toDouble()).roundToInt()
                                         InsightFactsSection(
                                             titleKey = "insights.sessionQuality",
                                             rows = listOf("insights.recordedAverage" to InsightText.duration(avgSeconds)),

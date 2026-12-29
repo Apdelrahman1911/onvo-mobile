@@ -58,7 +58,7 @@ internal fun BuildSessionRow(
             BuildSession.State.Failed -> colors.danger
             BuildSession.State.Working, BuildSession.State.Idle -> colors.textSecondary
         }
-    val timeLabel = session.updatedAt?.let { RelativeTime.short(it, Clock.System.now(), language) }.orEmpty()
+    val timeLabel = RelativeTime.short(session.updatedAtRaw, Clock.System.now(), language)
 
     Row(
         modifier =
@@ -112,7 +112,7 @@ private fun SessionPicture(
     session: BuildSession,
     project: Project?,
 ) {
-    val coverUrl = project?.images?.firstOrNull() ?: session.image
+    val coverUrl = project?.cover ?: session.image
     if (coverUrl != null || project != null) {
         Box(Modifier.size(48.dp)) {
             CoverImage(

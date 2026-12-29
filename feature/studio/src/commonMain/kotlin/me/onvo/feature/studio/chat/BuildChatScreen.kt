@@ -129,7 +129,8 @@ internal fun BuildChatRoot(
     media: MediaFiles = koinInject(),
 ) {
     val deskState by desk.state.collectAsStateWithLifecycle()
-    val projects by board.projects.collectAsStateWithLifecycle()
+    val boardState by board.state.collectAsStateWithLifecycle()
+    val projects = boardState.projects
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
 
@@ -469,7 +470,7 @@ private fun BuildChatPage(
     }
 
     if (isRenaming) {
-        OnvoDialog(onDismiss = { isRenaming = false }, title = tr("build.chat.rename")) {
+        OnvoDialog(onDismiss = { isRenaming = false }, label = tr("build.chat.rename")) {
             Text(tr("build.chat.rename"), style = OnvoTheme.type.title2, color = OnvoTheme.colors.text)
             OnvoTextField(
                 label = tr("build.chat.name"),
@@ -710,10 +711,11 @@ private fun AssistantPartsColumn(
 private fun ThinkingBlock(part: MindwirePart.Thinking) {
     var expanded by remember(part.id) { mutableStateOf(false) }
     val colors = OnvoTheme.colors
+    val dur = part.durationSeconds
     val label =
         when {
             part.isStreaming -> tr("build.chat.thinking")
-            part.durationSeconds != null && part.durationSeconds > 0 -> tr("build.chat.thoughtFor", "n" to part.durationSeconds)
+            dur != null && dur > 0 -> tr("build.chat.thoughtFor", "n" to dur)
             else -> tr("build.chat.thought")
         }
     Column(

@@ -113,7 +113,7 @@ internal fun VersionsSections(
         EmptyBreakdownSection("insights.gameVersions", "insights.noVersions")
     } else {
         InsightSection(tr("insights.gameVersions")) {
-            InsightList(rows = versions, keyOf = { "${it.game}/${it.version}" }) { build ->
+            InsightList<CreatorReport.Version>(rows = versions, keyOf = { "${it.game}/${it.version}" }) { build ->
                 InsightExpandableRow(
                     key = "${build.game}/${build.version}",
                     header = {
@@ -137,7 +137,7 @@ internal fun VersionsSections(
 
     if (releases.isNotEmpty()) {
         InsightSection(tr("insights.releaseAudience")) {
-            InsightList(rows = releases, keyOf = { it.version }) { row ->
+            InsightList<CreatorEngagement.Release>(rows = releases, keyOf = { it.version }) { row ->
                 InsightExpandableRow(
                     key = row.version,
                     header = {

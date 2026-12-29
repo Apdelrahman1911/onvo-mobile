@@ -59,31 +59,30 @@ class ParityWave2ProtocolTest {
                             """
                             {
                               "data": {
+                                "sessions": 140,
                                 "countries": [
-                                  { "code": "US", "players": 85 },
-                                  { "code": "EG", "players": 12 }
+                                  { "country": "US", "players": 85, "starts": 120, "returning": 30, "seconds": 4000, "withTime": 90 },
+                                  { "country": "EG", "players": 12, "starts": 20 }
                                 ],
                                 "regions": [
-                                  { "code": "021", "players": 90 },
-                                  { "code": "999", "players": 50 },
-                                  { "code": "145", "players": 10 }
+                                  { "area": "019", "players": 90 },
+                                  { "area": "999", "players": 50 },
+                                  { "area": "142", "players": 10 }
                                 ],
                                 "devices": [
-                                  { "kind": "phone", "starts": 120, "players": 70, "seconds": 3600 }
+                                  { "family": "os", "name": "iOS", "starts": 120 }
                                 ],
                                 "rooms": {
-                                  "created": 18, "joined": 54, "players": 42, "public": 10, "private": 8,
-                                  "voice_enabled": 6, "voice_starts": 22, "peak_seats": 4, "average_size": 2.5
+                                  "created": 18, "joins": 54, "spectators": 8, "playerSeconds": 7200
                                 },
-                                "storage": { "saves": 310, "players": 65, "bytes": 420000 },
-                                "invite": { "opens": 40, "starts": 25, "players": 20 },
+                                "storage": { "read": 310, "wrote": 90, "both": 65 },
+                                "invites": [{ "channel": "direct", "sent": 40, "interested": 25, "joined": 20 }],
                                 "performance": {
-                                  "samples": 50, "crashes": 1, "errors": 2,
-                                  "load_p50_ms": 420, "load_p90_ms": 980, "fps_p50": 60, "fps_p10": 52
+                                  "samples": 50, "downloadMs": 420, "verifyMs": 80, "mountMs": 140, "archiveBytes": 420000
                                 },
-                                "milestones": [{ "kind": "first_100", "at": "2026-12-20T12:00:00Z" }],
-                                "releases": [{ "version": 2, "at": "2026-12-18T00:00:00Z", "starts": 220, "players": 110, "seconds": 4800 }],
-                                "hours": [{ "hour": 19, "starts": 35, "players": 22 }]
+                                "milestones": [{ "slot": 1, "started": 100, "completed": 64 }],
+                                "releases": [{ "version": 2, "guests": 20, "free": 60, "plus": 25, "creators": 5 }],
+                                "hourly": [{ "at": 1767000000, "players": 22, "attempts": 35, "errors": 0 }]
                               }
                             }
                             """.trimIndent(),
@@ -97,12 +96,12 @@ class ParityWave2ProtocolTest {
         val ok = repo.engagement(game = "g1", period = CreatorReport.Period.Month)
         val eng = assertNotNull((ok as AppResult.Success).value)
         assertTrue(eng.hasActivity)
-        assertEquals(1, eng.countries.count { it.visible })
-        assertEquals("US", eng.countries.first { it.visible }.code)
-        assertEquals(1, eng.regions.count { it.visible })
-        assertEquals("021", eng.regions.first { it.visible }.code)
-        assertEquals(18, eng.rooms.created)
-        assertEquals(420, eng.performance.loadP50Ms)
+        assertEquals(1, eng.countries.orEmpty().count { it.visible })
+        assertEquals("US", eng.countries.orEmpty().first { it.visible }.country)
+        assertEquals(1, eng.regions.orEmpty().count { it.visible })
+        assertEquals("019", eng.regions.orEmpty().first { it.visible }.area)
+        assertEquals(18, eng.rooms?.created)
+        assertEquals(420, eng.performance?.downloadMs)
         assertEquals(CreatorEngagement.MINIMUM_AUDIENCE, 20)
 
         val fallback = repo.engagement(game = "missing", period = CreatorReport.Period.Week)

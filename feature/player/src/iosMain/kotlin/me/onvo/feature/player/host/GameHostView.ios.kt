@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlin.time.TimeSource
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.usePinned
@@ -165,6 +166,7 @@ internal class IosWebGameHost(
                 startURLSchemeTask.didFinish()
             }
 
+            @ObjCSignatureOverride
             override fun webView(
                 webView: WKWebView,
                 stopURLSchemeTask: WKURLSchemeTaskProtocol,

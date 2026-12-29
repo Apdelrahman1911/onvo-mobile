@@ -98,7 +98,7 @@ interface IosVoiceHost {
 
 /** Singleton Kotlin <-> Swift voice transport bridge exported in `ComposeApp.framework`. */
 object IosVoiceBridge {
-    internal var host: IosVoiceHost? = null
+    var host: IosVoiceHost? = null
         private set
 
     private var listener: IosVoiceEventListener? = null

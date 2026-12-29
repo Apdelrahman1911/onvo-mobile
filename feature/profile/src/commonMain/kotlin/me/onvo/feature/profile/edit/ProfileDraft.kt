@@ -31,6 +31,8 @@ data class ProfileDraft(
     val smallAvatar: Boolean = false,
     /** ISO code of two letters. */
     val country: String? = null,
+    /** Optional public profile language override; null follows the account language. */
+    val profileLanguage: String? = null,
     val showCountry: Boolean = false,
     val showGender: Boolean = true,
     val showRoom: Boolean = false,
@@ -158,6 +160,8 @@ data class ProfileDraft(
         showCountry = changed(from) { showCountry },
         showGender = changed(from) { showGender },
         showRoom = changed(from) { showRoom },
+        profileLanguage = profileLanguage.takeIf { it != from.profileLanguage && it != null },
+        clearProfileLanguage = profileLanguage == null && from.profileLanguage != null,
     )
 
     fun changesLinks(from: ProfileDraft): Boolean = storedLinks.map { it.copy(id = null) } != from.storedLinks.map { it.copy(id = null) }
@@ -194,6 +198,7 @@ data class ProfileDraft(
             header = ProfileHeader.entries.firstOrNull { it.wire == account.header } ?: ProfileHeader.Game,
             smallAvatar = account.smallAvatar,
             country = account.country?.uppercase(),
+            profileLanguage = account.profileLanguage,
             showCountry = account.showCountry,
             showGender = account.showGender,
             showRoom = account.showRoom,

@@ -1,4 +1,4 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package me.onvo.feature.player.host
 
@@ -10,24 +10,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlin.time.TimeSource
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readValue
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import me.onvo.feature.player.session.IosBundleStore
 import me.onvo.play.session.GameSession
 import me.onvo.play.session.PageConnection
 import me.onvo.play.session.PagePort
 import me.onvo.play.session.connect
 import platform.CoreGraphics.CGRectZero
+import platform.Foundation.NSData
+import platform.Foundation.NSError
+import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.Foundation.create
+import platform.Foundation.dataWithContentsOfFile
 import platform.WebKit.WKContentRuleListStore
 import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
+import platform.WebKit.WKURLSchemeHandlerProtocol
+import platform.WebKit.WKURLSchemeTaskProtocol
 import platform.WebKit.WKUserContentController
 import platform.WebKit.WKUserScript
 import platform.WebKit.WKUserScriptInjectionTime
@@ -36,10 +47,11 @@ import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
 import platform.darwin.NSObject
 
-/** Isolated HTML document ready to run inside [IosWebGameHost]. */
+/** Isolated HTML document (and optional disk folder of unpacked archive files) ready to run inside [IosWebGameHost]. */
 internal class IosGameDocument(
     val html: String,
     val title: String,
+    val filesDir: String? = null,
 ) : GameDocument {
     override fun close() = Unit
 }
@@ -47,8 +59,10 @@ internal class IosGameDocument(
 /**
  * Sandboxed iOS `WKWebView` game host matching ONVO 4.0 security rules (`apps/ios/README.md`):
  * - Non-persistent data store (zero ONVO auth tokens or shared cookies).
- * - Blocks all external network loads via `WKContentRuleList` AND `WKNavigationDelegate`;
- *   without the compiled content rule list, no game starts.
+ * - Serves unpacked disk-cached game files through `onvo-game://sandbox/` via `WKURLSchemeHandlerProtocol`
+ *   with exact MIME types and strict `no-store` / `nosniff` headers.
+ * - Blocks all external network loads via `WKContentRuleList` (allowing ONLY `onvo-game://sandbox/*`)
+ *   AND `WKNavigationDelegate`; without the compiled content rule list, no game starts.
  * - Relays ONVO game messages between the isolated page and [GameSession], and tracks
  *   trusted input timestamps for PlayActivity idle cutoffs.
  */
@@ -97,6 +111,66 @@ internal class IosWebGameHost(
             }
         }
 
+    private val schemeHandler =
+        object : NSObject(), WKURLSchemeHandlerProtocol {
+            override fun webView(
+                webView: WKWebView,
+                startURLSchemeTask: WKURLSchemeTaskProtocol,
+            ) {
+                val url = startURLSchemeTask.request.URL
+                val doc = document
+                if (url == null || doc == null || url.host != "sandbox") {
+                    startURLSchemeTask.didFailWithError(NSError.errorWithDomain("me.onvo.play", 404, null))
+                    return
+                }
+                val rel = url.path?.removePrefix("/")?.takeIf(String::isNotEmpty) ?: "index.html"
+                val (data, mime) =
+                    if (rel == "index.html" && doc.filesDir == null) {
+                        bytesToNSData(doc.html.encodeToByteArray()) to "text/html; charset=utf-8"
+                    } else if (doc.filesDir != null) {
+                        val safe = IosBundleStore.sanitizeRelativePath(rel)
+                        if (safe == null) {
+                            startURLSchemeTask.didFailWithError(NSError.errorWithDomain("me.onvo.play", 403, null))
+                            return
+                        }
+                        val diskData = NSData.dataWithContentsOfFile("${doc.filesDir}/$safe")
+                        if (diskData != null) {
+                            diskData to IosBundleStore.mimeTypeOf(safe)
+                        } else if (safe == "index.html") {
+                            bytesToNSData(doc.html.encodeToByteArray()) to "text/html; charset=utf-8"
+                        } else {
+                            startURLSchemeTask.didFailWithError(NSError.errorWithDomain("me.onvo.play", 404, null))
+                            return
+                        }
+                    } else {
+                        startURLSchemeTask.didFailWithError(NSError.errorWithDomain("me.onvo.play", 404, null))
+                        return
+                    }
+                val response =
+                    NSHTTPURLResponse(
+                        uRL = url,
+                        statusCode = 200,
+                        HTTPVersion = "HTTP/1.1",
+                        headerFields =
+                            mapOf(
+                                "Content-Type" to mime,
+                                "Content-Length" to data.length.toString(),
+                                "Cache-Control" to "no-store",
+                                "X-Content-Type-Options" to "nosniff",
+                                "Referrer-Policy" to "no-referrer",
+                            ),
+                    )
+                startURLSchemeTask.didReceiveResponse(response)
+                startURLSchemeTask.didReceiveData(data)
+                startURLSchemeTask.didFinish()
+            }
+
+            override fun webView(
+                webView: WKWebView,
+                stopURLSchemeTask: WKURLSchemeTaskProtocol,
+            ) = Unit
+        }
+
     private val bridgeHandler =
         object : NSObject(), WKScriptMessageHandlerProtocol {
             override fun userContentController(
@@ -132,6 +206,7 @@ internal class IosWebGameHost(
                 WKWebViewConfiguration().apply {
                     websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
                     allowsInlineMediaPlayback = true
+                    setURLSchemeHandler(schemeHandler, forURLScheme = "onvo-game")
                     userContentController.addUserScript(
                         WKUserScript(
                             source = RELAY_AND_ACTIVITY_SCRIPT,
@@ -154,7 +229,7 @@ internal class IosWebGameHost(
                 decisionHandler: (WKNavigationActionPolicy) -> Unit,
             ) {
                 val url = decidePolicyForNavigationAction.request.URL?.absoluteString.orEmpty()
-                val allowed = url == "about:blank" || url.startsWith("data:") || url.startsWith("onvo-game:")
+                val allowed = url == "about:blank" || url.startsWith("data:") || url.startsWith("onvo-game://sandbox/")
                 decisionHandler(
                     if (allowed) {
                         WKNavigationActionPolicy.WKNavigationActionPolicyAllow
@@ -190,10 +265,10 @@ internal class IosWebGameHost(
         pendingAck?.cancel()
         pendingAck = null
         this.document = doc
-        // Compile strict block-all-network WKContentRuleList BEFORE loading any game HTML.
+        // Compile strict block-external-network WKContentRuleList BEFORE loading any game.
         WKContentRuleListStore.defaultStore()?.compileContentRuleListForIdentifier(
-            identifier = "me.onvo.play.block-network",
-            encodedContentRuleList = BLOCK_ALL_NETWORK_RULES,
+            identifier = "me.onvo.play.block-external-v2",
+            encodedContentRuleList = BLOCK_EXTERNAL_NETWORK_RULES,
         ) { ruleList, _ ->
             if (ruleList == null) {
                 onStop?.invoke()
@@ -201,7 +276,16 @@ internal class IosWebGameHost(
             }
             webView.configuration.userContentController.removeAllContentRuleLists()
             webView.configuration.userContentController.addContentRuleList(ruleList)
-            webView.loadHTMLString(doc.html, baseURL = NSURL.URLWithString("onvo-game://sandbox/"))
+            if (doc.filesDir != null) {
+                val rootUrl = NSURL.URLWithString("onvo-game://sandbox/")
+                if (rootUrl != null) {
+                    webView.loadRequest(NSURLRequest.requestWithURL(rootUrl))
+                } else {
+                    webView.loadHTMLString(doc.html, baseURL = NSURL.URLWithString("onvo-game://sandbox/"))
+                }
+            } else {
+                webView.loadHTMLString(doc.html, baseURL = NSURL.URLWithString("onvo-game://sandbox/"))
+            }
         }
     }
 
@@ -265,8 +349,17 @@ internal class IosWebGameHost(
                 native('c');
               });
             })();"""
-        const val BLOCK_ALL_NETWORK_RULES =
-            """[{"trigger":{"url-filter":".*","resource-type":["document","image","style-sheet","script","font","raw","svg-document","media","popup","ping","fetch","websocket"]},"action":{"type":"block"}}]"""
+        // Block ALL external network requests while permitting ONLY local unpacked files served by our WKURLSchemeHandler.
+        const val BLOCK_EXTERNAL_NETWORK_RULES =
+            """[{"trigger":{"url-filter":".*","resource-type":["document","image","style-sheet","script","font","raw","svg-document","media","popup","ping","fetch","websocket"]},"action":{"type":"block"}},{"trigger":{"url-filter":"^onvo-game://sandbox/.*"},"action":{"type":"ignore-previous-rules"}}]"""
+
+        fun bytesToNSData(bytes: ByteArray): NSData =
+            bytes.usePinned { pinned ->
+                NSData.create(
+                    bytes = if (bytes.isEmpty()) null else pinned.addressOf(0),
+                    length = bytes.size.toULong(),
+                )
+            }
     }
 }
 

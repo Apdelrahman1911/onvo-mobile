@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import me.onvo.core.result.AppResult
 import me.onvo.core.result.getOrNull
 import me.onvo.core.text.Strings
 import me.onvo.design.components.Choice
@@ -29,6 +30,7 @@ import me.onvo.design.components.NoteTone
 import me.onvo.design.components.PillsSize
 import me.onvo.design.components.SegmentedPills
 import me.onvo.design.controls.ConfirmDialog
+import me.onvo.design.controls.IconButton
 import me.onvo.design.controls.LocalToasts
 import me.onvo.design.controls.OnvoPage
 import me.onvo.design.controls.OnvoSheet
@@ -43,8 +45,13 @@ import me.onvo.design.theme.LocalReduceMotion
 import me.onvo.design.theme.LocalTopInset
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.domain.build.GamePlan
+import me.onvo.domain.build.needsBuilder
+import me.onvo.domain.membership.Membership
+import me.onvo.domain.membership.MembershipRepository
+import me.onvo.domain.membership.tier
 import me.onvo.domain.play.PlayCenter
 import me.onvo.domain.play.PlayRequest
+import me.onvo.feature.studio.chat.BuildDesk
 import me.onvo.feature.studio.create.CreateActions
 import me.onvo.feature.studio.create.CreateIntent
 import me.onvo.feature.studio.create.CreateScreen
@@ -60,6 +67,7 @@ import me.onvo.navigation.AppLink
 import me.onvo.navigation.AppTab
 import me.onvo.navigation.BuildSection
 import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.MembershipTopic
 import me.onvo.navigation.Navigator
 import me.onvo.navigation.Route
 import me.onvo.navigation.Sheet
@@ -80,8 +88,15 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun BuildRoot() {
     val navigator = LocalNavigator.current
     val section by navigator.buildSection.collectAsStateWithLifecycle()
+    val desk = koinInject<BuildDesk>()
+    val deskState by desk.state.collectAsStateWithLifecycle()
     val places = rememberSaveableStateHolder()
-    BuildFrame(section, { navigator.show(it) }) { padding ->
+    BuildFrame(
+        section = section,
+        onSection = { navigator.show(it) },
+        showsChats = deskState.isOn,
+        onOpenChats = { navigator.open(Route.BuildChats) },
+    ) { padding ->
         places.SaveableStateProvider(section.name) {
             when (section) {
                 BuildSection.Create -> CreateRoot(padding)
@@ -98,6 +113,8 @@ internal fun BuildRoot() {
 internal fun BuildFrame(
     section: BuildSection,
     onSection: (BuildSection) -> Unit,
+    showsChats: Boolean = false,
+    onOpenChats: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val title = tr("studio.list.title")
@@ -119,6 +136,15 @@ internal fun BuildFrame(
                         label = title,
                     )
                 },
+                actions = {
+                    if (showsChats) {
+                        IconButton(
+                            icon = OnvoIcon.Chats,
+                            label = tr("build.chats.title"),
+                            onClick = onOpenChats,
+                        )
+                    }
+                },
             )
         },
         content = content,
@@ -130,8 +156,12 @@ private fun CreateRoot(padding: PaddingValues) {
     val navigator = LocalNavigator.current
     val create = koinViewModel<CreateViewModel>()
     val plan = koinViewModel<PlanViewModel>()
+    val desk = koinInject<BuildDesk>()
+    val membership = koinInject<MembershipRepository>()
+    val toasts = LocalToasts.current
     val createState by create.state.collectAsStateWithLifecycle()
     val planState by plan.state.collectAsStateWithLifecycle()
+    val deskState by desk.state.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
@@ -139,6 +169,7 @@ private fun CreateRoot(padding: PaddingValues) {
     val reduceMotion = LocalReduceMotion.current
     var isPickingGame by rememberSaveable { mutableStateOf(false) }
     var isAskingToStartOver by rememberSaveable { mutableStateOf(false) }
+    var isStartingBuild by remember { mutableStateOf(false) }
     val photos =
         rememberPhotoPicker { chosen ->
             scope.launch {
@@ -150,6 +181,7 @@ private fun CreateRoot(padding: PaddingValues) {
     LifecycleResumeEffect(create) {
         create.onIntent(CreateIntent.Appear)
         plan.onIntent(PlanIntent.LookForProject)
+        scope.launch { desk.load(again = membership.tier == Membership.Creator) }
         onPauseOrDispose { plan.onIntent(PlanIntent.KeepNow) }
     }
     PlanEffects(plan)
@@ -167,21 +199,67 @@ private fun CreateRoot(padding: PaddingValues) {
     }
 
     val asMember = { action: () -> Unit -> navigator.asMember(SignInReason.Build, action) }
+    val startBuildChat = {
+        asMember {
+            if (!isStartingBuild) {
+                isStartingBuild = true
+                scope.launch {
+                    try {
+                        if (!desk.isOn) desk.load(again = true)
+                        if (!desk.isOn) {
+                            if (membership.tier != Membership.Creator) {
+                                navigator.present(Sheet.Membership(AppLink.Plan.Creator, MembershipTopic.Builder))
+                            } else {
+                                toasts.error(Strings.text("build.closed"))
+                            }
+                            return@launch
+                        }
+                        when (val started = desk.start(planState.plan.idea, planState.picture?.bytes, planState.plan.reference)) {
+                            is AppResult.Success -> {
+                                plan.onIntent(PlanIntent.StartOver)
+                                navigator.open(Route.BuildChat(started.value.id))
+                            }
+                            is AppResult.Failure -> {
+                                when {
+                                    started.error.needsBuilder -> navigator.present(Sheet.BuilderConnect(isIdeaWaiting = true))
+                                    membership.tier != Membership.Creator ->
+                                        navigator.present(Sheet.Membership(AppLink.Plan.Creator, MembershipTopic.Builder))
+                                    else -> toasts.error(started.error.refusal?.message ?: Strings.text("common.error"))
+                                }
+                            }
+                        }
+                    } finally {
+                        isStartingBuild = false
+                    }
+                }
+            }
+        }
+    }
     CreateScreen(
-        createState,
-        planState,
-        create::onIntent,
-        plan::onIntent,
-        CreateActions(
-            onGame = { isPickingGame = true },
-            onPicture = photos::pick,
-            onStartOver = { isAskingToStartOver = true },
-            onUpload = { asMember { navigator.present(Sheet.ImportGame()) } },
-            onAgents = { asMember { navigator.open(Route.Settings(AppLink.SettingsSection.Agents)) } },
-            onPicked = { scope.launch { if (reduceMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0) } },
-        ),
-        padding,
-        scroll,
+        state = createState,
+        plan = planState,
+        deskState = deskState,
+        stateOfSession = desk::stateOf,
+        onIntent = { intent ->
+            create.onIntent(intent)
+            if (intent == CreateIntent.Refresh) scope.launch { desk.load(again = true) }
+        },
+        onPlan = plan::onIntent,
+        actions =
+            CreateActions(
+                onGame = { isPickingGame = true },
+                onPicture = photos::pick,
+                onStartOver = { isAskingToStartOver = true },
+                onUpload = { asMember { navigator.present(Sheet.ImportGame()) } },
+                onAgents = { asMember { navigator.open(Route.Settings(AppLink.SettingsSection.Agents)) } },
+                onConnectBuilder = { asMember { navigator.present(Sheet.BuilderConnect()) } },
+                onOpenChat = { id -> navigator.open(Route.BuildChat(id)) },
+                onOpenAllChats = { navigator.open(Route.BuildChats) },
+                onStartBuild = startBuildChat,
+                onPicked = { scope.launch { if (reduceMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0) } },
+            ),
+        padding = padding,
+        scroll = scroll,
     ) { Notices(createState.isMember, navigator) }
 
     if (planState.step != null) {

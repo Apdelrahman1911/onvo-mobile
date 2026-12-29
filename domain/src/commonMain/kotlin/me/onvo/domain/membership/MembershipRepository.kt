@@ -24,6 +24,23 @@ interface MembershipRepository {
     /** Verifies a Google Play purchase token with `POST /v3/subscriptions/google` and updates status. */
     suspend fun linkGooglePurchase(purchaseToken: String): AppResult<MembershipStatus, AppError> =
         AppResult.failure(AppError.Unknown(IllegalStateException("Google Play billing not configured")))
+
+    /**
+     * Opens the account of a purchase made without an account (`POST /v3/subscriptions/apple/account`),
+     * or signs back in to it on restore. Refuses with 409 (`HasLogin`) once that account has a login of its own.
+     */
+    suspend fun openGuestAccount(signedTransaction: String): GuestAccountResult = GuestAccountResult.Later
+}
+
+enum class GuestAccountResult {
+    /** Account was opened/signed in and tokens are installed. */
+    Opened,
+
+    /** The purchase belongs to an account with a login of its own (HTTP 409). */
+    HasLogin,
+
+    /** Offline or transient server failure — retry on next start. */
+    Later,
 }
 
 /** Null without a paid plan, and while nothing is known. */

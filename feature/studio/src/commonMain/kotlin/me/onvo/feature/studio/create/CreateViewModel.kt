@@ -14,6 +14,8 @@ import me.onvo.core.result.AppResult
 import me.onvo.core.state.value
 import me.onvo.domain.agents.AgentAccess
 import me.onvo.domain.agents.AgentsRepository
+import me.onvo.domain.build.BuildMachine
+import me.onvo.domain.build.BuilderRepository
 import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameID
 import me.onvo.domain.games.GameQuery
@@ -63,6 +65,7 @@ sealed interface RemixShelf {
 data class CreateState(
     val shelf: RemixShelf = RemixShelf.Loading,
     val agent: AgentStatus = AgentStatus.None,
+    val machine: BuildMachine? = null,
     val isMember: Boolean = false,
     val isRefreshing: Boolean = false,
 )
@@ -78,6 +81,7 @@ sealed interface CreateIntent {
 class CreateViewModel(
     private val games: GamesRepository,
     private val agents: AgentsRepository,
+    private val builder: BuilderRepository,
     private val session: SessionStore,
     private val clock: Clock = Clock.System,
 ) : MviViewModel<CreateState, CreateIntent, Nothing>(CreateState()) {
@@ -89,7 +93,13 @@ class CreateViewModel(
                 val isMember = session is SessionState.Member
                 // Without an answer the row offers what it said before. The settings tell more.
                 val status = connections.value?.let { AgentStatus.of(it, clock.now()) }
-                update { copy(isMember = isMember, agent = if (isMember) status ?: agent else AgentStatus.None) }
+                update {
+                    copy(
+                        isMember = isMember,
+                        agent = if (isMember) status ?: agent else AgentStatus.None,
+                        machine = if (isMember) machine else null,
+                    )
+                }
             }
         }
     }
@@ -98,17 +108,32 @@ class CreateViewModel(
         when (intent) {
             CreateIntent.Appear -> {
                 if (state.value.shelf !is RemixShelf.Loaded) loadShelf()
-                if (session.state.value is SessionState.Member) viewModelScope.launch { agents.load() }
+                if (session.state.value is SessionState.Member) {
+                    viewModelScope.launch { agents.load() }
+                    loadMachine()
+                }
             }
             CreateIntent.Refresh -> {
                 if (state.value.isRefreshing) return
                 update { copy(isRefreshing = true) }
                 viewModelScope.launch {
                     val rows = launch { if (session.state.value is SessionState.Member) agents.load() }
-                    joinAll(loadShelf(), rows)
+                    val machineJob = launch { if (session.state.value is SessionState.Member) fetchMachine() }
+                    joinAll(loadShelf(), rows, machineJob)
                     update { copy(isRefreshing = false) }
                 }
             }
+        }
+    }
+
+    private fun loadMachine() {
+        viewModelScope.launch { fetchMachine() }
+    }
+
+    private suspend fun fetchMachine() {
+        val result = builder.machine()
+        if (result is AppResult.Success) {
+            update { copy(machine = result.value) }
         }
     }
 

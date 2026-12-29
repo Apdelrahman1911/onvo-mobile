@@ -1,5 +1,11 @@
 package me.onvo.feature.profile.edit
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,8 +19,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.onvo.core.error.PlanReason
+import me.onvo.core.text.AppLocale
 import me.onvo.core.text.Strings
+import me.onvo.design.components.ActionRow
 import me.onvo.design.components.CountryPicker
+import me.onvo.design.components.GroupedSection
+import me.onvo.design.components.RowAccessory
+import me.onvo.design.components.SearchField
 import me.onvo.design.controls.ButtonKind
 import me.onvo.design.controls.ConfirmDialog
 import me.onvo.design.controls.LocalToasts
@@ -27,6 +38,7 @@ import me.onvo.design.haptics.rememberHaptics
 import me.onvo.design.media.CropShape
 import me.onvo.design.media.rememberCroppedPhotoInput
 import me.onvo.design.text.tr
+import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.feature.profile.edit.EditProfileContract.Effect
 import me.onvo.feature.profile.edit.EditProfileContract.Intent
@@ -53,6 +65,7 @@ fun EditProfileRoot(onClose: () -> Unit) {
     val haptics = rememberHaptics()
     var asksToLeave by remember { mutableStateOf(false) }
     var picksCountry by rememberSaveable { mutableStateOf(false) }
+    var picksLanguage by rememberSaveable { mutableStateOf(false) }
     var limit by remember { mutableStateOf<PlanReason?>(null) }
 
     val photo =
@@ -91,6 +104,7 @@ fun EditProfileRoot(onClose: () -> Unit) {
                 onPickCover = cover::pick,
                 onPreview = { state.original?.let { navigator.present(Sheet.Page(address.profile(it.username))) } },
                 onCountry = { picksCountry = true },
+                onProfileLanguage = { picksLanguage = true },
                 publicUrl = address::profile,
             ),
     )
@@ -114,6 +128,16 @@ fun EditProfileRoot(onClose: () -> Unit) {
             })
         }
     }
+    if (picksLanguage) {
+        ProfileLanguagePickerSheet(
+            selected = state.draft?.profileLanguage,
+            onSelect = { code ->
+                viewModel.onIntent(Intent.ProfileLanguage(code))
+                picksLanguage = false
+            },
+            onDismiss = { picksLanguage = false },
+        )
+    }
     limit?.let { reason ->
         val isMonthly = reason == PlanReason.MonthlyUploads
         val title = tr(if (isMonthly) "membership.storage.month" else "membership.storage.full")
@@ -125,6 +149,65 @@ fun EditProfileRoot(onClose: () -> Unit) {
                 color = OnvoTheme.colors.textSecondary,
             )
             OnvoButton(tr("common.close"), { limit = null }, kind = ButtonKind.Secondary, fullWidth = true)
+        }
+    }
+}
+
+@Composable
+private fun ProfileLanguagePickerSheet(
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val trimmed = query.trim()
+    val filtered =
+        remember(trimmed) {
+            if (trimmed.isEmpty()) {
+                AppLocale.all
+            } else {
+                AppLocale.all.filter { locale ->
+                    locale.nativeName.contains(trimmed, ignoreCase = true) ||
+                        locale.englishName.contains(trimmed, ignoreCase = true) ||
+                        locale.code.contains(trimmed, ignoreCase = true)
+                }
+            }
+        }
+    OnvoSheet(onDismiss, SheetStyle.Tall) {
+        SheetHeader(tr("settings.profileForm.language"))
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.page),
+            verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md),
+        ) {
+            SearchField(query, { query = it }, tr("search.placeholder"), onCancel = { query = "" })
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm),
+            ) {
+                if (trimmed.isEmpty()) {
+                    item(key = "account-default") {
+                        GroupedSection(isRaised = true) {
+                            ActionRow(
+                                title = tr("settings.profileForm.accountLanguage"),
+                                onClick = { onSelect(null) },
+                                accessory = if (selected == null) RowAccessory.Check else RowAccessory.None,
+                            )
+                        }
+                    }
+                }
+                item(key = "locales-list") {
+                    GroupedSection(isRaised = true) {
+                        for (locale in filtered) {
+                            ActionRow(
+                                title = locale.nativeName,
+                                detail = if (locale.englishName == locale.nativeName) null else locale.englishName,
+                                onClick = { onSelect(locale.code) },
+                                accessory = if (selected == locale.code) RowAccessory.Check else RowAccessory.None,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

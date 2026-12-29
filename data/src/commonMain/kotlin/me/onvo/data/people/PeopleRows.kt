@@ -55,6 +55,7 @@ fun JsonRow.profile(): Profile {
         country = text("country"),
         tagline = text("tagline"),
         plusActive = flag("plus_active", or = false),
+        profileLanguage = text("profile_language"),
         skin = enum<ProfileSkin>("profile_skin") ?: ProfileSkin.Classic,
         header = enum<ProfileHeader>("profile_header") ?: ProfileHeader.Game,
         headerUrl = text("header_url"),

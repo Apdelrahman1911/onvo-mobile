@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.onvo.design.components.Card
+import me.onvo.design.components.InfoNote
+import me.onvo.design.components.NoteTone
 import me.onvo.design.controls.ButtonKind
 import me.onvo.design.controls.ButtonSize
 import me.onvo.design.controls.OnvoButton
@@ -45,6 +47,7 @@ internal fun WelcomePage(
     onNext: () -> Unit,
     isRaised: Boolean,
     modifier: Modifier = Modifier,
+    onAddLogin: () -> Unit = {},
 ) {
     val colors = OnvoTheme.colors
     val isStill = LocalReduceMotion.current
@@ -82,10 +85,12 @@ internal fun WelcomePage(
                 textAlign = TextAlign.Center,
             )
             val name = state.me?.name.orEmpty()
+            val isMember = state.me != null
             Text(
                 when {
+                    !isMember -> tr("membership.guest.later")
                     isCreator -> tr("membership.welcome.creatorBody")
-                    name.isEmpty() -> tr("membership.welcome.bodyNoName")
+                    state.needsLogin || name.isEmpty() -> tr("membership.welcome.bodyNoName")
                     else -> tr("membership.welcome.body", "name" to name)
                 },
                 style = OnvoTheme.type.callout,
@@ -93,18 +98,29 @@ internal fun WelcomePage(
                 textAlign = TextAlign.Center,
             )
         }
-        if (isCreator) {
-            BadgePicker(state.me, state.badge, { onIntent(MembershipIntent.ChooseBadge(it)) }, isRaised)
-        } else {
-            Card(padding = OnvoSpacing.xl, spacing = OnvoSpacing.xl, isRaised = isRaised) {
-                News(OnvoIcon.Waveform, "membership.welcome.voice")
-                News(OnvoIcon.CheckDouble, "membership.welcome.receipts")
-                News(OnvoIcon.Link, "membership.welcome.link")
+        if (state.needsLogin) {
+            InfoNote(
+                tr("membership.guest.more"),
+                icon = OnvoIcon.Key,
+                tone = NoteTone.Highlight,
+                actionTitle = tr("membership.guest.addLogin"),
+                onAction = onAddLogin,
+            )
+        }
+        if (state.me != null) {
+            if (isCreator) {
+                BadgePicker(state.me, state.badge, { onIntent(MembershipIntent.ChooseBadge(it)) }, isRaised)
+            } else {
+                Card(padding = OnvoSpacing.xl, spacing = OnvoSpacing.xl, isRaised = isRaised) {
+                    News(OnvoIcon.Waveform, "membership.welcome.voice")
+                    News(OnvoIcon.CheckDouble, "membership.welcome.receipts")
+                    News(OnvoIcon.Link, "membership.welcome.link")
+                }
             }
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
             OnvoButton(
-                tr(if (state.focus.topic != null) "membership.welcome.continue" else "membership.welcome.rooms"),
+                tr(if (state.focus.topic != null || state.me == null) "membership.welcome.continue" else "membership.welcome.rooms"),
                 {
                     onIntent(MembershipIntent.Greeted)
                     onNext()
@@ -112,13 +128,15 @@ internal fun WelcomePage(
                 size = ButtonSize.Large,
                 fullWidth = true,
             )
-            OnvoButton(
-                tr("membership.welcome.plan"),
-                { onIntent(MembershipIntent.Greeted) },
-                kind = ButtonKind.Plain,
-                size = ButtonSize.Large,
-                fullWidth = true,
-            )
+            if (state.me != null) {
+                OnvoButton(
+                    tr("membership.welcome.plan"),
+                    { onIntent(MembershipIntent.Greeted) },
+                    kind = ButtonKind.Plain,
+                    size = ButtonSize.Large,
+                    fullWidth = true,
+                )
+            }
         }
     }
 }

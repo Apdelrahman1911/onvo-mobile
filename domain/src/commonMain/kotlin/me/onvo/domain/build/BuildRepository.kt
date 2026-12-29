@@ -145,6 +145,12 @@ interface BuildRepository {
         game: String? = null,
         period: CreatorReport.Period = CreatorReport.Period.Week,
     ): AppResult<CreatorReport, AppError> = AppResult.success(CreatorReport())
+
+    /** Detailed audience geography, devices, rooms & performance (`GET creator/analytics/engagement`). */
+    suspend fun engagement(
+        game: String? = null,
+        period: CreatorReport.Period = CreatorReport.Period.Week,
+    ): AppResult<CreatorEngagement?, AppError> = AppResult.success(null)
 }
 
 /** What the server wants to know about an encrypted archive before and after it was sent. */

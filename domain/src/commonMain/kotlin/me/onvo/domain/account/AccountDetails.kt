@@ -28,6 +28,8 @@ data class AccountDetails(
     val interests: ImmutableList<String> = persistentListOf(),
     val isVerified: Boolean = false,
     val plusActive: Boolean = false,
+    /** Optional public profile language override; null follows the account language. */
+    val profileLanguage: String? = null,
     /** "classic" or "gamer". */
     val skin: String = "classic",
     /** "game", "none" or "image". */
@@ -74,6 +76,9 @@ data class ProfileUpdate(
     val birthDate: String? = null,
     val showRoom: Boolean? = null,
     val country: String? = null,
+    val profileLanguage: String? = null,
+    /** True clears any saved public profile language override (`"profile_language": null`). */
+    val clearProfileLanguage: Boolean = false,
 ) {
     val isEmpty: Boolean get() = this == ProfileUpdate()
 

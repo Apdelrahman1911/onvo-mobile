@@ -32,6 +32,8 @@ data class Profile(
     val gender: String? = null,
     val tagline: String? = null,
     val plusActive: Boolean = false,
+    /** Public profile display language resolved by the server (`profile_language` override or owner's account language). */
+    val profileLanguage: String? = null,
     val skin: ProfileSkin = ProfileSkin.Classic,
     val header: ProfileHeader = ProfileHeader.Game,
     val headerUrl: String? = null,

@@ -23,14 +23,20 @@ import me.onvo.design.components.ChipRow
 import me.onvo.design.components.GroupedSection
 import me.onvo.design.components.PullToRefresh
 import me.onvo.design.components.RowAccessory
+import me.onvo.design.controls.ButtonKind
+import me.onvo.design.controls.ButtonSize
+import me.onvo.design.controls.OnvoButton
 import me.onvo.design.icons.OnvoIcon
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoSize
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
+import me.onvo.domain.build.BuildSession
 import me.onvo.domain.build.GamePlan
 import me.onvo.domain.games.Game
 import me.onvo.domain.games.GameRef
+import me.onvo.feature.studio.chat.BuildDeskState
+import me.onvo.feature.studio.chat.BuildSessionRow
 import me.onvo.feature.studio.plan.IdeaPreset
 import me.onvo.feature.studio.plan.PlanIntent
 import me.onvo.feature.studio.plan.PlanState
@@ -43,11 +49,15 @@ internal class CreateActions(
     val onStartOver: () -> Unit = {},
     val onUpload: () -> Unit = {},
     val onAgents: () -> Unit = {},
+    val onConnectBuilder: () -> Unit = {},
+    val onOpenChat: (String) -> Unit = {},
+    val onOpenAllChats: () -> Unit = {},
+    val onStartBuild: () -> Unit = {},
     /** A game was taken from the shelf, so the idea at the top changed. */
     val onPicked: () -> Unit = {},
 )
 
-/** The first page of Build: an idea becomes a brief here, and finished files become a game. */
+/** The first page of Build: an idea becomes a MindWire build chat here, and finished files become a game. */
 @Composable
 internal fun CreateScreen(
     state: CreateState,
@@ -57,9 +67,12 @@ internal fun CreateScreen(
     actions: CreateActions,
     padding: PaddingValues = PaddingValues(),
     scroll: ScrollState = rememberScrollState(),
+    deskState: BuildDeskState = BuildDeskState(),
+    stateOfSession: (BuildSession) -> BuildSession.State = { it.state },
     /** Between the bar and the page: a file that waits, or an upload that runs. */
     notice: @Composable () -> Unit = {},
 ) {
+    val canBuild = state.isMember && deskState.isOn
     PullToRefresh(
         state.isRefreshing,
         { onIntent(CreateIntent.Refresh) },
@@ -78,10 +91,29 @@ internal fun CreateScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 notice()
                 Headline(Modifier.readable().padding(bottom = OnvoSpacing.lg))
-                IdeaCard(plan, onPlan, actions.onGame, actions.onPicture, actions.onStartOver, Modifier.readable())
+                IdeaCard(
+                    state = plan,
+                    onIntent = { intent ->
+                        if (intent == PlanIntent.Open && canBuild) actions.onStartBuild() else onPlan(intent)
+                    },
+                    onGame = actions.onGame,
+                    onPicture = actions.onPicture,
+                    onStartOver = actions.onStartOver,
+                    modifier = Modifier.readable(),
+                )
                 AnimatedVisibility(plan.canRoll && !plan.plan.isStarted) { Ideas(plan.preset, { onPlan(PlanIntent.Choose(it)) }) }
             }
-            Entrances(state, actions, Modifier.readable())
+            if (state.isMember && deskState.sessions.isNotEmpty()) {
+                RecentBuildsSection(
+                    sessions = deskState.sessions.take(3),
+                    total = deskState.sessions.size,
+                    stateOfSession = stateOfSession,
+                    onOpenChat = actions.onOpenChat,
+                    onOpenAll = actions.onOpenAllChats,
+                    modifier = Modifier.readable(),
+                )
+            }
+            Entrances(state, canBuild, actions, Modifier.readable())
             RemixRail(
                 state.shelf,
                 plan.plan.reference?.id,
@@ -90,7 +122,50 @@ internal fun CreateScreen(
                     actions.onPicked()
                 },
             )
-            BuildStory(Modifier.readable())
+            if (!canBuild) BuildStory(Modifier.readable())
+        }
+    }
+}
+
+@Composable
+private fun RecentBuildsSection(
+    sessions: List<BuildSession>,
+    total: Int,
+    stateOfSession: (BuildSession) -> BuildSession.State,
+    onOpenChat: (String) -> Unit,
+    onOpenAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = tr("build.chats.title"),
+                style = OnvoTheme.type.headline,
+                color = OnvoTheme.colors.text,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (total > 3) {
+                OnvoButton(
+                    title = tr("build.chat.open"),
+                    onClick = onOpenAll,
+                    kind = ButtonKind.Plain,
+                    size = ButtonSize.Small,
+                )
+            }
+        }
+        GroupedSection {
+            sessions.forEach { session ->
+                BuildSessionRow(
+                    session = session,
+                    state = stateOfSession(session),
+                    project = null,
+                    onClick = { onOpenChat(session.id) },
+                )
+            }
         }
     }
 }
@@ -129,6 +204,7 @@ private fun Ideas(
 @Composable
 private fun Entrances(
     state: CreateState,
+    canBuild: Boolean,
     actions: CreateActions,
     modifier: Modifier,
 ) {
@@ -140,6 +216,21 @@ private fun Entrances(
             icon = OnvoIcon.Upload,
             accessory = RowAccessory.Chevron,
         )
+        val machine = state.machine
+        if (canBuild && machine != null) {
+            ActionRow(
+                title = tr("build.connect.row"),
+                onClick = actions.onConnectBuilder,
+                detail =
+                    if (machine.connected) {
+                        tr("build.connect.with", "name" to machine.name)
+                    } else {
+                        tr("build.connect.none")
+                    },
+                icon = OnvoIcon.Computer,
+                accessory = RowAccessory.Chevron,
+            )
+        }
         val (title, detail) =
             when (val agent = state.agent) {
                 AgentStatus.None -> "agents.entry.connect" to "studio.new.agent.body"

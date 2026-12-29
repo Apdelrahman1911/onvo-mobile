@@ -94,6 +94,12 @@ sealed interface Sheet {
         val gameId: String,
     ) : Sheet
 
+    /** Connects the creator's Cloud Builder AI (Codex / Claude Code) on their private machine. */
+    @Serializable
+    data class BuilderConnect(
+        val isIdeaWaiting: Boolean = false,
+    ) : Sheet
+
     @Serializable
     data class ResetPassword(
         val token: String,

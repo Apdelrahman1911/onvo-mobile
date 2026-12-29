@@ -148,6 +148,10 @@ object EditProfileContract {
             val code: String,
         ) : Intent
 
+        data class ProfileLanguage(
+            val code: String?,
+        ) : Intent
+
         data class ShowCountry(
             val isOn: Boolean,
         ) : Intent

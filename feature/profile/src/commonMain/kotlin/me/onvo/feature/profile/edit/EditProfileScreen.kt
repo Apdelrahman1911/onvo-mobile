@@ -47,6 +47,7 @@ class EditDoors(
     val onPickCover: () -> Unit = {},
     val onPreview: () -> Unit = {},
     val onCountry: () -> Unit = {},
+    val onProfileLanguage: () -> Unit = {},
     /** The address that a username leads to. */
     val publicUrl: (username: String) -> String = { "https://onvo.me/$it" },
 )
@@ -107,7 +108,7 @@ private fun Form(
                 }
                 EditorFields(state, draft, doors.publicUrl, onIntent)
                 EditorLinks(draft, onIntent)
-                EditorDisplay(draft, onIntent, doors.onCountry)
+                EditorDisplay(draft, onIntent, doors.onCountry, doors.onProfileLanguage)
                 if (state.isCreator) EditorBadge(draft, state.account?.avatarUrl, onIntent)
                 EditorInterests(draft, onIntent)
                 EditorSkins(draft.skin, canPreview = !state.hasChanges, doors.onPreview) { onIntent(Intent.Skin(it)) }

@@ -57,11 +57,26 @@ data class MembershipStatus(
     /** False as long as the server can not check purchases from Apple App Store. */
     val appleAvailable: Boolean = false,
     val applePlans: List<String> = emptyList(),
+    /** True once the server lets a lapsed App Store subscription be bought again from another ONVO account. */
+    val appleRelink: Boolean = false,
+    /** Raw web checkout state and order id when open (`open` may be canceled before an App Store purchase). */
+    val checkoutState: String? = null,
+    val checkoutOrder: String? = null,
     /** False as long as the server can not check purchases from Google Play. */
     val googleAvailable: Boolean = false,
     val googlePlans: List<String> = emptyList(),
 ) {
     val tier: Membership? get() = if (plusActive) plan?.tier ?: Membership.Plus else null
+
+    val sellableApplePlans: Set<MembershipPlan>
+        get() =
+            if (!appleAvailable) {
+                emptySet()
+            } else if (applePlans.isEmpty()) {
+                setOf(MembershipPlan.PlusMonthly, MembershipPlan.PlusAnnual)
+            } else {
+                applePlans.mapTo(LinkedHashSet(), ::MembershipPlan)
+            }
 
     val end: PlanEnd?
         get() {

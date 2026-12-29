@@ -56,6 +56,7 @@ import me.onvo.platform.billing.BillingPlatform
 /** Places that the page leads to. */
 class MembershipLinks(
     val onSignIn: () -> Unit = {},
+    val onAddLogin: () -> Unit = {},
     val onLinkCard: () -> Unit = {},
     val onTerms: () -> Unit = {},
     val onPrivacy: () -> Unit = {},
@@ -88,10 +89,35 @@ internal fun MembershipPage(
             }
         Stage.Guest -> {
             Plans(state, onIntent, isRaised)
-            Elsewhere {
-                OnvoButton(tr("membership.action.signIn"), links.onSignIn, size = ButtonSize.Large, fullWidth = true)
+            when (state.guestNotice) {
+                MembershipState.GuestNotice.OtherAccount ->
+                    InfoNote(
+                        tr("membership.error.otherAccount"),
+                        icon = OnvoIcon.Alert,
+                        tone = NoteTone.Warning,
+                        actionTitle = tr("shell.guest.signIn"),
+                        onAction = links.onSignIn,
+                    )
+                MembershipState.GuestNotice.Later ->
+                    InfoNote(
+                        tr("membership.guest.later"),
+                        icon = OnvoIcon.PersonPlus,
+                        tone = NoteTone.Highlight,
+                        actionTitle = tr("shell.guest.signIn"),
+                        onAction = links.onSignIn,
+                    )
+                null -> Unit
             }
-            Footer(links, showsAiNote = state.shown == Membership.Creator)
+            if (state.billingAvailable && state.effectiveShown == Membership.Plus) {
+                InfoNote(tr("membership.guest.note"), icon = OnvoIcon.Person, tone = NoteTone.Highlight)
+                StorePurchaseSection(state, onIntent)
+                OnvoButton(tr("membership.action.signIn"), links.onSignIn, kind = ButtonKind.Plain, fullWidth = true)
+            } else {
+                Elsewhere {
+                    OnvoButton(tr("membership.action.signIn"), links.onSignIn, size = ButtonSize.Large, fullWidth = true)
+                }
+            }
+            Footer(links, showsAiNote = state.effectiveShown == Membership.Creator)
         }
         Stage.Ready -> {
             if (state.isStale) InfoNote(tr("membership.state.stale"), icon = OnvoIcon.Offline)
@@ -137,6 +163,15 @@ private fun Member(
             }
             RefreshButton(state.isRefreshing, onIntent)
         }
+    }
+    if (state.needsLogin) {
+        InfoNote(
+            tr("membership.guest.more"),
+            icon = OnvoIcon.Key,
+            tone = NoteTone.Highlight,
+            actionTitle = tr("membership.guest.addLogin"),
+            onAction = links.onAddLogin,
+        )
     }
     if (tier == Membership.Creator) BadgePicker(state.me, state.badge, { onIntent(MembershipIntent.ChooseBadge(it)) }, isRaised)
     BenefitList(state.features, state.focus.feature, isRaised)

@@ -12,16 +12,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.onvo.core.error.AppError
+import me.onvo.core.error.status
 import me.onvo.core.result.AppResult
 import me.onvo.core.state.LoadState
 import me.onvo.core.state.begin
 import me.onvo.core.state.finish
 import me.onvo.core.state.value
+import me.onvo.data.account.LoginTokens
 import me.onvo.data.account.LoginWork
+import me.onvo.data.account.tokens
 import me.onvo.data.api.Api
 import me.onvo.data.api.ApiRequest
+import me.onvo.data.api.Auth
 import me.onvo.data.api.JsonRow
 import me.onvo.domain.membership.BillingSource
+import me.onvo.domain.membership.GuestAccountResult
 import me.onvo.domain.membership.MembershipLimits
 import me.onvo.domain.membership.MembershipPlan
 import me.onvo.domain.membership.MembershipRepository
@@ -33,6 +38,7 @@ class MembershipRepositoryImpl(
     private val api: Api,
     scope: CoroutineScope,
     private val now: () -> Instant = { Clock.System.now() },
+    private val tokens: LoginTokens? = null,
 ) : MembershipRepository,
     SessionScopedCache {
     private val memory = MutableStateFlow<LoadState<MembershipStatus>>(LoadState.Idle)
@@ -93,6 +99,24 @@ class MembershipRepositoryImpl(
         result
     }
 
+    override suspend fun openGuestAccount(signedTransaction: String): GuestAccountResult {
+        val req =
+            ApiRequest(
+                method = HttpMethod.Post,
+                path = "subscriptions/apple/account",
+                body = buildJsonObject { put("signed_transaction", signedTransaction) },
+                auth = Auth.None,
+            )
+        return when (val result = api.fresh(req) { it.tokens() }) {
+            is AppResult.Success -> {
+                tokens?.install(result.value)
+                GuestAccountResult.Opened
+            }
+            is AppResult.Failure ->
+                if (result.error.status == 409) GuestAccountResult.HasLogin else GuestAccountResult.Later
+        }
+    }
+
     private companion object {
         val FRESH = 60.seconds
         val request = ApiRequest.get("subscriptions/me", cached = true)
@@ -100,6 +124,8 @@ class MembershipRepositoryImpl(
 }
 
 internal fun JsonRow.membership(): MembershipStatus {
+    val checkoutRow = row("checkout")
+    val checkoutState = checkoutRow?.let { it.text("state") ?: "unknown" }
     val status =
         MembershipStatus(
             // Required on purpose: a broken answer must never turn a paying member into a free one.
@@ -117,7 +143,7 @@ internal fun JsonRow.membership(): MembershipStatus {
                 },
             currentPeriodEnd = date("current_period_end"),
             payment =
-                when (row("checkout")?.let { it.text("state") ?: "unknown" }) {
+                when (checkoutState) {
                     null, "open", "active", "ended" -> null
                     "due", "grace" -> WebPayment.Due
                     // A state this app does not know may be a payment on its way.
@@ -125,6 +151,9 @@ internal fun JsonRow.membership(): MembershipStatus {
                 },
             appleAvailable = flag("apple_available", or = false),
             applePlans = texts("apple_plans"),
+            appleRelink = flag("apple_relink", or = false),
+            checkoutState = checkoutState,
+            checkoutOrder = checkoutRow?.text("order"),
             googleAvailable = flag("google_available", or = false),
             googlePlans = texts("google_plans"),
         )

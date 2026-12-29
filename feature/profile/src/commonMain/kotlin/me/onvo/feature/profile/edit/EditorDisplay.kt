@@ -2,11 +2,13 @@ package me.onvo.feature.profile.edit
 
 import androidx.compose.runtime.Composable
 import me.onvo.core.format.OnvoCountry
+import me.onvo.core.text.AppLocale
 import me.onvo.design.components.ActionRow
 import me.onvo.design.components.CountryFlag
 import me.onvo.design.components.GroupedSection
 import me.onvo.design.components.RowAccessory
 import me.onvo.design.components.ToggleRow
+import me.onvo.design.icons.OnvoIcon
 import me.onvo.design.text.tr
 import me.onvo.design.theme.LocalLanguage
 import me.onvo.feature.profile.edit.EditProfileContract.Intent
@@ -17,10 +19,18 @@ internal fun EditorDisplay(
     draft: ProfileDraft,
     onIntent: (Intent) -> Unit,
     onCountry: () -> Unit,
+    onProfileLanguage: () -> Unit = {},
 ) {
     val country = draft.country?.let { OnvoCountry.byCode[it] }
     val language = LocalLanguage.current
     GroupedSection(title = tr("editProfile.display.title"), isRaised = true) {
+        ActionRow(
+            title = tr("settings.profileForm.language"),
+            onClick = onProfileLanguage,
+            icon = OnvoIcon.Globe,
+            value = draft.profileLanguage?.let { AppLocale.nativeName(it) } ?: tr("settings.profileForm.accountLanguage"),
+            accessory = RowAccessory.Chevron,
+        )
         ActionRow(
             title = tr("settings.account.country"),
             onClick = onCountry,

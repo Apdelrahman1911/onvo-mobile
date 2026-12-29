@@ -139,6 +139,14 @@ sealed interface Route : NavKey {
     // Build
 
     @Serializable
+    data object BuildChats : Route
+
+    @Serializable
+    data class BuildChat(
+        val id: String,
+    ) : Route
+
+    @Serializable
     data class Analytics(
         val gameId: String? = null,
     ) : Route
@@ -190,7 +198,7 @@ sealed interface Route : NavKey {
 val Route.hidesTabBar: Boolean
     get() =
         when (this) {
-            is Route.Thread, is Route.Direct, is Route.Group, is Route.Question, is Route.GameReplies, is Route.Browser -> true
+            is Route.Thread, is Route.Direct, is Route.Group, is Route.Question, is Route.GameReplies, is Route.Browser, is Route.BuildChat -> true
             else -> false
         }
 

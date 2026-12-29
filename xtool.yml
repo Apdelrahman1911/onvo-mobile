@@ -9,6 +9,7 @@ host:
   buildVersion: "1"
   sources:
     - "iosApp/iosApp/AppDelegate.swift"
+    - "iosApp/iosApp/LiveKitBridge.swift"
     - "iosApp/iosApp/StoreKitBridge.swift"
     - "iosApp/iosApp/iOSApp.swift"
   debugSwiftDefines: ["DEBUG"]

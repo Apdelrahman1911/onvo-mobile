@@ -43,11 +43,15 @@ final class StoreKitBridge: NSObject, IosBillingHost {
     }
 
     /// Encodes the onvo user id into a UUID carried by Apple as `appAccountToken`:
+    /// - Valid UUID strings (including guest tokens `6F6E766F-6775-4573-...`) pass through directly.
     /// - Numeric `UInt64` IDs match shipping iOS: `00000000-0000-0000-0000-<12-hex-digits>`.
     /// - Non-numeric IDs derive a deterministic RFC 4122 UUID from SHA-256 so linking still works.
     static func accountToken(forUserID id: String?) -> UUID? {
         guard let raw = id?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return nil
+        }
+        if let direct = UUID(uuidString: raw) {
+            return direct
         }
         if let numeric = UInt64(raw) {
             return UUID(uuidString: "00000000-0000-0000-0000-" + String(format: "%012llx", numeric))

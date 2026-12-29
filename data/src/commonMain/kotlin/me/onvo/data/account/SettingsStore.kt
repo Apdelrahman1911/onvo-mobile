@@ -439,6 +439,7 @@ private fun ProfileUpdate.body() = jsonBody(
     "birth_date" to birthDate,
     "show_room" to showRoom,
     "country" to country,
+    "profile_language" to if (clearProfileLanguage) JsonNull else profileLanguage,
 )
 
 private fun AccountDetails.with(changes: ProfileUpdate) = copy(
@@ -456,4 +457,10 @@ private fun AccountDetails.with(changes: ProfileUpdate) = copy(
     profileSetupRequired = profileSetupRequired && (changes.gender == null || changes.birthDate == null || changes.country == null),
     showRoom = changes.showRoom ?: showRoom,
     country = changes.country ?: country,
+    profileLanguage =
+        when {
+            changes.clearProfileLanguage -> null
+            changes.profileLanguage != null -> changes.profileLanguage
+            else -> profileLanguage
+        },
 )

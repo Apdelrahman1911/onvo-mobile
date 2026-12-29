@@ -18,6 +18,7 @@ import me.onvo.domain.play.PlayActivityApi
 import me.onvo.onvo.BuildConfig
 import me.onvo.platform.AppContextHolder
 import me.onvo.platform.ads.AndroidAdsInit
+import me.onvo.platform.storage.AndroidSecureStorage
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
@@ -29,7 +30,9 @@ class OnvoApplication : Application() {
         super.onCreate()
         AppContextHolder.install(this)
 
-        // Start off-main-thread warm-up immediately so first frame does zero APK JSON/font I/O.
+        // Start off-main-thread KeyStore/EncryptedSharedPreferences + string + font warm-up
+        // immediately BEFORE startKoin so cold-start I/O overlaps with DI graph assembly.
+        AndroidSecureStorage.warmUpAsync(this)
         val deviceLang = Locale.getDefault().toLanguageTag()
         startupScope.launch { Strings.preload(deviceLang) }
         startupScope.launch { preloadOnvoFonts(this@OnvoApplication) }

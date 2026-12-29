@@ -6,13 +6,15 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -90,30 +92,36 @@ fun LivingShade(
             )
         }
 
-    Canvas(modifier) {
-        val phase = phaseState?.value ?: 0f
-        drawRect(ground)
-        for (index in lights.indices) {
-            val light = lights[index]
-            val angle = phase * light.speed + index * 1.7f
-            val radius = (size.width * light.size / 2f).coerceAtLeast(1f)
-            val center =
-                Offset(
-                    x = size.width * (light.x + light.dx * cos(angle)),
-                    y = size.height * (light.y + light.dy * sin(angle * 1.3f)),
-                )
-            drawCircle(
-                brush =
-                    Brush.radialGradient(
-                        0f to light.color.copy(alpha = light.strength),
-                        0.4f to light.color.copy(alpha = light.strength * 0.55f),
-                        1f to light.color.copy(alpha = 0f),
-                        center = center,
-                        radius = radius,
-                    ),
-                radius = radius,
-                center = center,
-            )
-        }
-    }
+    Spacer(
+        modifier.drawWithCache {
+            val cached =
+                Array(lights.size) { index ->
+                    val light = lights[index]
+                    val radius = (size.width * light.size / 2f).coerceAtLeast(1f)
+                    val brush =
+                        Brush.radialGradient(
+                            0f to light.color.copy(alpha = light.strength),
+                            0.4f to light.color.copy(alpha = light.strength * 0.55f),
+                            1f to light.color.copy(alpha = 0f),
+                            center = Offset.Zero,
+                            radius = radius,
+                        )
+                    radius to brush
+                }
+            onDrawBehind {
+                val phase = phaseState?.value ?: 0f
+                drawRect(ground)
+                for (index in lights.indices) {
+                    val light = lights[index]
+                    val (radius, brush) = cached[index]
+                    val angle = phase * light.speed + index * 1.7f
+                    val cx = size.width * (light.x + light.dx * cos(angle))
+                    val cy = size.height * (light.y + light.dy * sin(angle * 1.3f))
+                    withTransform({ translate(cx, cy) }) {
+                        drawCircle(brush = brush, radius = radius, center = Offset.Zero)
+                    }
+                }
+            }
+        },
+    )
 }

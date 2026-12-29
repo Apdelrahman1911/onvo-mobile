@@ -1,7 +1,6 @@
 package me.onvo.feature.projects.project
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -88,23 +87,28 @@ internal fun ProjectArt(
                     .height(height - topInset)
                     .coverDestination()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black), blendMode = BlendMode.DstIn)
+                    .drawWithCache {
+                        val mask = Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color.Black)
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(mask, blendMode = BlendMode.DstIn)
+                        }
                     },
                 isCritical = true,
             ) { CoverPlaceholder(title, Modifier.fillMaxSize(), showsInitial = it == ImageAbsence.Missing) }
         }
         // The bar has no surface at rest, so its buttons need the color of the page behind them.
         Spacer(
-            Modifier.fillMaxWidth().height(topInset + 20.dp).background(
-                Brush.verticalGradient(listOf(canvas.copy(alpha = 0.78f), canvas.copy(alpha = 0f))),
-            ),
+            Modifier.fillMaxWidth().height(topInset + 20.dp).drawWithCache {
+                val topScrim = Brush.verticalGradient(listOf(canvas.copy(alpha = 0.78f), canvas.copy(alpha = 0f)))
+                onDrawBehind { drawRect(topScrim) }
+            },
         )
         Spacer(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(
-                Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas)),
-            ),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).drawWithCache {
+                val bottomScrim = Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas))
+                onDrawBehind { drawRect(bottomScrim) }
+            },
         )
     }
 }

@@ -14,7 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,11 +103,16 @@ private fun storyStyle(
     )
 }
 
-/** Shows that there is more below. */
+/** Shows that there is more below, caching the fade brush and enabling the offscreen buffer only while cut. */
 private fun Modifier.fadedEnd(isCut: () -> Boolean): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        if (isCut()) drawRect(Brush.verticalGradient(0.8f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    graphicsLayer {
+        compositingStrategy = if (isCut()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithCache {
+        val fadeMask = Brush.verticalGradient(0.8f to Color.Black, 1f to Color.Transparent)
+        onDrawWithContent {
+            drawContent()
+            if (isCut()) drawRect(fadeMask, blendMode = BlendMode.DstIn)
+        }
     }
 
 /** Somebody or a page that the author put on the picture. */

@@ -132,7 +132,7 @@ private class FakeMindwireClient(
         name: String,
         mime: String,
         bytes: ByteArray,
-    ): AppResult<MindwireAttachment, AppError> = AppResult.success(MindwireAttachment(attachmentId = attachmentIdHex32, name = name, mime = mime))
+    ): AppResult<MindwireAttachment, AppError> = AppResult.success(MindwireAttachment(artifactId = attachmentIdHex32, name = name, mime = mime))
 
     override suspend fun respond(sessionId: String, runId: String, reply: MindwireInteractionReply): EmptyResult<AppError> =
         AppResult.success(Unit)

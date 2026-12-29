@@ -22,18 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.sin
 import me.onvo.design.text.tr
 import me.onvo.design.theme.OnvoRadius
 import me.onvo.design.theme.OnvoShape
@@ -52,31 +47,16 @@ fun Modifier.skeleton(): Modifier {
     val label = tr("common.loading")
     val named = clearAndSetSemantics { contentDescription = label }
     if (OnvoTheme.motion.isReduced) return named
-    // The place of the light comes from the clock, so every placeholder on the screen shimmers in step.
+    // Zero offscreen RenderTarget & zero per-frame Brush allocations: smooth alpha pulse in draw phase.
     var time by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameMillis { time = it } }
-    return named
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val progress = time % SHIMMER_MILLIS / SHIMMER_MILLIS.toFloat()
-            // From fully before the leading edge to fully past the trailing one.
-            val middle = (progress * 2.4f - 0.7f).let { if (layoutDirection == LayoutDirection.Rtl) 1 - it else it } * size.width
-            val reach = size.width * 0.45f
-            val light =
-                Brush.linearGradient(
-                    0f to dimmed,
-                    0.5f to Color.Black,
-                    1f to dimmed,
-                    start = Offset(middle - reach, 0f),
-                    end = Offset(middle + reach, reach * 0.2f),
-                )
-            drawRect(light, blendMode = BlendMode.DstIn)
-        }
+    return named.graphicsLayer {
+        val phase = (time % SHIMMER_MILLIS) / SHIMMER_MILLIS.toFloat() * (2.0 * PI)
+        alpha = 0.72f + 0.28f * ((sin(phase).toFloat() + 1f) * 0.5f)
+    }
 }
 
-private const val SHIMMER_MILLIS = 1700L
-private val dimmed = Color.Black.copy(alpha = 0.62f)
+private const val SHIMMER_MILLIS = 1500L
 
 /** Without a [width] the line fills the row. */
 @Composable

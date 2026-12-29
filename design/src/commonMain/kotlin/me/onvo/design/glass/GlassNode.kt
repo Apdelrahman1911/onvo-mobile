@@ -79,6 +79,13 @@ internal class GlassNode(
         quality: GlassQuality,
         hasShadow: Boolean,
     ) {
+        val visualsChanged =
+            this.tone != tone ||
+                this.blur != blur ||
+                this.shape != shape ||
+                this.page != page ||
+                this.quality != quality ||
+                this.hasShadow != hasShadow
         this.tone = tone
         this.blur = blur
         this.shape = shape
@@ -89,9 +96,11 @@ internal class GlassNode(
             this.isInteractive = isInteractive
             if (isInteractive) delegate(presses) else undelegate(presses)
         }
-        geometry = null
-        if (isAttached) follow()
-        invalidateDraw()
+        if (visualsChanged) {
+            geometry = null
+            if (isAttached) follow()
+            invalidateDraw()
+        }
     }
 
     override fun onAttach() {

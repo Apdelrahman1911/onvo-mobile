@@ -112,9 +112,14 @@ object ContentLinks {
         )
     private val brackets = listOf("()", "[]", "{}")
     private const val TRAILING = ".,:;!?'\"…*_~،؛؟»”’"
+    private const val CACHE_LIMIT = 256
+    @kotlin.concurrent.Volatile
+    private var linkCache: Map<String, List<ContentLink>> = emptyMap()
 
-    /** In reading order, never overlapping. */
+    /** In reading order, never overlapping. Results are cached for hot feed scrolling. */
     fun find(text: String): List<ContentLink> {
+        if (text.isEmpty() || ('.' !in text && '@' !in text && '#' !in text && "://" !in text)) return emptyList()
+        linkCache[text]?.let { return it }
         val found = ArrayList<ContentLink>()
         if ('.' in text || "://" in text) addresses(text, found)
         if ('@' in text) {
@@ -131,6 +136,8 @@ object ContentLinks {
             }
         }
         found.sortBy { it.start }
+        val current = linkCache
+        linkCache = if (current.size >= CACHE_LIMIT) mapOf(text to found) else current + (text to found)
         return found
     }
 

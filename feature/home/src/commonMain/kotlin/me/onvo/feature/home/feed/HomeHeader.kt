@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -102,10 +103,11 @@ internal fun HomeHeader(
     /** The width of the column beside the posts: name and switch stand above the posts. */
     side: Dp = 0.dp,
 ) {
-    val glass by animateFloatAsState(if (isCovering) 1f else 0f, OnvoTheme.motion.fade(), label = "glass")
+    val glassState = animateFloatAsState(if (isCovering) 1f else 0f, OnvoTheme.motion.fade(), label = "glass")
+    val showGlass by remember { derivedStateOf { glassState.value > 0f } }
     Box(modifier.fillMaxWidth().graphicsLayer { translationY = header.offset }) {
-        if (glass > 0f) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = glass }) {
+        if (showGlass) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = glassState.value }) {
                 Box(Modifier.fillMaxSize().glass(shape = RectangleShape))
             }
         }

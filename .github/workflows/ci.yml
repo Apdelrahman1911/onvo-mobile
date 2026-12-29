@@ -124,13 +124,20 @@ jobs:
       - uses: ./.github/actions/gradle-env
       # No google-services.json here on purpose: composeApp skips the Firebase plugins
       # when the file is absent, so light CI needs no secrets.
-      - name: assembleDebug
-        run: ./gradlew $GRADLE_ARGS :composeApp:assembleDebug
+      - name: assembleDebug and assemblePerformance (R8 + Baseline Profile)
+        run: ./gradlew $GRADLE_ARGS :composeApp:assembleDebug :composeApp:assemblePerformance
       - name: Upload debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-debug-apk
           path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload R8 performance APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-performance-apk
+          path: composeApp/build/outputs/apk/performance/*.apk
           if-no-files-found: warn
           retention-days: 7
 

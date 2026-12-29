@@ -44,6 +44,12 @@ object OnvoImages {
         SingletonImageLoader.setSafe { create(it) }
     }
 
+    /** Pre-warms the image loader and its disk cache on a background thread during app startup. */
+    fun warmUp(context: PlatformContext) {
+        val loaded = loader(context)
+        loaded.diskCache
+    }
+
     internal fun loader(context: PlatformContext): ImageLoader {
         // A no-op when `install` or a test was first.
         SingletonImageLoader.setSafe { create(it) }
@@ -52,6 +58,7 @@ object OnvoImages {
 
     fun create(context: PlatformContext): ImageLoader = ImageLoader
         .Builder(context)
+        .configurePlatform()
         .components {
             add(RenditionInterceptor(failures))
             add(SvgDecoder.Factory())
@@ -132,6 +139,18 @@ fun PrefetchImages(
     LaunchedEffect(context, size, density) {
         val pixels = with(density) { size.width.roundToPx() to size.height.roundToPx() }
         snapshotFlow { latest }.collectLatest { OnvoImages.prefetch(context, it, pixels.first, pixels.second) }
+    }
+}
+
+/** Returns a suspending prefetcher bound to the current platform context & density for list-level prefetching. */
+@Composable
+fun rememberImagePrefetcher(size: DpSize): suspend (List<String?>) -> Unit {
+    val context = LocalPlatformContext.current
+    val density = LocalDensity.current
+    val widthPx = with(density) { size.width.roundToPx() }
+    val heightPx = with(density) { size.height.roundToPx() }
+    return androidx.compose.runtime.remember(context, widthPx, heightPx) {
+        { urls -> OnvoImages.prefetch(context, urls, widthPx, heightPx) }
     }
 }
 
@@ -223,6 +242,9 @@ internal expect fun isConnectionProblem(error: Throwable): Boolean
 
 /** Network, and moving pictures where the system can play them. */
 internal expect fun ComponentRegistry.Builder.addPlatformComponents()
+
+/** Platform-specific decoder/bitmap defaults (e.g. RGB_565 for opaque images on Android). */
+internal expect fun ImageLoader.Builder.configurePlatform(): ImageLoader.Builder
 
 internal expect fun imageCacheFolder(context: PlatformContext): String?
 

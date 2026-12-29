@@ -53,7 +53,7 @@ fun PostCard(
     onOpen: (() -> Unit)? = null,
 ) {
     val commands = LocalPostCommands.current
-    val open = onOpen ?: { commands.open(post) }
+    val open = remember(onOpen, commands, post) { onOpen ?: { commands.open(post) } }
     var menuIsOpen by remember(post.id) { mutableStateOf(false) }
     val menu = @Composable { PostMenuButton(post, Modifier, menuIsOpen, { menuIsOpen = it }) }
     Column(

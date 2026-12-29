@@ -35,6 +35,7 @@ import me.onvo.navigation.AppLink
 import me.onvo.navigation.AppTab
 import me.onvo.navigation.GamesSection
 import me.onvo.navigation.LocalNavigator
+import me.onvo.navigation.Route
 import me.onvo.navigation.Sheet
 import me.onvo.navigation.SignInReason
 import org.koin.compose.viewmodel.koinViewModel
@@ -86,6 +87,10 @@ private fun MembershipRoot(
             onSignIn = {
                 navigator.asMember(SignInReason.Plans) { navigator.present(Sheet.Membership(focus.tier?.link, focus.topic)) }
             },
+            onAddLogin = {
+                if (isRaised) navigator.dismiss()
+                navigator.open(Route.Settings(AppLink.SettingsSection.Account), AppTab.You)
+            },
             onLinkCard = { editsLink = true },
             onTerms = { navigator.openUrl(GameAddress.SITE + "/terms") },
             onPrivacy = { navigator.openUrl(GameAddress.SITE + "/privacy") },
@@ -115,7 +120,7 @@ internal fun MembershipContent(
     label = "membership",
 ) { tier ->
     if (tier != null) {
-        WelcomePage(state, tier, onIntent, onNext, isRaised)
+        WelcomePage(state, tier, onIntent, onNext, isRaised, onAddLogin = links.onAddLogin)
     } else {
         MembershipPage(state, onIntent, links, isRaised)
     }

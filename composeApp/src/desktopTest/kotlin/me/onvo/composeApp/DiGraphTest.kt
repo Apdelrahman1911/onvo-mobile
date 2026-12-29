@@ -77,6 +77,9 @@ class DiGraphTest {
         assertTrue(koin.get<me.onvo.platform.media.MediaExporter>() === me.onvo.platform.media.PlatformMedia.exporter)
         assertTrue(koin.getOrNull<me.onvo.domain.crew.CrewRepository>() != null, "CrewRepository is bound")
         assertTrue(koin.getOrNull<me.onvo.domain.membership.GiftsRepository>() != null, "GiftsRepository is bound")
+        assertTrue(koin.getOrNull<me.onvo.domain.build.BuilderRepository>() != null, "BuilderRepository is bound")
+        assertTrue(koin.getOrNull<me.onvo.domain.build.MindwireChatClient>() != null, "MindwireChatClient is bound")
+        assertTrue(koin.getOrNull<me.onvo.feature.studio.chat.BuildDesk>() != null, "BuildDesk is bound")
     }
 }
 

@@ -11,8 +11,9 @@ struct iOSApp: App {
         //    `onvo_lang`) BEFORE Koin / AuthRepository checks for stored credentials.
         _ = LegacyIosSessionMigrator().migrateIfNeeded()
 
-        // 2. Register app-scoped StoreKit 2 host so `Transaction.updates` listens from launch.
+        // 2. Register app-scoped StoreKit 2 & LiveKit voice hosts before Koin DI starts.
         IosBillingBridge.shared.registerHost(host: StoreKitBridge.shared)
+        IosVoiceBridge.shared.registerHost(host: LiveKitBridge.shared)
 
         // 3. Bootstrap Koin DI graph.
         MainViewControllerKt.initializeKoin()

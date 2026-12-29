@@ -28,6 +28,7 @@ object AppLocale {
     val localeTables: List<String> =
         listOf(
             "shared",
+            "analytics",
             "build",
             "components",
             "crew",

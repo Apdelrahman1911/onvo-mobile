@@ -12,9 +12,12 @@ data class CreatorReport(
     val daily: ImmutableList<Day> = persistentListOf(),
     val sources: ImmutableList<Source> = persistentListOf(),
     val retention: ImmutableList<Retention> = persistentListOf(),
+    val games: ImmutableList<GameRank> = persistentListOf(),
+    val campaigns: ImmutableList<Campaign> = persistentListOf(),
+    val versions: ImmutableList<Version> = persistentListOf(),
 ) {
     val hasPlaytime: Boolean get() = totals.seconds > 0
-    val isEmpty: Boolean get() = totals.starts == 0 && totals.opens == 0 && totals.impressions == 0 && !hasPlaytime
+    val isEmpty: Boolean get() = totals == Metrics() && online == 0 && campaigns.isEmpty()
 
     /**
      * Only starts in this period with measured activity. Total time also includes
@@ -41,6 +44,8 @@ data class CreatorReport(
         val free: Int = 0,
         val plus: Int = 0,
         val creators: Int = 0,
+        val multiplayer: Int = 0,
+        val memberLikes: Int = 0,
         val rooms: Int = 0,
         val joins: Int = 0,
         val errors: Int = 0,
@@ -60,6 +65,30 @@ data class CreatorReport(
         val source: String,
         val opens: Int,
         val starts: Int,
+        val players: Int? = null,
+    )
+
+    data class GameRank(
+        val game: String,
+        val starts: Int = 0,
+        val players: Int = 0,
+        val seconds: Int = 0,
+    )
+
+    data class Campaign(
+        val id: String,
+        val impressions: Int = 0,
+        val interactions: Int = 0,
+        val reach: Int = 0,
+        val visits: Int = 0,
+    )
+
+    data class Version(
+        val game: String = "",
+        val version: Int,
+        val starts: Int = 0,
+        val seconds: Int = 0,
+        val errors: Int = 0,
     )
 
     data class Retention(

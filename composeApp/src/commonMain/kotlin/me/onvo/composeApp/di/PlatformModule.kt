@@ -1,6 +1,9 @@
 package me.onvo.composeApp.di
 
+import me.onvo.domain.membership.GuestAccountResult
 import me.onvo.domain.membership.MembershipRepository
+import me.onvo.domain.session.SessionStore
+import me.onvo.domain.session.isMember
 import me.onvo.platform.ads.AdProvider
 import me.onvo.platform.ads.AdProviderFactory
 import me.onvo.platform.auth.AppleSignInLauncher
@@ -75,7 +78,14 @@ val platformModule =
         single<BillingManager> {
             val manager = BillingManagerFactory().create()
             val membership = lazy { get<MembershipRepository>() }
+            val session = lazy { get<SessionStore>() }
             manager.setJwsVerifier { tokenOrJws ->
+                if (!session.value.isMember) {
+                    return@setJwsVerifier when (manager.platform) {
+                        BillingPlatform.AppStore -> membership.value.openGuestAccount(tokenOrJws) == GuestAccountResult.Opened
+                        BillingPlatform.GooglePlay, BillingPlatform.None -> false
+                    }
+                }
                 val result =
                     when (manager.platform) {
                         BillingPlatform.AppStore -> membership.value.linkApplePurchase(tokenOrJws)

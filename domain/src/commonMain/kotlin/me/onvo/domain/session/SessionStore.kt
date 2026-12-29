@@ -33,6 +33,8 @@ data class MemberPermissions(
     val isPlus: Boolean = false,
     val isEmailVerified: Boolean = false,
     val profileSetupRequired: Boolean = false,
+    /** False for an account opened by a guest purchase that does not have a login of its own yet. */
+    val hasLogin: Boolean = true,
 )
 
 /** Why a login ended without a sign-out on this device. */

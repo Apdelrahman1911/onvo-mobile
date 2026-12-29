@@ -60,6 +60,7 @@ private fun JsonRow.accountDetails() = AccountDetails(
     country = text("country"),
     interests = texts("preferred_categories").toImmutableList(),
     isVerified = flag("is_verified", or = false),
+    profileLanguage = text("profile_language"),
     skin = text("profile_skin") ?: "classic",
     header = text("profile_header") ?: "game",
     headerUrl = text("header_url"),

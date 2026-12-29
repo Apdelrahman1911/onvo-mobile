@@ -18,7 +18,9 @@ import me.onvo.design.badges.BadgeArtwork
 import me.onvo.domain.account.PreferenceField
 import me.onvo.domain.account.PreferencesRepository
 import me.onvo.domain.account.PreferencesState
+import me.onvo.domain.membership.GuestAccountResult
 import me.onvo.domain.membership.Membership
+import me.onvo.domain.membership.MembershipMath
 import me.onvo.domain.membership.MembershipRepository
 import me.onvo.domain.membership.MembershipStatus
 import me.onvo.domain.people.Author
@@ -74,8 +76,14 @@ data class MembershipState(
     val selectedPeriod: BillingPeriod = BillingPeriod.Annual,
     val isPurchasing: Boolean = false,
     val isRestoring: Boolean = false,
+    /** Account opened by a guest purchase that still has no login of its own. */
+    val needsLogin: Boolean = false,
+    /** Notice shown on the guest Membership page (e.g. purchase belongs to another account or server unreachable). */
+    val guestNotice: GuestNotice? = null,
 ) {
     enum class Stage { Loading, Failed, Guest, Ready }
+
+    enum class GuestNotice { OtherAccount, Later }
 
     val tier: Membership? get() = status?.tier
 
@@ -204,21 +212,39 @@ class MembershipViewModel(
         val store = billing ?: return
         if (!store.isAvailable || state.value.isPurchasing) return
         val memberId = session.state.value.member?.id
+        val isGuest = memberId == null
+        val buyerToken = memberId ?: MembershipMath.guestToken()
         val productId =
             when (state.value.selectedPeriod) {
                 BillingPeriod.Annual -> OnvoProductIds.ANNUAL
                 BillingPeriod.Monthly -> OnvoProductIds.MONTHLY
             }
-        update { copy(isPurchasing = true) }
+        update { copy(isPurchasing = true, guestNotice = null) }
         viewModelScope.launch {
-            val result = runCatching { store.purchase(productId, memberId) }.getOrElse {
+            val result = runCatching { store.purchase(productId, buyerToken) }.getOrElse {
                 BillingPurchaseResult.Failed(it.message ?: "Purchase failed")
             }
             update { copy(isPurchasing = false) }
             when (result) {
                 is BillingPurchaseResult.Success -> {
-                    load(force = true)
-                    session.refresh()
+                    if (isGuest && store.platform == BillingPlatform.AppStore) {
+                        when (membership.openGuestAccount(result.jwsRepresentation)) {
+                            GuestAccountResult.Opened -> {
+                                session.refresh()
+                                load(force = true)
+                                update { copy(welcome = effectiveShown) }
+                            }
+                            GuestAccountResult.HasLogin -> {
+                                update { copy(guestNotice = MembershipState.GuestNotice.OtherAccount) }
+                            }
+                            GuestAccountResult.Later -> {
+                                update { copy(welcome = effectiveShown, guestNotice = MembershipState.GuestNotice.Later) }
+                            }
+                        }
+                    } else {
+                        load(force = true)
+                        session.refresh()
+                    }
                 }
                 BillingPurchaseResult.Pending -> send(MembershipEffect.Success("membership.payment.webWaiting"))
                 BillingPurchaseResult.Cancelled -> Unit
@@ -232,11 +258,13 @@ class MembershipViewModel(
     private fun restore() {
         val store = billing ?: return
         if (!store.isAvailable || state.value.isRestoring) return
-        update { copy(isRestoring = true) }
+        update { copy(isRestoring = true, guestNotice = null) }
         viewModelScope.launch {
             val restored = runCatching { store.restore() }.getOrDefault(false)
-            load(force = true)
-            session.refresh()
+            if (session.state.value.member != null) {
+                load(force = true)
+                session.refresh()
+            }
             update { copy(isRestoring = false) }
             if (restored) {
                 send(MembershipEffect.Success("membership.restored"))
@@ -247,9 +275,17 @@ class MembershipViewModel(
     }
 
     private fun settle(state: SessionState) {
-        val author = state.member?.author
+        val member = state.member
+        val author = member?.author
+        val needsLogin = member != null && !member.permissions.hasLogin
         // Another account starts from nothing.
-        update { if (author?.id != me?.id) copy(me = author, welcome = null, isStale = false) else copy(me = author) }
+        update {
+            if (author?.id != me?.id) {
+                copy(me = author, needsLogin = needsLogin, welcome = null, isStale = false, guestNotice = null)
+            } else {
+                copy(me = author, needsLogin = needsLogin)
+            }
+        }
         settle(membership.status.value)
     }
 

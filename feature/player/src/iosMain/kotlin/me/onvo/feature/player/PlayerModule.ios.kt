@@ -12,8 +12,10 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import me.onvo.core.error.AppError
 import me.onvo.core.result.AppResult
 import me.onvo.domain.games.Game
+import me.onvo.domain.games.GamePackage
 import me.onvo.feature.player.host.GameDocument
 import me.onvo.feature.player.host.GameHost
 import me.onvo.feature.player.host.GameHostFactory
@@ -22,6 +24,7 @@ import me.onvo.feature.player.host.IosWebGameHost
 import me.onvo.feature.player.service.PlaySystem
 import me.onvo.feature.player.service.QuietPlaySystem
 import me.onvo.feature.player.session.AppState
+import me.onvo.feature.player.session.IosBundleStore
 import me.onvo.feature.player.session.PlayAccount
 import me.onvo.feature.player.session.PlayCatalog
 import me.onvo.feature.player.session.PlayEngine
@@ -32,7 +35,8 @@ import me.onvo.feature.player.session.PlayLauncher
 import me.onvo.feature.player.session.PlayParts
 import me.onvo.feature.player.session.PlayPreferences
 import me.onvo.feature.player.session.toPlayGame
-import me.onvo.feature.player.voice.UnavailableVoiceTransport
+import me.onvo.feature.player.voice.IosLiveKitVoiceTransport
+import me.onvo.play.bundles.GameArchive
 import me.onvo.play.contract.DocumentMeta
 import me.onvo.play.contract.DocumentStore
 import me.onvo.play.contract.PlayError
@@ -83,10 +87,11 @@ import platform.posix.memcpy
 internal actual val playerSystemModule: Module =
     module {
         single<PlaySystem> { QuietPlaySystem().apply { appState.value = AppState.Active } }
+        single { IosBundleStore() }
         single {
             val services = IosPlayServices(addresses = get(), account = get())
             PlayParts(
-                launcher = IosPlayLauncher(catalog = get(), service = services::service),
+                launcher = IosPlayLauncher(store = get(), catalog = get(), addresses = get(), service = services::service),
                 hosts =
                     object : GameHostFactory {
                         override fun create(session: GameSession): GameHost = IosWebGameHost(session)
@@ -97,7 +102,7 @@ internal actual val playerSystemModule: Module =
                 haptics = get(),
                 preferences = IosPlayPreferences(),
                 activity = getOrNull(),
-                transport = { UnavailableVoiceTransport() },
+                transport = { IosLiveKitVoiceTransport() },
             )
         }
     }
@@ -120,11 +125,11 @@ private class IosPlayPreferences : PlayPreferences {
 }
 
 private class IosPlayLauncher(
+    private val store: IosBundleStore,
     private val catalog: PlayCatalog,
+    private val addresses: PlayAddresses,
     private val service: (PlayGame, String?) -> PlayService,
 ) : PlayLauncher {
-    private val cache = mutableMapOf<String, ByteArray>()
-
     override suspend fun launch(
         gameId: String,
         previewVersion: Int?,
@@ -134,35 +139,38 @@ private class IosPlayLauncher(
         onResolved: (Game) -> Unit,
         progress: (Double) -> Unit,
     ): PlayLaunch {
-        val resolved =
+        val isPreview = previewVersion != null
+        val (resolved, isOffline) =
             when {
                 previewVersion != null -> {
                     when (val r = catalog.preview(gameId, previewVersion)) {
-                        is AppResult.Success -> r.value
+                        is AppResult.Success -> r.value to false
                         is AppResult.Failure -> throw PlayFailureException(PlayFailure.of(r.error))
                     }
                 }
-                card != null && !needsCurrent -> card
+                card != null && !needsCurrent && store.contains(card.sha256.lowercase()) -> card to false
                 else -> {
                     when (val r = catalog.card(gameId, fresh = needsCurrent)) {
-                        is AppResult.Success -> r.value
-                        is AppResult.Failure -> card ?: throw PlayFailureException(PlayFailure.of(r.error))
+                        is AppResult.Success -> r.value to false
+                        is AppResult.Failure -> {
+                            val cachedCard = card?.takeIf { store.contains(it.sha256.lowercase()) }
+                            if (cachedCard != null) cachedCard to true else throw PlayFailureException(PlayFailure.of(r.error))
+                        }
                     }
                 }
             }
-        val isPreview = previewVersion != null
         if (!isSignedIn && (isPreview || !resolved.allowsGuests)) throw PlayFailureException(PlayFailure.SignIn)
         onResolved(resolved)
-        progress(0.3)
-        val doc = downloadAndVerify(resolved, isPreview = previewVersion != null)
+        progress(0.2)
+        val doc = loadDocument(resolved, isPreview = isPreview, progress = progress)
         progress(1.0)
-        return PlayLaunch(game = resolved, document = doc, isOffline = false)
+        return PlayLaunch(game = resolved, document = doc, isOffline = isOffline)
     }
 
     override suspend fun document(
         game: Game,
         isPreview: Boolean,
-    ): GameDocument = downloadAndVerify(game, isPreview = isPreview)
+    ): GameDocument = loadDocument(game, isPreview = isPreview) {}
 
     override fun engine(
         game: Game,
@@ -179,39 +187,75 @@ private class IosPlayLauncher(
     }
 
     override suspend fun prefetch(game: Game) {
-        runCatching { downloadAndVerify(game, isPreview = false) }
+        runCatching { loadDocument(game, isPreview = false) {} }
     }
 
-    override suspend fun size(game: Game): Long? = cache[cacheKey(game)]?.size?.toLong()
+    override suspend fun size(game: Game): Long? = store.size(game)
 
-    override suspend fun remove(game: Game): Boolean = cache.remove(cacheKey(game)) != null
+    override suspend fun remove(game: Game): Boolean = store.remove(game)
 
-    private fun cacheKey(game: Game): String = "${game.id}@${game.version}"
-
-    private suspend fun downloadAndVerify(
+    private suspend fun loadDocument(
         game: Game,
         isPreview: Boolean,
+        progress: (Double) -> Unit,
     ): IosGameDocument {
-        val key = cacheKey(game)
-        val cached = cache[key]
-        if (cached != null) {
-            return IosGameDocument(html = cached.decodeToString(), title = game.title)
+        val digest = game.sha256.trim().lowercase().takeIf(IosBundleStore::isDigest)
+        if (digest != null) {
+            store.storedDocument(digest, game.title)?.let { return it }
+        }
+        val playGame = game.toPlayGame(isPreview = isPreview)
+        // Private / preview builds arrive from `catalog.files(...)` (either Archive or Bundle).
+        if (playGame.isPreview) {
+            return when (val answer = catalog.files(game.id, game.version.takeIf { isPreview })) {
+                is AppResult.Failure -> {
+                    val needsSignIn = answer.error is AppError.Auth || answer.error.refusal?.status == 401
+                    throw PlayFailureException(if (needsSignIn) PlayFailure.SignIn else PlayFailure.of(answer.error))
+                }
+                is AppResult.Success ->
+                    when (val delivery = answer.value.delivery) {
+                        is GamePackage.Delivery.Archive -> {
+                            val archive =
+                                GameArchive(
+                                    url = delivery.url,
+                                    fileID = delivery.fileId,
+                                    size = delivery.size,
+                                    sha256 = delivery.sha256,
+                                    key = delivery.key,
+                                    files = delivery.files.map { GameArchive.File(it.path, it.bytes) },
+                                )
+                            val targetDigest = digest ?: IosBundleStore.sha256Hex(archive.toString().encodeToByteArray())
+                            store.installArchive(archive, targetDigest, game.title, progress)
+                        }
+                        is GamePackage.Delivery.Bundle -> {
+                            store.storeBundle(delivery.text.encodeToByteArray(), digest, game.title)
+                        }
+                    }
+            }
+        }
+        // Published games: try archive manifest on CDN/web first (matching `BundleStore` + `GameDownload`),
+        // then fall back to `pageUrl` bundle (which may itself be HTML, JS, or `.zip`), verified & cached on disk.
+        if (digest != null) {
+            val webOrigin = addresses.web.trimEnd('/')
+            val candidates =
+                listOfNotNull(
+                    game.pageUrl?.substringBeforeLast('/')?.let { "$it/archive.json" },
+                    "$webOrigin/games/${game.id}/${game.version}/archive.json",
+                ).distinct()
+            for (manifestUrl in candidates) {
+                val manifestData = NSURL.URLWithString(manifestUrl)?.let { NSData.dataWithContentsOfURL(it) }?.toByteArray()
+                if (manifestData != null && IosBundleStore.sha256Hex(manifestData) == digest) {
+                    val archive = store.tryParseArchive(manifestData)
+                    if (archive != null) {
+                        return store.installArchive(archive, digest, game.title, progress)
+                    }
+                }
+            }
         }
         val pageUrl = game.pageUrl?.takeIf(String::isNotBlank)
         if (pageUrl != null) {
-            val url = NSURL.URLWithString(pageUrl)
-            val data = url?.let { NSData.dataWithContentsOfURL(it) }
+            val data = NSURL.URLWithString(pageUrl)?.let { NSData.dataWithContentsOfURL(it) }
             if (data != null && data.length.toInt() > 0) {
-                val bytes = data.toByteArray()
-                val expectedSha = game.sha256.trim().lowercase()
-                if (expectedSha.isNotEmpty() && expectedSha.length == 64) {
-                    val actual = sha256Hex(bytes)
-                    if (actual != expectedSha) {
-                        throw PlayFailureException(PlayFailure.Service)
-                    }
-                }
-                cache[key] = bytes
-                return IosGameDocument(html = bytes.decodeToString(), title = game.title)
+                return store.storeBundle(data.toByteArray(), digest, game.title)
             }
         }
         throw PlayFailureException(PlayFailure.Service)

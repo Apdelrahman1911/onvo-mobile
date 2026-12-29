@@ -45,6 +45,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import me.onvo.core.error.AppError
 import me.onvo.core.format.OnvoFormat
@@ -73,11 +75,19 @@ import me.onvo.design.theme.OnvoSize
 import me.onvo.design.theme.OnvoSpacing
 import me.onvo.design.theme.OnvoTheme
 import me.onvo.domain.build.BuildRepository
+import me.onvo.domain.build.CreatorEngagement
 import me.onvo.domain.build.CreatorReport
 import me.onvo.domain.build.ProjectBoard
 import me.onvo.feature.projects.StudioText
 import me.onvo.navigation.LocalNavigator
 import org.koin.compose.koinInject
+
+private enum class AnalyticsPanel {
+    Overview,
+    Audience,
+    Engagement,
+    Discovery,
+}
 
 private enum class AnalyticsMetric(
     val key: String,
@@ -96,14 +106,25 @@ private enum class AnalyticsMetric(
             Opens -> metrics.opens
         }
 
+    fun sourceCount(source: CreatorReport.Source): Int =
+        when (this) {
+            Plays -> source.starts
+            Players -> source.players ?: 0
+            Opens -> source.opens
+            Playtime -> 0
+        }
+
     fun format(value: Int): String =
         when (this) {
-            Playtime -> formatDuration(value)
+            Playtime -> InsightText.duration(value)
             else -> OnvoFormat.compact(value)
         }
 }
 
-/** Creator analytics dashboard for all studio games or one selected project (`Route.Analytics`). */
+/**
+ * Creator analytics dashboard for all studio games or one selected project (`Route.Analytics`),
+ * matching `apps/ios/Sources/Features/Build/Project/ProjectAnalytics.swift` (`oblien/onvo@60335b08`).
+ */
 @Composable
 internal fun AnalyticsRoot(
     initialGameId: String?,
@@ -118,32 +139,66 @@ internal fun AnalyticsRoot(
 
     var selectedGameId by remember(initialGameId) { mutableStateOf(initialGameId) }
     var period by remember { mutableStateOf(CreatorReport.Period.Month) }
+    var panel by remember { mutableStateOf(AnalyticsPanel.Overview) }
     var metric by remember { mutableStateOf(AnalyticsMetric.Plays) }
+    var sourceMetric by remember { mutableStateOf(AnalyticsMetric.Plays) }
+
     var report by remember { mutableStateOf<CreatorReport?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<AppError?>(null) }
+    var reportLoading by remember { mutableStateOf(true) }
+    var reportError by remember { mutableStateOf<AppError?>(null) }
+
+    var detail by remember { mutableStateOf<CreatorEngagement?>(null) }
+    var detailLoaded by remember { mutableStateOf(false) }
+    var detailLoading by remember { mutableStateOf(true) }
+    var detailError by remember { mutableStateOf<AppError?>(null) }
 
     val sharedGames = remember(boardState.projects) { boardState.projects.filter { it.live != null || it.link != null } }
+    val projectTitles = remember(boardState.projects) { boardState.projects.associate { it.id to it.title.ifBlank { it.id } } }
+    val selectedProject = remember(boardState.projects, selectedGameId) { boardState.projects.firstOrNull { it.id == selectedGameId } }
 
-    suspend fun load() {
-        isLoading = true
-        error = null
+    suspend fun loadSummary() {
+        reportLoading = true
+        reportError = null
         when (val res = builds.report(selectedGameId, period)) {
             is AppResult.Success -> {
                 report = res.value
-                isLoading = false
+                reportLoading = false
             }
             is AppResult.Failure -> {
-                error = res.error
-                isLoading = false
+                reportError = res.error
+                reportLoading = false
             }
         }
+    }
+
+    suspend fun loadDetail() {
+        detailLoading = true
+        detailError = null
+        detailLoaded = false
+        when (val res = builds.engagement(selectedGameId, period)) {
+            is AppResult.Success -> {
+                detail = res.value
+                detailLoaded = true
+                detailLoading = false
+            }
+            is AppResult.Failure -> {
+                detailError = res.error
+                detailLoading = false
+            }
+        }
+    }
+
+    suspend fun loadBoth() = coroutineScope {
+        val summary = async { loadSummary() }
+        val engagement = async { loadDetail() }
+        summary.await()
+        engagement.await()
     }
 
     LaunchedEffect(Unit) {
         if (boardState.projects.isEmpty()) board.refresh()
     }
-    LaunchedEffect(selectedGameId, period) { load() }
+    LaunchedEffect(selectedGameId, period) { loadBoth() }
 
     OnvoPage(
         topBar = {
@@ -198,74 +253,160 @@ internal fun AnalyticsRoot(
                         period = it
                     },
                     fullWidth = true,
-                    label = tr("studio.tab.analytics"),
+                    label = tr("insights.reportingPeriod"),
                 )
 
                 when {
-                    isLoading -> AnalyticsSkeleton()
-                    error != null -> ErrorState(error, onRetry = { scope.launch { load() } })
-                    report == null || report?.isEmpty == true ->
-                        EmptyState(
-                            title = tr("studio.insights.empty"),
-                            message = tr("studio.insights.empty.body"),
-                            icon = OnvoIcon.Chart,
-                        )
+                    reportLoading -> AnalyticsSkeleton()
+                    reportError != null -> ErrorState(reportError, onRetry = { scope.launch { loadBoth() } })
                     else -> {
-                        val loaded = report ?: return@Column
-                        val selectedMetric = if (metric == AnalyticsMetric.Playtime && !loaded.hasPlaytime) AnalyticsMetric.Plays else metric
-                        Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
-                            AnalyticsMetric.entries.chunked(2).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
-                                    row.forEach { item ->
-                                        val missing = item == AnalyticsMetric.Playtime && !loaded.hasPlaytime
-                                        MetricTile(
-                                            metric = item,
-                                            now = item.value(loaded.totals),
-                                            before = if (missing) 0 else item.value(loaded.previous),
-                                            selected = item == selectedMetric,
-                                            missing = missing,
-                                            onClick = {
-                                                haptics.select()
-                                                metric = item
-                                            },
-                                            modifier = Modifier.weight(1f),
+                        val loaded = report ?: CreatorReport()
+                        val hasAnyActivity = !loaded.isEmpty || detail?.hasActivity == true
+                        if (hasAnyActivity) {
+                            ChipBar(
+                                selection = panel,
+                                choices =
+                                    persistentListOf(
+                                        Choice(AnalyticsPanel.Overview, tr("studio.tab.overview"), icon = OnvoIcon.Chart),
+                                        Choice(AnalyticsPanel.Audience, tr("compose.visibility"), icon = OnvoIcon.People),
+                                        Choice(AnalyticsPanel.Engagement, tr("insights.engagement"), icon = OnvoIcon.Games),
+                                        Choice(AnalyticsPanel.Discovery, tr("insights.discovery"), icon = OnvoIcon.Compass),
+                                    ),
+                                onSelect = {
+                                    haptics.select()
+                                    panel = it
+                                },
+                                label = tr("studio.tab.analytics"),
+                            )
+
+                            when (panel) {
+                                AnalyticsPanel.Overview -> {
+                                    OverviewSection(
+                                        report = loaded,
+                                        metric = metric,
+                                        onSelectMetric = {
+                                            haptics.select()
+                                            metric = it
+                                        },
+                                    )
+                                    val d = detail
+                                    val timing = loaded.timing
+                                    if (d != null) {
+                                        SessionsDetailSections(d)
+                                    } else if (detailLoaded && timing != null && timing.measuredStarts > 0) {
+                                        val avgSeconds =
+                                            (timing.measuredSeconds.toDouble() / timing.measuredStarts.toDouble()).roundToInt()
+                                        InsightFactsSection(
+                                            titleKey = "insights.sessionQuality",
+                                            rows = listOf("insights.recordedAverage" to InsightText.duration(avgSeconds)),
                                         )
+                                    }
+                                    if (selectedGameId == null && loaded.games.isNotEmpty()) {
+                                        TopGamesSection(loaded.games, projectTitles)
+                                    }
+                                }
+
+                                AnalyticsPanel.Audience -> {
+                                    detail?.let { GeographySections(it) }
+                                    AudienceSection(loaded.totals)
+                                    detail?.let { PlayersDetailSections(it) }
+                                    if (loaded.retention.any { it.share != null }) {
+                                        RetentionSection(loaded.retention)
+                                    }
+                                    detail?.devices?.let { DevicesSections(it) }
+                                }
+
+                                AnalyticsPanel.Engagement -> {
+                                    HabitsSection(loaded.totals)
+                                    detail?.let { EngagementDetailSections(it, singleGame = selectedGameId != null) }
+                                    if (selectedGameId != null) {
+                                        VersionsSections(loaded.versions, detail?.releases.orEmpty())
+                                    }
+                                }
+
+                                AnalyticsPanel.Discovery -> {
+                                    if (loaded.sources.isNotEmpty()) {
+                                        SourcesSection(
+                                            sources = loaded.sources,
+                                            selected = sourceMetric,
+                                            onSelect = {
+                                                haptics.select()
+                                                sourceMetric = it
+                                            },
+                                        )
+                                    }
+                                    detail?.let { DiscoveryDetailSections(it) }
+                                    if (loaded.campaigns.isNotEmpty()) {
+                                        CampaignsSection(loaded.campaigns)
+                                    }
+                                    if (loaded.sources.isEmpty() && detail == null && loaded.campaigns.isEmpty() && detailLoaded) {
+                                        AnalyticsEmpty(isUnpublished = selectedProject?.let { it.live == null && it.link == null } == true)
                                     }
                                 }
                             }
-                            val timing = loaded.timing
-                            if (timing != null && loaded.totals.starts > 0) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = OnvoSpacing.sm),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        tr("studio.insights.withTime"),
-                                        style = OnvoTheme.type.callout,
-                                        color = OnvoTheme.colors.textSecondary,
-                                    )
-                                    Text(
-                                        "\u2066${OnvoFormat.grouped(timing.measuredStarts)} / ${OnvoFormat.grouped(loaded.totals.starts)}\u2069",
-                                        style = OnvoTheme.type.callout.tabular(),
-                                        color = OnvoTheme.colors.text,
-                                    )
-                                }
-                            }
-                            DailyChartCard(loaded, selectedMetric)
+                        } else if (detailLoaded) {
+                            AnalyticsEmpty(isUnpublished = selectedProject?.let { it.live == null && it.link == null } == true)
                         }
-                        AudienceSection(loaded.totals)
-                        if (loaded.sources.any { it.starts > 0 }) {
-                            SourcesSection(loaded.sources)
+
+                        if (detailLoading) {
+                            SkeletonBox(Modifier.fillMaxWidth().height(160.dp).skeleton(), radius = OnvoRadius.card)
+                        } else if (detailError != null) {
+                            ErrorState(detailError, onRetry = { scope.launch { loadDetail() } })
                         }
-                        if (loaded.retention.any { it.share != null }) {
-                            RetentionSection(loaded.retention)
-                        }
-                        HabitsSection(loaded.totals)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnalyticsEmpty(isUnpublished: Boolean) {
+    EmptyState(
+        title = tr("studio.insights.empty"),
+        message = tr(if (isUnpublished) "studio.insights.empty.new" else "studio.insights.empty.body"),
+        icon = OnvoIcon.Chart,
+    )
+}
+
+@Composable
+private fun OverviewSection(
+    report: CreatorReport,
+    metric: AnalyticsMetric,
+    onSelectMetric: (AnalyticsMetric) -> Unit,
+) {
+    val selectedMetric = if (metric == AnalyticsMetric.Playtime && !report.hasPlaytime) AnalyticsMetric.Plays else metric
+    Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+        InsightRow(
+            label = tr("rooms.playingNow"),
+            value = OnvoFormat.grouped(report.online),
+            modifier = Modifier.padding(horizontal = OnvoSpacing.sm),
+        )
+        AnalyticsMetric.entries.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+                row.forEach { item ->
+                    val missing = item == AnalyticsMetric.Playtime && !report.hasPlaytime
+                    MetricTile(
+                        metric = item,
+                        now = item.value(report.totals),
+                        before = if (missing) 0 else item.value(report.previous),
+                        selected = item == selectedMetric,
+                        missing = missing,
+                        onClick = { onSelectMetric(item) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        val timing = report.timing
+        if (timing != null && report.totals.starts > 0) {
+            InsightRow(
+                label = tr("studio.insights.withTime"),
+                value = "\u2066${OnvoFormat.grouped(timing.measuredStarts)} / ${OnvoFormat.grouped(report.totals.starts)}\u2069",
+                modifier = Modifier.padding(horizontal = OnvoSpacing.sm),
+            )
+        }
+        DailyChartCard(report, selectedMetric)
     }
 }
 
@@ -297,7 +438,11 @@ private fun MetricTile(
                 val up = share > 0
                 val tint = if (up) colors.accent else colors.textSecondary
                 Icon(if (up) OnvoIcon.ArrowUp else OnvoIcon.ArrowDown, null, size = 13.dp, tint = tint)
-                Text(formatPercent(abs(share)), style = OnvoTheme.type.caption.copy(fontWeight = FontWeight.SemiBold).tabular(), color = tint)
+                Text(
+                    InsightText.percent(abs(share)),
+                    style = OnvoTheme.type.caption.copy(fontWeight = FontWeight.SemiBold).tabular(),
+                    color = tint,
+                )
             } else {
                 Text(if (before == 0) " " else "0%", style = OnvoTheme.type.caption.tabular(), color = colors.textSecondary)
             }
@@ -311,13 +456,7 @@ private fun DailyChartCard(
     metric: AnalyticsMetric,
 ) {
     val colors = OnvoTheme.colors
-    val values =
-        remember(report.daily, metric) {
-            report.daily.map { day ->
-                val raw = metric.value(day.metrics)
-                if (metric == AnalyticsMetric.Playtime) raw / 60f else raw.toFloat()
-            }
-        }
+    val values = remember(report.daily, metric) { report.daily.map { metric.value(it.metrics).toFloat() } }
     val peak = max(values.maxOrNull() ?: 1f, 1f)
 
     Card(Modifier.fillMaxWidth(), padding = OnvoSpacing.lg) {
@@ -343,9 +482,9 @@ private fun DailyChartCard(
                     } else {
                         val prevX = (idx - 1) * dx
                         val prevY = size.height - (values[idx - 1] / peak) * (size.height * 0.92f) - size.height * 0.04f
-                        val midX = (prevX + x) / 2f
-                        linePath.cubicTo(midX, prevY, midX, y, x, y)
-                        fillPath.cubicTo(midX, prevY, midX, y, x, y)
+                        val cx = (prevX + x) / 2f
+                        linePath.cubicTo(cx, prevY, cx, y, x, y)
+                        fillPath.cubicTo(cx, prevY, cx, y, x, y)
                     }
                     if (idx == n - 1) {
                         fillPath.lineTo(x, size.height)
@@ -364,8 +503,8 @@ private fun DailyChartCard(
             }
             if (report.daily.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(report.daily.first().day.takeLast(5), style = OnvoTheme.type.caption.tabular(), color = colors.textTertiary)
-                    Text(report.daily.last().day.takeLast(5), style = OnvoTheme.type.caption.tabular(), color = colors.textTertiary)
+                    Text(report.daily.first().day, style = OnvoTheme.type.caption.tabular(), color = colors.textTertiary)
+                    Text(report.daily.last().day, style = OnvoTheme.type.caption.tabular(), color = colors.textTertiary)
                 }
             }
         }
@@ -377,55 +516,78 @@ private fun AudienceSection(totals: CreatorReport.Metrics) {
     val colors = OnvoTheme.colors
     val groups =
         listOf(
-            Triple(tr("studio.insights.guests"), totals.guests, if (colors.isDark) Color(0xFF6FD3E0) else Color(0xFF4DB6C4)),
+            Triple(tr("studio.insights.guests"), totals.guests, Color(0xFF4DB6C4)),
             Triple(tr("studio.insights.free"), totals.free, colors.text),
             Triple("Plus", totals.plus, colors.ring),
-            Triple("Creator", totals.creators, if (colors.isDark) Color(0xFFAE97FF) else Color(0xFF8A6CF0)),
+            Triple("Creator", totals.creators, Color(0xFF8A6CF0)),
         )
     val total = max(groups.sumOf { it.second }, 1)
-    AnalyticsSection(tr("studio.insights.audience")) {
-        Row(
-            Modifier.fillMaxWidth().height(12.dp).clip(OnvoShape.pill),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            groups.filter { it.second > 0 }.forEach { (_, count, tint) ->
-                Box(Modifier.weight(count.toFloat()).fillMaxHeight().background(tint, OnvoShape.pill))
-            }
-        }
-        groups.forEach { (name, count, tint) ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(tint, CircleShape))
-                Text(name, style = OnvoTheme.type.callout, color = colors.text, modifier = Modifier.weight(1f))
-                Text(OnvoFormat.compact(count), style = OnvoTheme.type.callout.tabular(), color = colors.text)
-                Text(
-                    formatPercent(count.toDouble() / total),
-                    style = OnvoTheme.type.callout.tabular(),
-                    color = colors.textSecondary,
-                    modifier = Modifier.widthIn(min = 44.dp),
-                )
+
+    Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+        SectionHeader(tr("studio.insights.audience"))
+        Card(Modifier.fillMaxWidth(), padding = OnvoSpacing.lg) {
+            Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                Row(
+                    Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    groups.filter { it.second > 0 }.forEach { (_, count, tint) ->
+                        Box(Modifier.weight(count.toFloat()).fillMaxHeight().background(tint))
+                    }
+                    if (groups.all { it.second == 0 }) {
+                        Box(Modifier.fillMaxSize().background(colors.fill))
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+                    groups.forEach { (label, count, tint) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(tint, CircleShape))
+                            Spacer(Modifier.size(OnvoSpacing.sm))
+                            Text(label, style = OnvoTheme.type.callout, color = colors.text, modifier = Modifier.weight(1f))
+                            Text(
+                                "${OnvoFormat.compact(count)} (${InsightText.percent(count.toDouble() / total)})",
+                                style = OnvoTheme.type.callout.tabular(),
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SourcesSection(sources: List<CreatorReport.Source>) {
-    val colors = OnvoTheme.colors
-    val rows = remember(sources) { sources.filter { it.starts > 0 }.sortedByDescending { it.starts }.take(6) }
-    val most = max(rows.firstOrNull()?.starts ?: 1, 1)
-    AnalyticsSection(tr("studio.insights.sources")) {
-        rows.forEach { row ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(sourceLabel(row.source), style = OnvoTheme.type.callout, color = colors.text)
-                    Text(OnvoFormat.compact(row.starts), style = OnvoTheme.type.callout.tabular(), color = colors.textSecondary)
-                }
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(OnvoShape.pill).background(colors.fill)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth((row.starts.toFloat() / most).coerceIn(0.04f, 1f))
-                            .fillMaxHeight()
-                            .background(colors.ring, OnvoShape.pill),
+private fun SourcesSection(
+    sources: List<CreatorReport.Source>,
+    selected: AnalyticsMetric,
+    onSelect: (AnalyticsMetric) -> Unit,
+) {
+    val active = if (selected == AnalyticsMetric.Playtime) AnalyticsMetric.Plays else selected
+    val sorted = sources.sortedByDescending { active.sourceCount(it) }
+    val peak = max(sorted.maxOfOrNull { active.sourceCount(it) } ?: 1, 1)
+
+    Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
+        SectionHeader(tr("studio.insights.sources"))
+        Card(Modifier.fillMaxWidth(), padding = OnvoSpacing.lg) {
+            Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+                SegmentedPills(
+                    selection = active,
+                    choices =
+                        persistentListOf(
+                            Choice(AnalyticsMetric.Plays, tr("studio.insights.plays")),
+                            Choice(AnalyticsMetric.Players, tr("studio.store.details.players")),
+                            Choice(AnalyticsMetric.Opens, tr("studio.insights.opens")),
+                        ),
+                    onSelect = onSelect,
+                    fullWidth = true,
+                    label = tr("studio.insights.sources"),
+                )
+                InsightList(rows = sorted, keyOf = { it.source }) { item ->
+                    InsightBar(
+                        label = InsightText.sourceLabel(item.source),
+                        value = active.sourceCount(item),
+                        maximum = peak,
                     )
                 }
             }
@@ -435,113 +597,42 @@ private fun SourcesSection(sources: List<CreatorReport.Source>) {
 
 @Composable
 private fun RetentionSection(retention: List<CreatorReport.Retention>) {
-    val colors = OnvoTheme.colors
-    AnalyticsSection(tr("studio.insights.retention")) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
-            retention.forEach { row ->
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(OnvoShape.lg)
-                        .background(colors.fill)
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        row.share?.let(::formatPercent) ?: "–",
-                        style = OnvoTheme.type.title.tabular(),
-                        color = colors.text,
-                    )
-                    Text(
-                        tr("studio.insights.day", "number" to row.day),
-                        style = OnvoTheme.type.caption,
-                        color = colors.textSecondary,
-                    )
-                }
-            }
+    InsightSection(tr("studio.insights.retention")) {
+        retention.filter { it.share != null }.forEach { row ->
+            val share = row.share ?: return@forEach
+            InsightRow(
+                label = "D${row.day}",
+                value = "${InsightText.percent(share)} (${OnvoFormat.compact(row.retained)}/${OnvoFormat.compact(row.cohort)})",
+            )
         }
-        Text(tr("studio.insights.retention.note"), style = OnvoTheme.type.meta, color = colors.textSecondary)
     }
 }
 
 @Composable
 private fun HabitsSection(totals: CreatorReport.Metrics) {
-    val colors = OnvoTheme.colors
     val rows =
         listOf(
-            "studio.insights.returning" to totals.returning,
-            "studio.insights.rooms" to totals.rooms,
-            "studio.insights.joins" to totals.joins,
-            "studio.insights.saves" to totals.saves,
-            "studio.insights.shares" to totals.shares,
-            "studio.insights.ratings" to totals.ratings,
-            "studio.insights.impressions" to totals.impressions,
-            "studio.insights.errors" to totals.errors,
+            "studio.insights.returning" to OnvoFormat.compact(totals.returning),
+            "studio.insights.impressions" to OnvoFormat.compact(totals.impressions),
+            "studio.insights.rooms" to OnvoFormat.compact(totals.rooms),
+            "studio.insights.joins" to OnvoFormat.compact(totals.joins),
+            "studio.insights.saves" to OnvoFormat.compact(totals.saves),
+            "studio.insights.ratings" to OnvoFormat.compact(totals.ratings),
+            "studio.insights.shares" to OnvoFormat.compact(totals.shares),
+            "studio.insights.errors" to OnvoFormat.compact(totals.errors),
         )
-    AnalyticsSection(tr("studio.insights.habits")) {
-        rows.forEach { (key, value) ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr(key), style = OnvoTheme.type.callout, color = colors.text)
-                Text(
-                    OnvoFormat.compact(value),
-                    style = OnvoTheme.type.callout.tabular(),
-                    color = if (key.endsWith("errors") && value > 0) colors.danger else colors.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AnalyticsSection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
-        SectionHeader(title)
-        Card(Modifier.fillMaxWidth(), padding = OnvoSpacing.lg) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                content()
-            }
-        }
-    }
+    InsightFactsSection("studio.insights.more", rows)
 }
 
 @Composable
 private fun AnalyticsSkeleton() {
-    Column(Modifier.skeleton(), verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OnvoSpacing.md)) {
         repeat(2) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OnvoSpacing.sm)) {
-                SkeletonBox(Modifier.weight(1f).height(92.dp), radius = OnvoRadius.xl)
-                SkeletonBox(Modifier.weight(1f).height(92.dp), radius = OnvoRadius.xl)
+                SkeletonBox(Modifier.weight(1f).height(92.dp).skeleton(), radius = OnvoRadius.xl)
+                SkeletonBox(Modifier.weight(1f).height(92.dp).skeleton(), radius = OnvoRadius.xl)
             }
         }
-        SkeletonBox(Modifier.fillMaxWidth().height(230.dp), radius = OnvoRadius.card)
+        SkeletonBox(Modifier.fillMaxWidth().height(220.dp).skeleton(), radius = OnvoRadius.card)
     }
 }
-
-@Composable
-private fun sourceLabel(source: String): String =
-    tr(
-        when (source) {
-            "store" -> "studio.section.store"
-            "story" -> "studio.insights.from.story"
-            "dm" -> "studio.insights.from.dm"
-            "room" -> "studio.insights.from.room"
-            "timeline" -> "studio.insights.from.timeline"
-            "profile" -> "studio.insights.from.profile"
-            "link" -> "studio.insights.from.link"
-            "external" -> "studio.insights.from.external"
-            else -> "studio.insights.from.direct"
-        },
-    )
-
-private fun formatPercent(share: Double): String = "${(share * 100.0).roundToInt()}%"
-
-private fun formatDuration(seconds: Int): String =
-    when {
-        seconds >= 3600 -> "${seconds / 3600}h"
-        seconds >= 60 -> "${seconds / 60}m"
-        else -> "${seconds}s"
-    }

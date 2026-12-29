@@ -24,6 +24,7 @@ import me.onvo.data.api.jsonBody
 import me.onvo.data.games.gamePackage
 import me.onvo.domain.build.BuildRepository
 import me.onvo.domain.build.ArchiveDeclaration
+import me.onvo.domain.build.CreatorEngagement
 import me.onvo.domain.build.CreatorReport
 import me.onvo.domain.build.GameBuild
 import me.onvo.domain.build.GameEdit
@@ -183,6 +184,30 @@ class BuildRepositoryImpl(
         "game" to game,
         cached = true,
     ) { it.creatorReport() }
+
+    override suspend fun engagement(
+        game: String?,
+        period: CreatorReport.Period,
+    ): AppResult<CreatorEngagement?, AppError> {
+        val result =
+            api.get(
+                "creator/analytics/engagement",
+                "days" to period.days,
+                "game" to game,
+                cached = false,
+            ) { it.creatorEngagement() }
+        return when (result) {
+            is AppResult.Success -> AppResult.success(result.value)
+            is AppResult.Failure -> {
+                val status = result.error.status
+                if (status == 404 || (game == null && (status == 400 || status == 422))) {
+                    AppResult.success(null)
+                } else {
+                    result
+                }
+            }
+        }
+    }
 
     override suspend fun publish(
         version: Int,

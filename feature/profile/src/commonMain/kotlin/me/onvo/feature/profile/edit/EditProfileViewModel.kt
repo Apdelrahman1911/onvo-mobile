@@ -65,6 +65,7 @@ class EditProfileViewModel(
             is Intent.Skin -> edit { copy(skin = intent.skin) }
             is Intent.Header -> if (intent.header != ProfileHeader.Image || state.value.hasCoverPhoto) edit { copy(header = intent.header) }
             is Intent.Country -> edit { copy(country = intent.code) }
+            is Intent.ProfileLanguage -> edit { copy(profileLanguage = intent.code) }
             is Intent.ShowCountry -> edit { copy(showCountry = intent.isOn) }
             is Intent.ShowGender -> edit { copy(showGender = intent.isOn) }
             is Intent.ShowRoom -> edit { copy(showRoom = intent.isOn) }

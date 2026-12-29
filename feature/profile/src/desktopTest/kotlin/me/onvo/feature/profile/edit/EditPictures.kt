@@ -99,7 +99,7 @@ class EditPictures {
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 EditorLinks(draft) {}
-                EditorDisplay(draft, {}) {}
+                EditorDisplay(draft, {}, {})
             }
         }
         shoot("edit-taste", tall, theme = inApp) {

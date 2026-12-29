@@ -13,6 +13,8 @@ import me.onvo.data.api.ResponseCache
 import me.onvo.data.auth.AuthRepositoryImpl
 import me.onvo.data.auth.Md5PasswordHasher
 import me.onvo.data.build.BuildRepositoryImpl
+import me.onvo.data.build.BuilderRepositoryImpl
+import me.onvo.data.build.MindwireChatClientImpl
 import me.onvo.data.build.PlanKeeper
 import me.onvo.data.config.BaseUrlProvider
 import me.onvo.data.crew.CrewRepositoryImpl
@@ -34,6 +36,8 @@ import me.onvo.domain.account.PreferencesRepository
 import me.onvo.domain.agents.AgentsRepository
 import me.onvo.domain.auth.PasswordHasher
 import me.onvo.domain.build.BuildRepository
+import me.onvo.domain.build.BuilderRepository
+import me.onvo.domain.build.MindwireChatClient
 import me.onvo.domain.crew.CrewRepository
 import me.onvo.domain.feature.feed.PostInteractionStore
 import me.onvo.domain.membership.GiftsRepository
@@ -87,7 +91,7 @@ val accountModule =
                 )
             }
         } binds arrayOf(DevicesRepository::class, SessionScopedCache::class)
-        single { MembershipRepositoryImpl(api = get(), scope = get<AppCoroutineScope>().scope) } binds
+        single { MembershipRepositoryImpl(api = get(), scope = get<AppCoroutineScope>().scope, tokens = get()) } binds
             arrayOf(MembershipRepository::class, SessionScopedCache::class)
         single<CrewRepository> { CrewRepositoryImpl(api = get()) }
         single<GiftsRepository> { GiftsRepositoryImpl(api = get()) }
@@ -104,6 +108,8 @@ val accountModule =
                 )
             BuildRepositoryImpl(api = get(), plans = plans, scope = get<AppCoroutineScope>().scope)
         } binds arrayOf(BuildRepository::class, SessionScopedCache::class)
+        single<BuilderRepository> { BuilderRepositoryImpl(api = get()) }
+        single<MindwireChatClient> { MindwireChatClientImpl(http = get()) }
 
         // What the old screens use
         single<PasswordHasher> { Md5PasswordHasher() }

@@ -98,16 +98,20 @@ sealed interface BillingPurchaseResult {
 }
 
 /**
- * Formats an ONVO user ID into the deterministic UUID expected by BOTH Apple (`appAccountToken`)
- * and Google Play (`obfuscatedAccountId`) in `apps/api/src/modules/subscriptions/apple.client.ts`.
+ * Formats an ONVO user ID (or passes through a pre-built UUID such as a guest purchase token
+ * `6F6E766F-6775-4573-...`) into the UUID expected by Apple (`appAccountToken`) and Google Play
+ * (`obfuscatedAccountId`) in `apps/api/src/modules/subscriptions/apple.client.ts`.
  */
 fun billingAccountTokenUuid(userId: String?): String? {
     val raw = userId?.trim().orEmpty()
     if (raw.isEmpty()) return null
+    if (UUID_PATTERN.matches(raw)) return raw.uppercase()
     val numeric = raw.toULongOrNull() ?: return null
     val hex = numeric.toString(16).padStart(12, '0').takeLast(12)
     return "00000000-0000-0000-0000-$hex"
 }
+
+private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 /**
  * App-scoped subscription billing abstraction.

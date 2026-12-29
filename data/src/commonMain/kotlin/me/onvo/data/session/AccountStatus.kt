@@ -40,6 +40,7 @@ internal fun JsonRow.accountStatus(): AccountStatus? {
                 isPlus = user.flag("plus_active", or = false),
                 isEmailVerified = user.flag("email_verified", or = false),
                 profileSetupRequired = user.flag("profile_setup_required", or = false),
+                hasLogin = user.flag("has_login", or = true),
             ),
         counts =
             AccountCounts(

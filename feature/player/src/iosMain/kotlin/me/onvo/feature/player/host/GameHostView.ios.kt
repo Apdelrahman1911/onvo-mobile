@@ -61,7 +61,7 @@ internal class IosGameDocument(
  * - Non-persistent data store (zero ONVO auth tokens or shared cookies).
  * - Serves unpacked disk-cached game files through `onvo-game://sandbox/` via `WKURLSchemeHandlerProtocol`
  *   with exact MIME types and strict `no-store` / `nosniff` headers.
- * - Blocks all external network loads via `WKContentRuleList` (allowing ONLY `onvo-game://sandbox/*`)
+ * - Blocks all external network loads via `WKContentRuleList` (allowing ONLY `onvo-game://sandbox/...`)
  *   AND `WKNavigationDelegate`; without the compiled content rule list, no game starts.
  * - Relays ONVO game messages between the isolated page and [GameSession], and tracks
  *   trusted input timestamps for PlayActivity idle cutoffs.

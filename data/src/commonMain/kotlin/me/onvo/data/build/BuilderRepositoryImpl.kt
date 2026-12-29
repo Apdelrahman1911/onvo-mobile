@@ -14,7 +14,7 @@ import me.onvo.domain.build.BuildSignIn
 import me.onvo.domain.build.BuilderRepository
 
 /**
- * ONVO Cloud Builder REST repository (`/v3/build/*`), matching `BuilderAPI.swift` and `LiveBuildService`.
+ * ONVO Cloud Builder REST repository (`/v3/build/...`), matching `BuilderAPI.swift` and `LiveBuildService`.
  */
 class BuilderRepositoryImpl(
     private val api: Api,

@@ -47,7 +47,7 @@ interface BuilderRepository {
 }
 
 /**
- * Native MindWire wire protocol client over `/v3/build/sessions/{sessionId}/agent/*`
+ * Native MindWire wire protocol client over `/v3/build/sessions/{sessionId}/agent/...`
  * (direct daemon JSON + SSE stream without ONVO's `{ data }` envelope).
  */
 interface MindwireChatClient {

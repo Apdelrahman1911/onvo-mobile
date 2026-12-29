@@ -50,7 +50,7 @@ import me.onvo.domain.build.MindwireRunSnapshot
 import me.onvo.domain.build.MindwireTurnOptions
 
 /**
- * Native KMP MindWire relay client talking directly to `/v3/build/sessions/{sessionId}/agent/*`.
+ * Native KMP MindWire relay client talking directly to `/v3/build/sessions/{sessionId}/agent/...`.
  * Unlike standard ONVO routes, relay endpoints return raw daemon JSON (no `{ data }` envelope)
  * and `runs/{runId}/stream` streams Server-Sent Events (`text/event-stream`).
  */

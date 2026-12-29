@@ -146,7 +146,7 @@ internal fun InsightBar(
 }
 
 @Composable
-internal fun <T> InsightExpandableRow(
+internal fun InsightExpandableRow(
     key: Any,
     header: @Composable () -> Unit,
     detail: @Composable () -> Unit,

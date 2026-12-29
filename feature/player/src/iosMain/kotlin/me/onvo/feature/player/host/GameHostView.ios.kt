@@ -114,6 +114,7 @@ internal class IosWebGameHost(
 
     private val schemeHandler =
         object : NSObject(), WKURLSchemeHandlerProtocol {
+            @ObjCSignatureOverride
             override fun webView(
                 webView: WKWebView,
                 startURLSchemeTask: WKURLSchemeTaskProtocol,

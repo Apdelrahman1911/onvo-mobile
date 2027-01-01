@@ -159,8 +159,10 @@ internal class RoomConnection private constructor(
     }
 
     fun connectionLost(resumeNow: Boolean = false) {
+        if (isStopped) return
+        val wasReconnecting = socket == null && room.status == RoomSnapshot.Status.Reconnecting
         detach("connection_lost")
-        change { it.copy(status = RoomSnapshot.Status.Reconnecting) }
+        if (!wasReconnecting) change { it.copy(status = RoomSnapshot.Status.Reconnecting) }
         recovery.start(isUrgent = resumeNow)
     }
 
@@ -272,11 +274,12 @@ internal class RoomConnection private constructor(
     ) {
         if (text.length > MAX_CHAT_LENGTH || text.all { it.isWhitespace() || it == '\uFEFF' }) throw PlayError("invalid_chat")
         withContext(context) {
-            val fields = buildList {
-                add("text" to RawJSON.of(text))
-                addAll(address(to))
-                if (reply != null) add("reply" to RawJSON.of(reply))
-            }
+            val fields =
+                buildList {
+                    add("text" to RawJSON.of(text))
+                    addAll(address(to))
+                    if (reply != null) add("reply" to RawJSON.of(reply))
+                }
             submit(RoomMessage("chat", *fields.toTypedArray())).await()
         }
     }
@@ -287,11 +290,12 @@ internal class RoomConnection private constructor(
         target: RoomChatTarget,
     ) {
         withContext(context) {
-            val fields = buildList {
-                add("message" to RawJSON.of(message))
-                add("emoji" to (emoji?.let { RawJSON.of(it) } ?: RawJSON.Null))
-                addAll(address(target))
-            }
+            val fields =
+                buildList {
+                    add("message" to RawJSON.of(message))
+                    add("emoji" to (emoji?.let { RawJSON.of(it) } ?: RawJSON.Null))
+                    addAll(address(target))
+                }
             submit(RoomMessage("react", *fields.toTypedArray())).await()
         }
     }

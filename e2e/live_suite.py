@@ -419,21 +419,49 @@ def _set_appearance_via_settings(
 ) -> bool:
     """Open Settings -> Appearance and language, toggle theme/language, and return to tab shell."""
     nodes = ui.nodes()
-    in_settings = bool(
+    on_profile = bool(find_label_key(nodes, "followers", current_lang) or find_label_key(nodes, "edit_profile", current_lang))
+    in_settings = (not on_profile) and bool(
         find_label_key(nodes, "appearance", current_lang)
         or find_label_key(nodes, "settings_safety", current_lang)
+        or find_by_candidates(nodes, ("search settings", "ابحث في الإعدادات"))
     )
     if not in_settings:
         if not _open_settings_from_profile(ui, current_lang):
             ui.diag.append(f"appearance_open_failed theme={theme} lang={language}")
             return False
 
-    app_row = find_label_key(ui.nodes(), "appearance", current_lang)
+    def _find_visible_appearance(ns, allow_search_hit: bool = False):
+        eff_h = _effective_height(ns, ui.viewport_height)
+        cands = ("appearance and language", "المظهر واللغة", "appearance & language", "theme and language")
+        if allow_search_hit:
+            cands = cands + ("theme", "السمة")
+        cand = find_by_candidates(ns, cands)
+        if not cand:
+            cand = find_label_key(ns, "appearance", current_lang)
+        if cand and (cand.get("bounds") or {}).get("y", 9999) < eff_h * 0.84:
+            return cand
+        return None
+
+    app_row = _find_visible_appearance(ui.nodes())
+    if not app_row:
+        # ONVO 4.0.1 Settings includes instant bilingual search ("Search settings").
+        # Find the actual editable field (not just placeholder text) so set_text triggers search results.
+        editable = _find_editable_fields(ui.nodes())
+        search_box = editable[0] if editable else find_by_candidates(ui.nodes(), ("search settings", "ابحث في الإعدادات"))
+        if search_box:
+            ui.set_text(search_box, "appearance")
+            time.sleep(1.2)
+            app_row = _find_visible_appearance(ui.nodes(), allow_search_hit=True)
     if not app_row:
         vw, vh = _viewport(ui)
-        _swipe(ui, vw // 2, int(vh * 0.76), vw // 2, int(vh * 0.30), duration_ms=340)
-        app_row = find_label_key(ui.nodes(), "appearance", current_lang)
+        for _ in range(5):
+            _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.22), duration_ms=340)
+            time.sleep(0.5)
+            app_row = _find_visible_appearance(ui.nodes())
+            if app_row:
+                break
     if not app_row:
+        _dump_labels(ui, f"settings-appearance-missing-{theme}-{language}", limit=35)
         ui.diag.append(f"appearance_row_missing theme={theme} lang={language}")
         return False
 
@@ -888,6 +916,11 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         ui.click_node(create_btn)
         time.sleep(1.8)
         ui.capture(evidence, screenshots, "22-build-studio")
+        idea_chip = find_by_candidates(ui.nodes(), ("dragon fight", "quiz about us", "wave race"))
+        if idea_chip:
+            ui.click_node(idea_chip)
+            time.sleep(1.0)
+            ui.capture(evidence, screenshots, "22a-studio-idea-prompt")
         _step_back(ui, "en")
 
     # ONVO 4.0.1 Link tab (Public Page Looks carousel)
@@ -937,11 +970,34 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
         time.sleep(1.2)
         ui.capture(evidence, screenshots, "25-inbox-chats")
 
+    groups_chip = find_label_key(ui.nodes(), "inbox_groups", "en")
+    if groups_chip:
+        ui.click_node(groups_chip)
+        time.sleep(1.0)
+        ui.capture(evidence, screenshots, "25b-inbox-groups")
+
+    req_chip = find_label_key(ui.nodes(), "inbox_requests", "en")
+    if req_chip:
+        ui.click_node(req_chip)
+        time.sleep(1.0)
+        ui.capture(evidence, screenshots, "25c-inbox-requests")
+        # Return to Chats chip so peer DM row is visible
+        chats_chip = find_label_key(ui.nodes(), "inbox_chats", "en")
+        if chats_chip:
+            ui.click_node(chats_chip)
+            time.sleep(1.0)
+
     peer_row = find_by_candidates(ui.nodes(), ("onvo qa peer", peer_handle, "reply from peer"))
     if peer_row:
         ui.click_node(peer_row)
         time.sleep(1.8)
         ui.capture(evidence, screenshots, "26-dm-thread")
+        theme_btn = find_by_candidates(ui.nodes(), ("chat theme", "theme", "appearance"))
+        if theme_btn:
+            ui.click_node(theme_btn)
+            time.sleep(1.2)
+            ui.capture(evidence, screenshots, "26b-chat-theme-sheet")
+            _dismiss_overlay_or_back(ui, "en", max_steps=1)
         _dismiss_overlay_or_back(ui, "en")
     evidence.finish("pass", "Unified Inbox filters + live DM thread captured")
 
@@ -1015,9 +1071,15 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             ui.capture(evidence, screenshots, "34-settings-account")
             _step_back(ui, "en")
 
-        # 8b. Privacy and safety -> Blocked words
+        # 8b. Privacy and safety -> Blocked words (ensure row is scrolled above floating bottom bar)
+        vw, vh = _viewport(ui)
+        eff_h = _effective_height(ui.nodes(), ui.viewport_height)
         safety_row = find_label_key(ui.nodes(), "settings_safety", "en")
-        if safety_row:
+        if safety_row and (safety_row.get("bounds") or {}).get("y", 9999) >= eff_h * 0.78:
+            _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.32), duration_ms=340)
+            time.sleep(0.6)
+            safety_row = find_label_key(ui.nodes(), "settings_safety", "en")
+        if safety_row and (safety_row.get("bounds") or {}).get("y", 9999) < eff_h * 0.82:
             ui.click_node(safety_row)
             time.sleep(1.3)
             ui.capture(evidence, screenshots, "35-settings-safety")
@@ -1054,6 +1116,18 @@ def exercise_live(ui, evidence, screenshots: Path) -> None:
             time.sleep(1.5)
             ui.capture(evidence, screenshots, "33b-settings-crew")
             _step_back(ui, "en")
+
+        # 8c2. Verify 4.0.1 Story ring selector in Settings -> Preferences (no raw key)
+        ring_row = find_by_candidates(ui.nodes(), ("story ring",))
+        if not ring_row:
+            _swipe(ui, vw // 2, int(vh * 0.72), vw // 2, int(vh * 0.30), duration_ms=340)
+            time.sleep(0.6)
+            ring_row = find_by_candidates(ui.nodes(), ("story ring",))
+        if ring_row and (ring_row.get("bounds") or {}).get("y", 999) < vh * 0.80:
+            ui.click_node(ring_row)
+            time.sleep(1.4)
+            ui.capture(evidence, screenshots, "33c-story-ring-selector")
+            _dismiss_overlay_or_back(ui, "en", max_steps=1)
 
     # 8d. Light Mode Sweep
     light_ok = _set_appearance_via_settings(ui, theme="light", current_lang="en")
